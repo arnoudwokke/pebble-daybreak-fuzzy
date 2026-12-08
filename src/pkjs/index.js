@@ -1,6 +1,7 @@
 var Clay = require('@rebble/clay');
 var clayConfig = require('./config.js');
 var weather = require('./weather.js');
+var geo = require('./location.js');
 var plugins = require('./plugins.js');
 var skin = require('./skin.js');
 var vgaFont = require('./vga_font.json');
@@ -422,8 +423,34 @@ function subscribePluginEntries() {
   });
 }
 
+var LOCATION_SEND_MAX_RETRIES = 2;
+var LOCATION_SEND_RETRY_DELAY_MS = 5 * 1000;
+
+function sendLocationMessage(message, attempt) {
+  Pebble.sendAppMessage(
+      message, function() {},
+      function(e) {
+        if (attempt < LOCATION_SEND_MAX_RETRIES) {
+          setTimeout(
+              function() { sendLocationMessage(message, attempt + 1); },
+              LOCATION_SEND_RETRY_DELAY_MS);
+          return;
+        }
+        console.log('Error sending the location: ' + JSON.stringify(e));
+      });
+}
+
+function sendLocation() {
+  navigator.geolocation.getCurrentPosition(
+      function(position) { sendLocationMessage(geo.locationMessage(position.coords), 0); },
+      function(err) { console.log('Geolocation failed: ' + (err && err.message)); },
+      {timeout: 15000, maximumAge: geo.GEOLOCATION_MAX_AGE_MS});
+}
+
 Pebble.addEventListener('ready', function() {
   console.log('PebbleKit JS ready!');
+  sendLocation();
+  setInterval(sendLocation, geo.LOCATION_PERIOD_MS);
   // Phone apps without plugins have no Pebble complications to offer.
   if (Pebble.subscribeToSource) {
     Pebble.subscribeToSource({
@@ -567,5 +594,5 @@ function getWeather(attempt) {
         }
         retryWeather(attempt, 'geolocation: ' + err.message);
       },
-      {timeout: 15000, maximumAge: weather.GEOLOCATION_MAX_AGE_MS});
+      {timeout: 15000, maximumAge: geo.GEOLOCATION_MAX_AGE_MS});
 }

@@ -292,17 +292,6 @@ test('forecast URL rounds coordinates and carries units', () => {
   assert.equal(aqi.searchParams.get('current'), 'us_aqi');
 });
 
-test('coordinates go to the watch in hundredths of a degree, west and south negative', () => {
-  assert.equal(weather.coordinateCenti(24.9384), 2494);
-  assert.equal(weather.coordinateCenti(-2.294351), -229);
-  assert.equal(weather.coordinateCenti(-73.9856), -7399);
-  assert.equal(weather.coordinateCenti(-179.999), -18000);
-  assert.equal(weather.coordinateCenti(180), 18000);
-  assert.equal(weather.coordinateCenti(60.1699), 6017);
-  assert.equal(weather.coordinateCenti(-33.8688), -3387);
-  assert.equal(weather.coordinateCenti(-90), -9000);
-});
-
 test('every field parseForecast reads is requested from the API', () => {
   const read = {current: new Set(), hourly: new Set(), daily: new Set()};
   const json = fullResponse();
@@ -465,8 +454,4 @@ test('a failed or skipped AQI leaves WEATHER_AQI out of the reply', () => {
   assert.ok(!('WEATHER_AQI' in reply));
   assert.equal(reply.WEATHER_TEMP, 23);
   assert.equal(reply.LATITUDE, 5150);
-});
-
-test('the geolocation fix is reusable for just over one 30-minute cadence', () => {
-  assert.equal(weather.GEOLOCATION_MAX_AGE_MS, 31 * 60 * 1000);
 });

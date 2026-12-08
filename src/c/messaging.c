@@ -514,8 +514,8 @@ void inbox_received_callback(DictionaryIterator* iterator, void* context) {
     }
   }
 
-  // The position rides the weather reply but outlives it: it is neither part
-  // of the cache nor cleared by its expiry.
+  // The position comes on its own and with the weather reply, and outlives
+  // the weather: it is neither part of the cache nor cleared by its expiry.
   Tuple* longitude_tuple = dict_find(iterator, MESSAGE_KEY_LONGITUDE);
   if (longitude_tuple) {
     s_longitude = tuple_get_int(longitude_tuple);

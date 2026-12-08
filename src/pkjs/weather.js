@@ -1,5 +1,7 @@
 'use strict';
 
+var coordinateCenti = require('./location.js').coordinateCenti;
+
 // The UV and PCP complications show the peak over the coming window, not a
 // calendar day max (which is mostly about the past by evening) and not the
 // instant value (which reads 0 whenever the sun is low). How wide the window
@@ -41,11 +43,6 @@ function sentinelPayload() {
   }
   return out;
 }
-
-// Position staleness is its own budget. The reuse window is just over one
-// 30-minute fetch cadence, so every other fetch reliably reuses the previous
-// fix instead of depending on timing jitter.
-var GEOLOCATION_MAX_AGE_MS = 31 * 60 * 1000;
 
 // The settings select stores raw option values as strings ('1' = metric,
 // matching data.h's UNITS_METRIC — wire-contract.test.js pins that join).
@@ -115,10 +112,6 @@ var FORECAST_DAILY_FIELDS = ['temperature_2m_max', 'temperature_2m_min'];
 
 // Coordinates go out at ~1 km resolution; the weather doesn't need more.
 function coordinate(value) { return Number(value).toFixed(2); }
-
-// A coordinate as the watch's solar position needs it, in hundredths of a
-// degree: the same two-decimal resolution the coordinates go out at.
-function coordinateCenti(value) { return Math.round(value * 100); }
 
 function buildForecastUrl(lat, lon, units) {
   return 'https://api.open-meteo.com/v1/forecast?latitude=' + coordinate(lat) +
@@ -329,8 +322,6 @@ module.exports = {
   sentinelPayload : sentinelPayload,
   buildForecastUrl : buildForecastUrl,
   buildAqiUrl : buildAqiUrl,
-  coordinateCenti : coordinateCenti,
-  GEOLOCATION_MAX_AGE_MS : GEOLOCATION_MAX_AGE_MS,
   needsAqi : needsAqi,
   fetchOptionsFromRequest : fetchOptionsFromRequest,
   AQI_SOURCES : AQI_SOURCES,
