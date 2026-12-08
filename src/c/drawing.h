@@ -25,14 +25,6 @@
 // there is more room, because the value row sits low to clear the title.
 #define STATUS_BAND_PAD 4
 
-// The combined BT/QT window widens its layout at top-slot width: the single
-// "BT/QT" title splits into one caption stub per checkbox (the frame runs
-// through between them) and the boxes gain an air cell: two 3-cell boxes
-// plus the gap. A test pins the threshold, so a layout edit can't silently
-// retune the switch.
-#define BT_QT_SPLIT_MIN_W 93
-#define BT_QT_STRIP_CELLS 7
-
 // The canvas main.c creates and everything draws on; request_ui_redraw()
 // marks it dirty. s_main_window and the clock layer live over in main.h.
 extern Layer* s_canvas_layer;
@@ -50,18 +42,11 @@ void draw_plugin_complication(GContext* ctx, GRect box_rect, ComplicationDataSou
 // space left at the end.
 void fit_to_cells(char* text, int cells);
 void draw_battery_complication(GContext* ctx, GRect box_rect, ComplicationDataSource source);
-void draw_battery_bar_complication(GContext* ctx, GRect box_rect, ComplicationDataSource source);
-void draw_steps_bar_complication(GContext* ctx, GRect box_rect, ComplicationDataSource source);
 void draw_heart_rate_complication(GContext* ctx, GRect box_rect, ComplicationDataSource source);
-void draw_bt_qt_complication(GContext* ctx, GRect box_rect, ComplicationDataSource source);
 void draw_beats_complication(GContext* ctx, GRect box_rect, ComplicationDataSource source);
-void draw_solar_complication(GContext* ctx, GRect box_rect, ComplicationDataSource source);
 void draw_short_date_complication(GContext* ctx, GRect box_rect, ComplicationDataSource source);
 void draw_full_date_complication(GContext* ctx, GRect box_rect, ComplicationDataSource source);
 
-// Top-row-width slots lay composite windows out wide (split captions, units
-// kept); narrow slots get the tight form. Threshold: BT_QT_SPLIT_MIN_W.
-bool is_wide_slot(int width);
 void canvas_update_proc(Layer* layer, GContext* ctx);
 // Build a snapshot of all displayed state and schedule the one full-tree
 // render iff it differs from what the last render drew. Safe to call from

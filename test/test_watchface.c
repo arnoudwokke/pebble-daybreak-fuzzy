@@ -18,8 +18,8 @@ void tearDown(void) {}
 // restores boot before every test, so a test sets its layout and owes
 // nothing afterwards.
 static const ComplicationDataSource kSlotsBoot[NUM_SLOTS] = {
-    DATA_SOURCE_BT_QT,      DATA_SOURCE_SLEEP,     DATA_SOURCE_STEPS,
-    DATA_SOURCE_HEART_RATE, DATA_SOURCE_BLUETOOTH, DATA_SOURCE_FULL_DATE};
+    DATA_SOURCE_BLUETOOTH,  DATA_SOURCE_SLEEP,      DATA_SOURCE_STEPS,
+    DATA_SOURCE_HEART_RATE, DATA_SOURCE_QUIET_TIME, DATA_SOURCE_FULL_DATE};
 static const ComplicationDataSource kSlotsNoHealth[NUM_SLOTS] = {
     DATA_SOURCE_DATE,       DATA_SOURCE_BLUETOOTH,   DATA_SOURCE_BEATS,
     DATA_SOURCE_SHORT_DATE, DATA_SOURCE_WEEK_NUMBER, DATA_SOURCE_FULL_DATE};
@@ -63,7 +63,6 @@ static void reset_all_state(void) {
   s_date_day = 1;
   s_beats = 0;
   s_longitude = LONGITUDE_NONE;
-  s_solar_hour_angle = 0;
   s_latitude = LATITUDE_NONE;
   s_solar_elevation = 0;
   s_week_number = 1;
@@ -161,22 +160,6 @@ void test_render_gate_should_pass_displayed_changes_through(void) {
   TEST_ASSERT_TRUE(mock_mark_dirty_count > marks);
 }
 
-void test_render_gate_should_notice_bar_slot_changes(void) {
-  // Regression: the bar sources used to have no data of their own, so a
-  // snapshot keyed on slot->source recorded empty text forever and the bar
-  // froze between minute ticks. The registry's .backs field re-reads the
-  // plain source.
-  main_window_load(NULL);
-  s_complication_slots[2].source = DATA_SOURCE_STEPS_BAR;
-  s_step_count = 1000;
-  request_ui_redraw();
-  int marks = mock_mark_dirty_count;
-
-  s_step_count = 6000;  // same "--"/number shape, different fill and reading
-  request_ui_redraw();
-  TEST_ASSERT_TRUE(mock_mark_dirty_count > marks);
-}
-
 void test_render_gate_should_invalidate_the_scene_on_theme_change(void) {
   main_window_load(NULL);
   s_settings_theme = 2;  // pin Panel so the Shadow swap below is unconditional
@@ -270,46 +253,13 @@ void test_canvas_should_skip_the_bottom_row_while_quick_view_is_up(void) {
   }
 }
 
-// As delivered to the canvas, both checkboxes of the combined window must be
-// drawn — a stray atomic-source read inside the drawer is exactly the bug
-// where the QT box comes out empty.
-void test_bt_qt_wide_should_draw_both_checkboxes(void) {
-  test_apply_theme();
-  s_complication_slots[0].source = DATA_SOURCE_BT_QT;  // top slot: wide form
-  s_connected = true;
-  s_quiet_time_active = true;
-  mock_text_run_count = 0;
-  s_scene_cache_valid = false;
-  canvas_update_proc(NULL, NULL);
-
-  bool x_found = false, z_found = false;
-  for (int i = 0; i < mock_text_run_count; i++) {
-    if (strcmp(mock_text_runs[i], "[x]") == 0) x_found = true;
-    if (strcmp(mock_text_runs[i], "[z]") == 0) z_found = true;
-  }
-  TEST_ASSERT_TRUE(x_found);
-  TEST_ASSERT_TRUE(z_found);
-}
-
 void test_canvas_procs_should_never_word_wrap(void) {
   test_apply_theme();
-  s_complication_slots[3].source = DATA_SOURCE_BATTERY_BAR;  // exercise the shade runs too
+  s_complication_slots[3].source = DATA_SOURCE_BATTERY;
   mock_wordwrap_calls = 0;
   s_scene_cache_valid = false;
   canvas_update_proc(NULL, NULL);
   TEST_ASSERT_EQUAL_INT(0, mock_wordwrap_calls);
-}
-
-// One recorded fill pinned to its exact canvas pixels.
-static bool fill_rect_at(GRect rect, GColor color) {
-  for (int i = 0; i < mock_fill_rect_count; i++) {
-    if (mock_fill_rects[i].origin.x == rect.origin.x &&
-        mock_fill_rects[i].origin.y == rect.origin.y && mock_fill_rects[i].size.w == rect.size.w &&
-        mock_fill_rects[i].size.h == rect.size.h && gcolor_equal(mock_fill_rect_colors[i], color)) {
-      return true;
-    }
-  }
-  return false;
 }
 
 static bool has_text_run(const char* text) {
@@ -326,95 +276,8 @@ static void render_canvas(void) {
   canvas_update_proc(NULL, NULL);
 }
 
-void test_bt_qt_narrow_should_draw_one_run_not_two_boxes(void) {
-  test_apply_theme();
-  s_complication_slots[SLOT_IDX_TOP_LEFT].source = DATA_SOURCE_EMPTY;
-  s_complication_slots[SLOT_IDX_BOTTOM_CENTER].source = DATA_SOURCE_BT_QT;
-  s_connected = true;
-  s_quiet_time_active = true;
-  render_canvas();
-
-  // The default Bluetooth slot legitimately draws a lone "[x]"; a lone "[z]"
-  // could only come from the combined window splitting into two boxes.
-  bool found = false;
-  for (int i = 0; i < mock_text_run_count; i++) {
-    TEST_ASSERT_NOT_EQUAL(0, strcmp(mock_text_runs[i], "[z]"));
-    if (strcmp(mock_text_runs[i], "[x][z]") == 0) {
-      found = true;
-      TEST_ASSERT_TRUE(
-          gcolor_equal(mock_text_run_colors[i], get_source_color(DATA_SOURCE_BLUETOOTH)));
-    }
-  }
-  TEST_ASSERT_TRUE(found);
-}
-
-void test_progress_bar_should_show_dashes_without_a_reading(void) {
-  test_apply_theme();
-  s_complication_slots[SLOT_IDX_BOTTOM_LEFT].source = DATA_SOURCE_STEPS_BAR;
-  s_step_count = -1;
-  GRect box = s_complication_slots[SLOT_IDX_BOTTOM_LEFT].box_rect;
-  GRect band = status_band_rect(box);
-  int cells = band.size.w / VGA16_CHAR_W;
-  int row_x = band.origin.x + (band.size.w - cells * VGA16_CHAR_W) / 2;
-  render_canvas();
-
-  TEST_ASSERT_TRUE(has_text_run("  --"));
-  // Nothing is filled: the whole bar is track.
-  TEST_ASSERT_FALSE(fill_rect_at(GRect(row_x, band.origin.y, VGA16_CHAR_W, VGA16_CELL_H),
-                                 s_active_theme->text_primary));
-}
-
-void test_steps_bar_should_fill_with_the_plain_text_color(void) {
-  // The steps bar encodes no status, so its fill is the plain text color —
-  // the rule get_source_color gives STEPS.
-  s_complication_slots[5].source = DATA_SOURCE_STEPS_BAR;
-  s_step_count = 6000;  // 60% of the 10k goal
-  mock_fill_rect_reset();
-
-  s_scene_cache_valid = false;
-  canvas_update_proc(NULL, NULL);
-
-  bool saw_bar_fill = false;
-  for (int i = 0; i < mock_fill_rect_count; i++) {
-    TEST_ASSERT_TRUE(mock_fill_rect_colors[i] != s_active_theme->status_green);
-    if (mock_fill_rects[i].size.w > 0 && mock_fill_rect_colors[i] == s_active_theme->text_primary) {
-      saw_bar_fill = true;
-    }
-  }
-  TEST_ASSERT_TRUE(saw_bar_fill);
-}
-
-void test_battery_bar_should_fill_with_the_status_color(void) {
-  // The fill follows the battery ladder: plain text while healthy, then
-  // yellow, then red — the chip's band and this fill paint from one reading.
-  s_complication_slots[5].source = DATA_SOURCE_BATTERY_BAR;
-
-  int levels[] = {100, 24, 14};
-  GColor fills[] = {s_active_theme->text_primary, s_active_theme->status_yellow,
-                    s_active_theme->status_red};
-
-  for (int c = 0; c < 3; c++) {
-    s_battery_level = levels[c];
-    mock_fill_rect_reset();
-    s_scene_cache_valid = false;
-    canvas_update_proc(NULL, NULL);
-
-    bool saw_fill = false;
-    for (int i = 0; i < mock_fill_rect_count; i++) {
-      TEST_ASSERT_TRUE(mock_fill_rect_colors[i] != s_active_theme->status_green);
-      if (mock_fill_rects[i].size.w > 0 && mock_fill_rect_colors[i] == fills[c]) {
-        saw_fill = true;
-      }
-      for (int j = 0; j < 3; j++) {
-        if (j != c) TEST_ASSERT_TRUE(mock_fill_rect_colors[i] != fills[j]);
-      }
-    }
-    TEST_ASSERT_TRUE(saw_fill);
-  }
-}
-
 void test_battery_complications_should_wear_green_while_charging(void) {
-  // Charging speaks green on both forms: chip band and bar fill, level
+  // Charging speaks green, level
   // notwithstanding — the quiet ladder is for when it is draining.
   s_complication_slots[3].source = DATA_SOURCE_BATTERY;
   GRect band = status_band_rect(s_complication_slots[3].box_rect);
@@ -433,20 +296,6 @@ void test_battery_complications_should_wear_green_while_charging(void) {
     }
   }
   TEST_ASSERT_TRUE(saw_chip_band);
-
-  s_complication_slots[3].source = DATA_SOURCE_HEART_RATE;
-  s_complication_slots[5].source = DATA_SOURCE_BATTERY_BAR;
-  mock_fill_rect_reset();
-  s_scene_cache_valid = false;
-  canvas_update_proc(NULL, NULL);
-  bool saw_bar_fill = false;
-  for (int i = 0; i < mock_fill_rect_count; i++) {
-    if (mock_fill_rects[i].size.w > 0 &&
-        gcolor_equal(mock_fill_rect_colors[i], s_active_theme->status_green)) {
-      saw_bar_fill = true;
-    }
-  }
-  TEST_ASSERT_TRUE(saw_bar_fill);
 }
 
 // The recorded text run spelled `text`, or -1.
@@ -514,8 +363,6 @@ void test_get_source_label_should_return_correct_labels(void) {
   TEST_ASSERT_EQUAL_STRING("DATE", get_source_label(DATA_SOURCE_DATE));
   TEST_ASSERT_EQUAL_STRING("DATE", get_source_label(DATA_SOURCE_SHORT_DATE));
   TEST_ASSERT_EQUAL_STRING("BT", get_source_label(DATA_SOURCE_BLUETOOTH));
-  // One window covering both phone states; the standalone keeps the short tag.
-  TEST_ASSERT_EQUAL_STRING("BT/QT", get_source_label(DATA_SOURCE_BT_QT));
   TEST_ASSERT_EQUAL_STRING("QT", get_source_label(DATA_SOURCE_QUIET_TIME));
   TEST_ASSERT_EQUAL_STRING("", get_source_label(DATA_SOURCE_EMPTY));
 }
@@ -525,7 +372,7 @@ void test_registry_rows_should_be_unique_and_resolve(void) {
   // resolves to a row with a real formatter. EMPTY is the one source allowed
   // to format nothing at all.
   const int count = (int)(sizeof(s_complication_specs) / sizeof(s_complication_specs[0]));
-  TEST_ASSERT_EQUAL_INT(24, count);  // one row per live enum value
+  TEST_ASSERT_EQUAL_INT(18, count);  // one row per live enum value
   for (int i = 0; i < count; i++) {
     const ComplicationSpec* row = &s_complication_specs[i];
     TEST_ASSERT_NOT_NULL(row->label);
@@ -537,8 +384,6 @@ void test_registry_rows_should_be_unique_and_resolve(void) {
     TEST_ASSERT_NOT_NULL(backing);
     ComplicationFormatFn format = row->format ? row->format : backing->format;
     if (row->source != DATA_SOURCE_EMPTY) TEST_ASSERT_NOT_NULL(format);
-    TEST_ASSERT_GREATER_OR_EQUAL(FRAME_PLAIN, row->frame);
-    TEST_ASSERT_LESS_OR_EQUAL(FRAME_BT_QT, row->frame);
     // EMPTY is the one source allowed to draw nothing at all. Everything
     // else resolves a drawer directly off the row.
     if (row->source == DATA_SOURCE_EMPTY) {
@@ -558,7 +403,6 @@ void test_registry_health_metrics_match_the_reads_table(void) {
     ComplicationDataSource source;
     int metric;
   } expected[] = {{DATA_SOURCE_STEPS, HealthMetricStepCount},
-                  {DATA_SOURCE_STEPS_BAR, HealthMetricStepCount},
                   {DATA_SOURCE_SLEEP, HealthMetricSleepSeconds},
                   {DATA_SOURCE_ACTIVE_MINUTES, HealthMetricActiveSeconds},
                   {DATA_SOURCE_HEART_RATE, HealthMetricHeartRateBPM}};
@@ -672,59 +516,6 @@ void test_get_source_data_should_format_heart_rate(void) {
   TEST_ASSERT_EQUAL_STRING("120", buf);
 }
 
-void test_progress_bar_sources_should_reuse_their_plain_counterparts(void) {
-  char buf[16];
-  int percent = 0;
-
-  // The bars render from the plain sources' value and percent, so the percent
-  // out-parameter has to stay correct — it is what sizes the fill.
-  s_step_count = 8200;
-  get_source_data(DATA_SOURCE_STEPS, buf, sizeof(buf), &percent);
-  TEST_ASSERT_EQUAL_INT(82, percent);
-
-  // Bars re-read their plain counterpart through the registry's .backs chain.
-  get_source_data(DATA_SOURCE_STEPS_BAR, buf, sizeof(buf), &percent);
-  TEST_ASSERT_EQUAL_STRING("8200", buf);
-  TEST_ASSERT_EQUAL_INT(82, percent);
-
-  s_step_count = -1;
-  get_source_data(DATA_SOURCE_STEPS, buf, sizeof(buf), &percent);
-  TEST_ASSERT_EQUAL_INT(0, percent);
-
-  s_battery_level = 45;
-  get_source_data(DATA_SOURCE_BATTERY, buf, sizeof(buf), &percent);
-  TEST_ASSERT_EQUAL_INT(45, percent);
-
-  get_source_data(DATA_SOURCE_BATTERY_BAR, buf, sizeof(buf), &percent);
-  TEST_ASSERT_EQUAL_STRING("45%", buf);
-  TEST_ASSERT_EQUAL_INT(45, percent);
-
-  // Over-achievement reaches the bar intact, so the reading beside it can show
-  // more than 100% while the fill stays full. The display caps at BAR_VALUE_MAX
-  // so it still fits the 4-cell value field.
-  s_step_count = 25000;
-  get_source_data(DATA_SOURCE_STEPS, buf, sizeof(buf), &percent);
-  TEST_ASSERT_EQUAL_INT(250, percent);
-
-  s_step_count = 100 * STEP_GOAL;  // 10000% of goal
-  get_source_data(DATA_SOURCE_STEPS, buf, sizeof(buf), &percent);
-  TEST_ASSERT_EQUAL_INT(10000, percent);
-  TEST_ASSERT_TRUE(percent > BAR_VALUE_MAX);  // the bar is what clamps it
-
-  // Whatever the reading, the rendered value must fit BAR_VALUE_CELLS.
-  char rendered[8];
-  int shown[] = {0, 82, 100, 250, BAR_VALUE_MAX};
-  for (unsigned i = 0; i < sizeof(shown) / sizeof(shown[0]); i++) {
-    snprintf(rendered, sizeof(rendered), "%*d%%", BAR_VALUE_CELLS - 1, shown[i]);
-    TEST_ASSERT_EQUAL_INT(BAR_VALUE_CELLS, (int)strlen(rendered));
-  }
-
-  // Both bars title their window like the plain reading they mirror.
-  TEST_ASSERT_EQUAL_STRING("STEP", get_source_label(DATA_SOURCE_STEPS_BAR));
-  TEST_ASSERT_EQUAL_STRING("BATT", get_source_label(DATA_SOURCE_BATTERY_BAR));
-  TEST_ASSERT_EQUAL_STRING("DATE", get_source_label(DATA_SOURCE_FULL_DATE));
-}
-
 void test_battery_band_and_color_should_agree_at_every_level(void) {
   // The chip draws its band and the bar paints its fill from the same
   // BATTERY_LOW_PCT / BATTERY_CRIT_PCT pair — one reading can never wear two
@@ -763,7 +554,6 @@ void test_battery_band_and_color_should_agree_at_every_level(void) {
   for (int level = 0; level <= 100; level++) {
     s_battery_level = level;
     TEST_ASSERT_EQUAL_HEX(s_theme_panel.status_green, get_source_color(DATA_SOURCE_BATTERY));
-    TEST_ASSERT_EQUAL_HEX(s_theme_panel.status_green, get_source_color(DATA_SOURCE_BATTERY_BAR));
   }
 }
 
@@ -801,41 +591,6 @@ void test_get_source_data_should_format_bluetooth(void) {
   TEST_ASSERT_EQUAL_HEX(s_theme_panel.text_primary, get_source_color(DATA_SOURCE_BLUETOOTH));
 }
 
-void test_get_source_data_should_format_bt_qt(void) {
-  char buf[16];
-  int percent = 0;
-
-  // The combined phone-status window inks one checkbox per state: `x` while
-  // the phone is connected, `z` while Quiet Time is active. The glyphs carry
-  // the state on their own — no color needed. Quiet Time never feeds the
-  // percent: the band belongs to the connection alone.
-  s_connected = true;
-  s_quiet_time_active = true;
-  get_source_data(DATA_SOURCE_BT_QT, buf, sizeof(buf), &percent);
-  TEST_ASSERT_EQUAL_STRING("[x][z]", buf);
-  TEST_ASSERT_EQUAL_INT(100, percent);
-
-  s_quiet_time_active = false;
-  get_source_data(DATA_SOURCE_BT_QT, buf, sizeof(buf), &percent);
-  TEST_ASSERT_EQUAL_STRING("[x][ ]", buf);
-  TEST_ASSERT_EQUAL_INT(100, percent);
-
-  s_connected = false;
-  get_source_data(DATA_SOURCE_BT_QT, buf, sizeof(buf), &percent);
-  TEST_ASSERT_EQUAL_STRING("[ ][ ]", buf);
-  TEST_ASSERT_EQUAL_INT(0, percent);
-
-  s_quiet_time_active = true;
-  get_source_data(DATA_SOURCE_BT_QT, buf, sizeof(buf), &percent);
-  TEST_ASSERT_EQUAL_STRING("[ ][z]", buf);
-  TEST_ASSERT_EQUAL_INT(0, percent);
-
-  s_active_theme = &s_theme_panel;
-  TEST_ASSERT_EQUAL_HEX(s_theme_panel.text_primary, get_source_color(DATA_SOURCE_BT_QT));
-  s_quiet_time_active = false;
-  TEST_ASSERT_EQUAL_HEX(s_theme_panel.text_primary, get_source_color(DATA_SOURCE_BT_QT));
-}
-
 void test_get_source_data_should_format_quiet_time(void) {
   char buf[16];
   int percent = 0;
@@ -856,16 +611,6 @@ void test_get_source_data_should_format_quiet_time(void) {
   TEST_ASSERT_EQUAL_HEX(s_theme_panel.text_primary, get_source_color(DATA_SOURCE_QUIET_TIME));
   s_quiet_time_active = true;
   TEST_ASSERT_EQUAL_HEX(s_theme_panel.text_primary, get_source_color(DATA_SOURCE_QUIET_TIME));
-}
-
-void test_bt_qt_window_should_split_captions_only_at_top_width(void) {
-  // The combined window trades its single "BT/QT" title for one frame-side
-  // caption stub per checkbox (with an air cell joining the boxes) only once
-  // the window is top-slot wide.
-  TEST_ASSERT_FALSE(is_wide_slot(62));  // Bottom Center
-  TEST_ASSERT_FALSE(is_wide_slot(63));  // Bottom Left/Right
-  TEST_ASSERT_TRUE(is_wide_slot(93));   // Top row
-  TEST_ASSERT_TRUE(is_wide_slot(184));  // Centre row
 }
 
 void test_get_source_data_should_format_active_minutes(void) {
@@ -1209,78 +954,6 @@ static time_t utc_at(int year, int month, int day, int hour, int minute) {
   return timegm(&t);
 }
 
-void test_compute_solar_hour_angle_should_match_the_reference_readings(void) {
-  const int helsinki = 2494;
-  TEST_ASSERT_EQUAL_INT(-16, compute_solar_hour_angle(utc_at(2026, 10, 18, 9, 0), helsinki));
-  TEST_ASSERT_EQUAL_INT(-1, compute_solar_hour_angle(utc_at(2026, 11, 3, 10, 0), helsinki));
-  TEST_ASSERT_EQUAL_INT(-9, compute_solar_hour_angle(utc_at(2026, 2, 11, 10, 0), helsinki));
-  TEST_ASSERT_EQUAL_INT(-7, compute_solar_hour_angle(utc_at(2026, 7, 26, 10, 0), helsinki));
-  TEST_ASSERT_EQUAL_INT(-5, compute_solar_hour_angle(utc_at(2026, 6, 13, 10, 0), helsinki));
-}
-
-void test_compute_solar_hour_angle_should_wrap_into_minus_179_to_180(void) {
-  // Past solar midnight the raw angle exceeds 180 and comes back negative...
-  TEST_ASSERT_EQUAL_INT(-100, compute_solar_hour_angle(utc_at(2026, 6, 13, 18, 0), 17000));
-  // ...and before it, below -180 and comes back positive.
-  TEST_ASSERT_EQUAL_INT(100, compute_solar_hour_angle(utc_at(2026, 6, 13, 6, 0), -17000));
-  // 180 itself stays positive; -360 is a full turn back to noon.
-  TEST_ASSERT_EQUAL_INT(180, compute_solar_hour_angle(utc_at(2026, 6, 13, 12, 0), 18000));
-  TEST_ASSERT_EQUAL_INT(0, compute_solar_hour_angle(utc_at(2026, 6, 13, 0, 0), -18000));
-
-  time_t day = utc_at(2026, 6, 13, 0, 0);
-  const int longitudes[] = {-18000, -7398, 0, 2494, 18000};
-  for (unsigned i = 0; i < sizeof(longitudes) / sizeof(longitudes[0]); i++) {
-    for (int minute = 0; minute < 24 * 60; minute++) {
-      int angle = compute_solar_hour_angle(day + minute * 60, longitudes[i]);
-      TEST_ASSERT_TRUE(angle >= -179 && angle <= 180);
-    }
-  }
-}
-
-void test_compute_solar_hour_angle_should_round_west_longitudes_to_the_nearest_degree(void) {
-  // -73.63 raw: nearest is -74, not the truncated -73.
-  TEST_ASSERT_EQUAL_INT(-74, compute_solar_hour_angle(utc_at(2026, 12, 21, 12, 0), -7398));
-  TEST_ASSERT_EQUAL_INT(-42, compute_solar_hour_angle(utc_at(2026, 1, 15, 17, 30), -12245));
-  TEST_ASSERT_EQUAL_INT(-3, compute_solar_hour_angle(utc_at(2026, 3, 1, 12, 0), 0));
-}
-
-void test_get_source_data_should_format_the_solar_hour_angle(void) {
-  char buf[16];
-  s_longitude = 2494;
-
-  s_solar_hour_angle = 0;
-  get_source_data(DATA_SOURCE_SOLAR_HOUR_ANGLE, buf, sizeof(buf), NULL);
-  TEST_ASSERT_EQUAL_STRING("0\xC2\xB0", buf);
-
-  s_solar_hour_angle = -16;
-  get_source_data(DATA_SOURCE_SOLAR_HOUR_ANGLE, buf, sizeof(buf), NULL);
-  TEST_ASSERT_EQUAL_STRING("-16\xC2\xB0", buf);
-
-  s_solar_hour_angle = 52;
-  get_source_data(DATA_SOURCE_SOLAR_HOUR_ANGLE, buf, sizeof(buf), NULL);
-  TEST_ASSERT_EQUAL_STRING("+52\xC2\xB0", buf);
-
-  // The widest readings still fit a 63px slot: five cells, the sign and the
-  // degree sign included.
-  s_solar_hour_angle = -179;
-  get_source_data(DATA_SOURCE_SOLAR_HOUR_ANGLE, buf, sizeof(buf), NULL);
-  TEST_ASSERT_EQUAL_STRING("-179\xC2\xB0", buf);
-  s_solar_hour_angle = 180;
-  get_source_data(DATA_SOURCE_SOLAR_HOUR_ANGLE, buf, sizeof(buf), NULL);
-  TEST_ASSERT_EQUAL_STRING("+180\xC2\xB0", buf);
-
-  s_longitude = LONGITUDE_NONE;
-  get_source_data(DATA_SOURCE_SOLAR_HOUR_ANGLE, buf, sizeof(buf), NULL);
-  TEST_ASSERT_EQUAL_STRING("--", buf);
-  TEST_ASSERT_EQUAL_STRING("SUN", get_source_label(DATA_SOURCE_SOLAR_HOUR_ANGLE));
-}
-
-void test_refresh_state_should_compute_the_solar_hour_angle(void) {
-  s_longitude = 2494;
-  refresh_state();
-  TEST_ASSERT_EQUAL_INT(compute_solar_hour_angle(time(NULL), 2494), s_solar_hour_angle);
-}
-
 void test_inbox_should_persist_the_longitude_and_load_it_back(void) {
   mock_persist_reset();
   mock_dict_reset();
@@ -1314,7 +987,6 @@ void test_a_location_message_should_place_the_sun_at_once(void) {
   mock_dict_add_int(MESSAGE_KEY_LONGITUDE, 490);
   inbox_received_callback(NULL, NULL);
   TEST_ASSERT_TRUE(location_known());
-  TEST_ASSERT_EQUAL_INT(compute_solar_hour_angle(time(NULL), 490), s_solar_hour_angle);
   TEST_ASSERT_EQUAL_INT(compute_solar_elevation(time(NULL), 5237, 490), s_solar_elevation);
 }
 
@@ -1323,33 +995,18 @@ typedef struct {
   int latitude;
   int longitude;
   int elevation;
-  const char* formatted;  // NULL where the value sits too near a rounding edge
 } SolarReading;
 
 static SolarReading solar_readings(int i) {
   const SolarReading readings[] = {
-      {utc_at(2026, 10, 18, 9, 0), 6017, 2494, 1936,
-       "\xE2\x86\x91"
-       "19\xC2\xB0"},
-      {utc_at(2026, 6, 21, 10, 20), 6017, 2494, 5328,
-       "\xE2\x86\x91"
-       "53\xC2\xB0"},
-      {utc_at(2026, 12, 21, 10, 20), 6017, 2494, 641,
-       "\xE2\x86\x91"
-       "6\xC2\xB0"},
-      {utc_at(2026, 12, 21, 22, 20), 6017, 2494, -5325,
-       "\xE2\x86\x93"
-       "53\xC2\xB0"},
-      {utc_at(2026, 6, 21, 22, 20), 6017, 2494, -637,
-       "\xE2\x86\x93"
-       "6\xC2\xB0"},
-      {utc_at(2026, 3, 20, 12, 7), 0, 0, 8946, NULL},
-      {utc_at(2026, 10, 18, 15, 0), -3387, 15121, -4275,
-       "\xE2\x86\x93"
-       "43\xC2\xB0"},
-      {utc_at(2026, 10, 18, 20, 0), 4071, -7401, 2203,
-       "\xE2\x86\x91"
-       "22\xC2\xB0"},
+      {utc_at(2026, 10, 18, 9, 0), 6017, 2494, 1936},
+      {utc_at(2026, 6, 21, 10, 20), 6017, 2494, 5328},
+      {utc_at(2026, 12, 21, 10, 20), 6017, 2494, 641},
+      {utc_at(2026, 12, 21, 22, 20), 6017, 2494, -5325},
+      {utc_at(2026, 6, 21, 22, 20), 6017, 2494, -637},
+      {utc_at(2026, 3, 20, 12, 7), 0, 0, 8946},
+      {utc_at(2026, 10, 18, 15, 0), -3387, 15121, -4275},
+      {utc_at(2026, 10, 18, 20, 0), 4071, -7401, 2203},
   };
   return readings[i];
 }
@@ -1359,14 +1016,6 @@ void test_compute_solar_elevation_should_match_the_reference_readings(void) {
     SolarReading r = solar_readings(i);
     int elevation = compute_solar_elevation(r.utc, r.latitude, r.longitude);
     TEST_ASSERT_INT_WITHIN_MESSAGE(15, r.elevation, elevation, "reading out of tolerance");
-
-    if (!r.formatted) continue;
-    char buf[16];
-    s_latitude = r.latitude;
-    s_longitude = r.longitude;
-    s_solar_elevation = elevation;
-    get_source_data(DATA_SOURCE_SOLAR_ELEVATION, buf, sizeof(buf), NULL);
-    TEST_ASSERT_EQUAL_STRING(r.formatted, buf);
   }
 }
 
@@ -1380,81 +1029,6 @@ void test_compute_solar_elevation_should_stay_within_bounds_all_year(void) {
         TEST_ASSERT_TRUE(elevation >= -9000 && elevation <= 9000);
       }
     }
-  }
-}
-
-void test_get_source_data_should_format_the_solar_elevation_sign_by_the_unrounded_value(void) {
-  char buf[16];
-  s_latitude = 6017;
-  s_longitude = 2494;
-
-  s_solar_elevation = -30;
-  get_source_data(DATA_SOURCE_SOLAR_ELEVATION, buf, sizeof(buf), NULL);
-  TEST_ASSERT_EQUAL_STRING(
-      "\xE2\x86\x93"
-      "0\xC2\xB0",
-      buf);
-  s_solar_elevation = 30;
-  get_source_data(DATA_SOURCE_SOLAR_ELEVATION, buf, sizeof(buf), NULL);
-  TEST_ASSERT_EQUAL_STRING(
-      "\xE2\x86\x91"
-      "0\xC2\xB0",
-      buf);
-  s_solar_elevation = -9000;
-  get_source_data(DATA_SOURCE_SOLAR_ELEVATION, buf, sizeof(buf), NULL);
-  TEST_ASSERT_EQUAL_STRING(
-      "\xE2\x86\x93"
-      "90\xC2\xB0",
-      buf);
-  TEST_ASSERT_EQUAL_STRING("SUN", get_source_label(DATA_SOURCE_SOLAR_ELEVATION));
-}
-
-void test_get_source_data_should_format_the_solar_position(void) {
-  char buf[16];
-  s_latitude = 6017;
-  s_longitude = 2494;
-
-  s_solar_hour_angle = -16;
-  s_solar_elevation = 1936;
-  get_source_data(DATA_SOURCE_SOLAR_POSITION, buf, sizeof(buf), NULL);
-  TEST_ASSERT_EQUAL_STRING(
-      "-16\xC2\xB0 \xE2\x86\x91"
-      "19\xC2\xB0",
-      buf);
-
-  s_solar_hour_angle = 180;
-  s_solar_elevation = -5325;
-  get_source_data(DATA_SOURCE_SOLAR_POSITION, buf, sizeof(buf), NULL);
-  TEST_ASSERT_EQUAL_STRING(
-      "+180\xC2\xB0 \xE2\x86\x93"
-      "53\xC2\xB0",
-      buf);
-  TEST_ASSERT_EQUAL_INT(10, utf8_cells(buf));
-
-  s_solar_hour_angle = 0;
-  s_solar_elevation = 0;
-  get_source_data(DATA_SOURCE_SOLAR_POSITION, buf, sizeof(buf), NULL);
-  TEST_ASSERT_EQUAL_STRING(
-      "0\xC2\xB0 \xE2\x86\x91"
-      "0\xC2\xB0",
-      buf);
-  TEST_ASSERT_EQUAL_STRING("SUN", get_source_label(DATA_SOURCE_SOLAR_POSITION));
-}
-
-void test_the_solar_elevation_sources_should_read_no_data_until_both_coordinates_arrived(void) {
-  const ComplicationDataSource sources[] = {DATA_SOURCE_SOLAR_ELEVATION,
-                                            DATA_SOURCE_SOLAR_POSITION};
-  for (unsigned i = 0; i < 2; i++) {
-    char buf[16];
-    s_longitude = 2494;
-    s_latitude = LATITUDE_NONE;
-    get_source_data(sources[i], buf, sizeof(buf), NULL);
-    TEST_ASSERT_EQUAL_STRING("--", buf);
-
-    s_longitude = LONGITUDE_NONE;
-    s_latitude = 6017;
-    get_source_data(sources[i], buf, sizeof(buf), NULL);
-    TEST_ASSERT_EQUAL_STRING("--", buf);
   }
 }
 
@@ -1508,23 +1082,18 @@ void test_get_source_color_should_return_appropriate_colors(void) {
   // once the charge wants a charger (>=25 plain, 15-24 yellow, <=14 red)
   s_battery_level = 100;
   TEST_ASSERT_EQUAL_HEX(s_theme_panel.text_primary, get_source_color(DATA_SOURCE_BATTERY));
-  TEST_ASSERT_EQUAL_HEX(s_theme_panel.text_primary, get_source_color(DATA_SOURCE_BATTERY_BAR));
 
   s_battery_level = 25;  // boundary: still quiet
   TEST_ASSERT_EQUAL_HEX(s_theme_panel.text_primary, get_source_color(DATA_SOURCE_BATTERY));
-  TEST_ASSERT_EQUAL_HEX(s_theme_panel.text_primary, get_source_color(DATA_SOURCE_BATTERY_BAR));
 
   s_battery_level = 24;  // boundary: yellow
   TEST_ASSERT_EQUAL_HEX(s_theme_panel.status_yellow, get_source_color(DATA_SOURCE_BATTERY));
-  TEST_ASSERT_EQUAL_HEX(s_theme_panel.status_yellow, get_source_color(DATA_SOURCE_BATTERY_BAR));
 
   s_battery_level = 15;
   TEST_ASSERT_EQUAL_HEX(s_theme_panel.status_yellow, get_source_color(DATA_SOURCE_BATTERY));
-  TEST_ASSERT_EQUAL_HEX(s_theme_panel.status_yellow, get_source_color(DATA_SOURCE_BATTERY_BAR));
 
   s_battery_level = 14;  // boundary: red
   TEST_ASSERT_EQUAL_HEX(s_theme_panel.status_red, get_source_color(DATA_SOURCE_BATTERY));
-  TEST_ASSERT_EQUAL_HEX(s_theme_panel.status_red, get_source_color(DATA_SOURCE_BATTERY_BAR));
 
   s_battery_level = 0;
   TEST_ASSERT_EQUAL_HEX(s_theme_panel.status_red, get_source_color(DATA_SOURCE_BATTERY));
@@ -2073,17 +1642,17 @@ void test_inbox_should_parse_the_newer_settings_and_centre_slot(void) {
   mock_dict_reset();
   mock_dict_add_cstring(MESSAGE_KEY_SETTINGS_SHORT_DATE_FORMAT, "1");  // Clay sends strings
   mock_dict_add_int(MESSAGE_KEY_SETTINGS_DOW_POSITION, DOW_HIDDEN);
-  mock_dict_add_cstring(MESSAGE_KEY_SLOT_6, "24");
+  mock_dict_add_cstring(MESSAGE_KEY_SLOT_6, "33");
 
   inbox_received_callback(NULL, NULL);
 
   TEST_ASSERT_EQUAL_INT(SHORT_DATE_DAY_MONTH, s_settings_short_date_format);
   TEST_ASSERT_EQUAL_INT(DOW_HIDDEN, s_settings_dow_position);
-  TEST_ASSERT_EQUAL_INT(DATA_SOURCE_STEPS_BAR, s_complication_slots[5].source);
+  TEST_ASSERT_EQUAL_INT(DATA_SOURCE_WEEK_NUMBER, s_complication_slots[5].source);
 
   TEST_ASSERT_EQUAL_INT(1, persist_read_int(PERSIST_KEY_SETTINGS_SHORT_DATE));
   TEST_ASSERT_EQUAL_INT(DOW_HIDDEN, persist_read_int(PERSIST_KEY_SETTINGS_DOW));
-  TEST_ASSERT_EQUAL_INT(24, persist_read_int(PERSIST_KEY_SLOT_6));
+  TEST_ASSERT_EQUAL_INT(33, persist_read_int(PERSIST_KEY_SLOT_6));
 
   // ...and load_settings() must restore what the inbox persisted, or the choice
   // silently reverts on the next launch.
@@ -2095,7 +1664,7 @@ void test_inbox_should_parse_the_newer_settings_and_centre_slot(void) {
 
   TEST_ASSERT_EQUAL_INT(SHORT_DATE_DAY_MONTH, s_settings_short_date_format);
   TEST_ASSERT_EQUAL_INT(DOW_HIDDEN, s_settings_dow_position);
-  TEST_ASSERT_EQUAL_INT(DATA_SOURCE_STEPS_BAR, s_complication_slots[5].source);
+  TEST_ASSERT_EQUAL_INT(DATA_SOURCE_WEEK_NUMBER, s_complication_slots[5].source);
 }
 
 void test_inbox_should_parse_and_persist_the_crt_effect_settings(void) {
@@ -2449,7 +2018,7 @@ void test_init_should_not_subscribe_the_crt_services_for_effects_without_a_strik
 
 void test_init_should_subscribe_the_battery_when_a_slot_shows_it(void) {
   mock_battery_percent = 37;
-  s_complication_slots[1].source = DATA_SOURCE_BATTERY_BAR;
+  s_complication_slots[1].source = DATA_SOURCE_BATTERY;
   init();
   TEST_ASSERT_EQUAL_INT(1, mock_battery_subscribe_count);
   TEST_ASSERT_EQUAL_INT(37, s_battery_level);
@@ -2529,12 +2098,6 @@ void test_adding_a_battery_slot_should_subscribe_and_show_the_current_level(void
   TEST_ASSERT_EQUAL_INT(1, mock_battery_subscribe_count);
   TEST_ASSERT_EQUAL_INT(42, s_battery_level);
   TEST_ASSERT_TRUE(s_battery_charging);
-
-  mock_dict_reset();
-  mock_dict_add_int(MESSAGE_KEY_SLOT_2, DATA_SOURCE_BATTERY_BAR);
-  inbox_received_callback(NULL, NULL);
-  TEST_ASSERT_EQUAL_INT(1, mock_battery_subscribe_count);
-  TEST_ASSERT_EQUAL_INT(0, mock_battery_unsubscribe_count);
 
   mock_dict_reset();
   mock_dict_add_int(MESSAGE_KEY_SLOT_2, DATA_SOURCE_SLEEP);
@@ -4613,17 +4176,11 @@ int main(void) {
   RUN_TEST(test_render_gate_should_go_silent_when_nothing_changes);
   RUN_TEST(test_render_gate_should_ignore_changes_nobody_displays);
   RUN_TEST(test_render_gate_should_pass_displayed_changes_through);
-  RUN_TEST(test_render_gate_should_notice_bar_slot_changes);
   RUN_TEST(test_render_gate_should_invalidate_the_scene_on_theme_change);
   RUN_TEST(test_quick_view_did_change_should_gate_and_restore);
   RUN_TEST(test_canvas_should_blit_the_scene_cache_on_repeat_renders);
   RUN_TEST(test_canvas_should_skip_the_bottom_row_while_quick_view_is_up);
   RUN_TEST(test_canvas_procs_should_never_word_wrap);
-  RUN_TEST(test_bt_qt_narrow_should_draw_one_run_not_two_boxes);
-  RUN_TEST(test_progress_bar_should_show_dashes_without_a_reading);
-  RUN_TEST(test_bt_qt_wide_should_draw_both_checkboxes);
-  RUN_TEST(test_steps_bar_should_fill_with_the_plain_text_color);
-  RUN_TEST(test_battery_bar_should_fill_with_the_status_color);
   RUN_TEST(test_battery_complications_should_wear_green_while_charging);
   RUN_TEST(test_battery_callback_should_coalesce_unchanged_levels);
   RUN_TEST(test_to_upper_str_should_convert_lowercase_to_uppercase);
@@ -4637,32 +4194,21 @@ int main(void) {
   RUN_TEST(test_get_source_data_should_format_sleep);
   RUN_TEST(test_get_source_data_should_format_heart_rate);
   RUN_TEST(test_get_source_data_should_format_date_and_day);
-  RUN_TEST(test_progress_bar_sources_should_reuse_their_plain_counterparts);
   RUN_TEST(test_battery_band_and_color_should_agree_at_every_level);
   RUN_TEST(test_centre_slot_should_be_the_sixth_and_default_to_the_date);
   RUN_TEST(test_get_source_data_should_format_bluetooth);
-  RUN_TEST(test_get_source_data_should_format_bt_qt);
   RUN_TEST(test_get_source_data_should_format_quiet_time);
-  RUN_TEST(test_bt_qt_window_should_split_captions_only_at_top_width);
   RUN_TEST(test_get_source_data_should_format_active_minutes);
   RUN_TEST(test_compute_beats_should_map_the_bmt_day_to_0_999);
   RUN_TEST(test_iso_week_number_should_be_exact_iso_8601);
   RUN_TEST(test_get_source_data_should_format_the_iso_week);
   RUN_TEST(test_get_source_data_should_format_beats);
-  RUN_TEST(test_compute_solar_hour_angle_should_match_the_reference_readings);
-  RUN_TEST(test_compute_solar_hour_angle_should_wrap_into_minus_179_to_180);
-  RUN_TEST(test_compute_solar_hour_angle_should_round_west_longitudes_to_the_nearest_degree);
-  RUN_TEST(test_get_source_data_should_format_the_solar_hour_angle);
-  RUN_TEST(test_refresh_state_should_compute_the_solar_hour_angle);
   RUN_TEST(test_inbox_should_persist_the_longitude_and_load_it_back);
   RUN_TEST(test_inbox_should_drop_an_impossible_longitude);
   RUN_TEST(test_load_longitude_should_keep_the_sentinel_when_nothing_was_stored);
   RUN_TEST(test_a_location_message_should_place_the_sun_at_once);
   RUN_TEST(test_compute_solar_elevation_should_match_the_reference_readings);
   RUN_TEST(test_compute_solar_elevation_should_stay_within_bounds_all_year);
-  RUN_TEST(test_get_source_data_should_format_the_solar_elevation_sign_by_the_unrounded_value);
-  RUN_TEST(test_get_source_data_should_format_the_solar_position);
-  RUN_TEST(test_the_solar_elevation_sources_should_read_no_data_until_both_coordinates_arrived);
   RUN_TEST(test_utf8_cells_should_count_glyphs_not_bytes);
   RUN_TEST(test_refresh_state_should_compute_the_solar_elevation);
   RUN_TEST(test_inbox_should_persist_the_latitude_and_load_it_back);

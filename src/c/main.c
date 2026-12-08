@@ -152,7 +152,6 @@ void refresh_state(void) {
   if (s_main_window) window_set_background_color(s_main_window, s_active_theme->center_bg);
 
   s_beats = compute_beats(temp);
-  s_solar_hour_angle = compute_solar_hour_angle(temp, s_longitude);
   s_week_number =
       iso_week_number(tick_time->tm_year + 1900, tick_time->tm_yday, tick_time->tm_wday);
 

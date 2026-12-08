@@ -73,14 +73,6 @@ static void fmt_bluetooth(char* buf, int len, int* percent) {
   if (percent) *percent = s_connected ? 100 : 0;
 }
 
-static void fmt_bt_qt(char* buf, int len, int* percent) {
-  // Turbo Vision checkboxes: ticked while the state holds — `x` for the
-  // phone connection (which alone moves the band, per the BT precedent),
-  // `z` for Quiet Time.
-  snprintf(buf, len, "[%s][%s]", s_connected ? "x" : " ", s_quiet_time_active ? "z" : " ");
-  if (percent) *percent = s_connected ? 100 : 0;
-}
-
 static void fmt_quiet_time(char* buf, int len, int* percent) {
   snprintf(buf, len, "%s", s_quiet_time_active ? "[z]" : "[ ]");
   if (percent) *percent = s_quiet_time_active ? 100 : 0;
@@ -103,52 +95,6 @@ static void fmt_active_minutes(char* buf, int len, int* percent) {
 static void fmt_beats(char* buf, int len, int* percent) {
   (void)percent;
   snprintf(buf, len, "@%03d", s_beats);
-}
-
-static void format_hour_angle(char* buf, int len) {
-  if (s_solar_hour_angle == 0) {
-    snprintf(buf, len, "0\xC2\xB0");
-  } else {
-    snprintf(buf, len, "%+d\xC2\xB0", s_solar_hour_angle);
-  }
-}
-
-// The arrow follows the unrounded sign: just below the horizon reads ↓0°.
-static void format_elevation(char* buf, int len) {
-  snprintf(buf, len, "%s%d\xC2\xB0", s_solar_elevation < 0 ? "\xE2\x86\x93" : "\xE2\x86\x91",
-           (abs(s_solar_elevation) + 50) / 100);
-}
-
-static void fmt_solar_hour_angle(char* buf, int len, int* percent) {
-  (void)percent;
-  if (s_longitude == LONGITUDE_NONE) {
-    snprintf(buf, len, "--");
-  } else {
-    format_hour_angle(buf, len);
-  }
-}
-
-static void fmt_solar_elevation(char* buf, int len, int* percent) {
-  (void)percent;
-  if (s_longitude == LONGITUDE_NONE || s_latitude == LATITUDE_NONE) {
-    snprintf(buf, len, "--");
-  } else {
-    format_elevation(buf, len);
-  }
-}
-
-static void fmt_solar_position(char* buf, int len, int* percent) {
-  (void)percent;
-  if (s_longitude == LONGITUDE_NONE || s_latitude == LATITUDE_NONE) {
-    snprintf(buf, len, "--");
-    return;
-  }
-  format_hour_angle(buf, len);
-  int used = strlen(buf);
-  if (used + 1 < len) {
-    buf[used] = ' ';
-    format_elevation(buf + used + 1, len - used - 1);
-  }
 }
 
 static void fmt_week_number(char* buf, int len, int* percent) {
@@ -193,11 +139,7 @@ FMT_PLUGIN(4)
 FMT_PLUGIN(5)
 
 // The registry, rows ordered by enum value (retired ids are documented in
-// data.h's enum). A NULL format means "read through the `backs` source":
-// the two progress bars mirror their plain counterpart's reading so the
-// render gate's per-slot snapshot hears their changes. A "" label marks a
-// frame-stub window — its captions come from the FRAME_* renderer in
-// drawing.c, not the title slot.
+// data.h's enum). A NULL format means "read through the `backs` source".
 static const ComplicationSpec s_complication_specs[] = {
     {.source = DATA_SOURCE_BATTERY,
      .health_metric = HEALTH_METRIC_NONE,
@@ -263,54 +205,18 @@ static const ComplicationSpec s_complication_specs[] = {
      .format = fmt_full_date,
      .backs = DATA_SOURCE_FULL_DATE,
      .draw = draw_full_date_complication},
-    {.source = DATA_SOURCE_STEPS_BAR,
-     .health_metric = HealthMetricStepCount,
-     .label = "STEP",
-     .backs = DATA_SOURCE_STEPS,
-     .draw = draw_steps_bar_complication},
-    {.source = DATA_SOURCE_BATTERY_BAR,
-     .health_metric = HEALTH_METRIC_NONE,
-     .label = "BATT",
-     .backs = DATA_SOURCE_BATTERY,
-     .draw = draw_battery_bar_complication},
     {.source = DATA_SOURCE_QUIET_TIME,
      .health_metric = HEALTH_METRIC_NONE,
      .label = "QT",
      .format = fmt_quiet_time,
      .backs = DATA_SOURCE_QUIET_TIME,
      .draw = draw_plain_complication},
-    // One window covers both phone states.
-    {.source = DATA_SOURCE_BT_QT,
-     .health_metric = HEALTH_METRIC_NONE,
-     .label = "BT/QT",
-     .format = fmt_bt_qt,
-     .backs = DATA_SOURCE_BT_QT,
-     .draw = draw_bt_qt_complication,
-     .frame = FRAME_BT_QT},
     {.source = DATA_SOURCE_WEEK_NUMBER,
      .health_metric = HEALTH_METRIC_NONE,
      .label = "WEEK",
      .format = fmt_week_number,
      .backs = DATA_SOURCE_WEEK_NUMBER,
      .draw = draw_plain_complication},
-    {.source = DATA_SOURCE_SOLAR_HOUR_ANGLE,
-     .health_metric = HEALTH_METRIC_NONE,
-     .label = "SUN",
-     .format = fmt_solar_hour_angle,
-     .backs = DATA_SOURCE_SOLAR_HOUR_ANGLE,
-     .draw = draw_solar_complication},
-    {.source = DATA_SOURCE_SOLAR_ELEVATION,
-     .health_metric = HEALTH_METRIC_NONE,
-     .label = "SUN",
-     .format = fmt_solar_elevation,
-     .backs = DATA_SOURCE_SOLAR_ELEVATION,
-     .draw = draw_solar_complication},
-    {.source = DATA_SOURCE_SOLAR_POSITION,
-     .health_metric = HEALTH_METRIC_NONE,
-     .label = "SUN",
-     .format = fmt_solar_position,
-     .backs = DATA_SOURCE_SOLAR_POSITION,
-     .draw = draw_solar_complication},
     // Titled per window by get_slot_label, not by the spec.
     {.source = DATA_SOURCE_PLUGIN_1,
      .health_metric = HEALTH_METRIC_NONE,

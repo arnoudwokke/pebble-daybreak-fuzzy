@@ -5,17 +5,10 @@
 typedef void (*ComplicationFormatFn)(char* buf, int len, int* percent);
 typedef void (*ComplicationDrawFn)(GContext*, GRect, ComplicationDataSource);
 
-// How a slot's window is framed; the renderer per kind lives in drawing.c.
-typedef enum {
-  FRAME_PLAIN,  // solid frame, spec label as title
-  FRAME_BT_QT,  // split BT/QT captions at top-slot width, plain title otherwise
-} ComplicationFrame;
-
 // What a complication source *is*, one row per source in complication.c's
 // s_complication_specs[]: window title, value formatter, the source whose
-// reading backs it (the progress bars mirror their plain counterpart — the
-// render gate's snapshot follows this too), the value drawer and frame kind
-// (renderers in drawing.c). Adding a complication: one row here, a color
+// reading backs it (the render gate's snapshot follows this too), and the
+// value drawer (in drawing.c). Adding a complication: one row here, a color
 // case in status.c if it needs one, and a Clay entry in config.js.
 // HealthMetric as a plain int (mock/SDK-proof); -1 = not health-backed.
 // Explicit on every spec row: designated-init omission would read as 0, which
@@ -30,7 +23,6 @@ typedef struct {
                                 // legitimately has neither)
   ComplicationDataSource backs;
   ComplicationDrawFn draw;  // NULL draws no value (EMPTY)
-  ComplicationFrame frame;
   int health_metric;
 } ComplicationSpec;
 

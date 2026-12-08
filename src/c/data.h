@@ -13,13 +13,7 @@ typedef enum {
   DATA_SOURCE_BEATS = 21,
   DATA_SOURCE_SHORT_DATE = 22,
   DATA_SOURCE_FULL_DATE = 23,
-  DATA_SOURCE_STEPS_BAR = 24,
-  DATA_SOURCE_BATTERY_BAR = 25,
   DATA_SOURCE_QUIET_TIME = 31,
-  DATA_SOURCE_BT_QT = 32,
-  DATA_SOURCE_SOLAR_HOUR_ANGLE = 36,
-  DATA_SOURCE_SOLAR_ELEVATION = 37,
-  DATA_SOURCE_SOLAR_POSITION = 38,
   DATA_SOURCE_WEEK_NUMBER = 33,
   // The user's Pebble complications (Pebble app: Settings, Plugins,
   // Complications), entry 1 to 5 of that list.
@@ -33,7 +27,8 @@ typedef enum {
   // Daybreak retired the built-in weather: 3 (WEATHER_TEMP), 4 (WEATHER_COND),
   // 5 (WEATHER), 16 (AQI), 17 (UV), 18 (AQI_UV), 26 (HUMIDITY), 27
   // (WEATHER_FULL), 28 (WEATHER_PCP), 30 (TEMP_HIGH_LOW), 34 (WIND), 35
-  // (HUM_PCP).
+  // (HUM_PCP). Daybreak also retired 24 (STEPS_BAR), 25 (BATTERY_BAR), 32
+  // (BT_QT), 36 (SOLAR_HOUR_ANGLE), 37 (SOLAR_ELEVATION), 38 (SOLAR_POSITION).
   DATA_SOURCE_EMPTY = 20
 } ComplicationDataSource;
 
@@ -73,8 +68,6 @@ extern int s_week_number;
 // stale, so it is persisted and never expires.
 #define LONGITUDE_NONE (-99999)
 extern int s_longitude;
-// Meaningful only while s_longitude is known.
-extern int s_solar_hour_angle;
 // Degrees north, in hundredths; kept like s_longitude.
 #define LATITUDE_NONE (-99999)
 extern int s_latitude;
@@ -200,7 +193,6 @@ int date_dow_offset(int dow_position, const char* formatted);
 // narrow to carry both.
 void date_strip_dow(int dow_position, const char* formatted, char* out, int out_size);
 int compute_beats(time_t utc);
-int compute_solar_hour_angle(time_t utc, int longitude_centi);
 int compute_solar_elevation(time_t utc, int latitude_centi, int longitude_centi);
 int iso_week_number(int year, int yday, int wday);
 void to_upper_str(char* str);

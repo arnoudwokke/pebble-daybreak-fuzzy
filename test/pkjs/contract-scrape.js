@@ -52,13 +52,13 @@ function clayOptionLabels() {
   return labels;
 }
 
-// Every id a slot select can offer: the TOP/CENTER/BOTTOM_VALUES arrays.
+// Every id a slot select can offer: the SLOT/CENTER_VALUES arrays.
 // (The settings selects' values are per-setting, not source ids, and are
 // deliberately not scraped here.)
 function claySlotOptionIds() {
   const src = readRepoFile('src/pkjs/config.js');
   const ids = [];
-  for (const m of src.matchAll(/(?:TOP|CENTER|BOTTOM)_VALUES =\s*\[([^\]]*)\]/g)) {
+  for (const m of src.matchAll(/(?:SLOT|CENTER)_VALUES =\s*\[([^\]]*)\]/g)) {
     for (const v of m[1].matchAll(/'(\d+)'/g)) ids.push(Number(v[1]));
   }
   assert.ok(ids.length > 0, 'slot VALUES arrays not parsed — pattern drift?');

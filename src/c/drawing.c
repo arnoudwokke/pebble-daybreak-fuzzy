@@ -104,11 +104,9 @@ static GRect status_band_rect(GRect box_rect) {
 //   runs     draw_run / draw_accented_value / draw_shade_run — one color, or
 //            one span picked out, or a multi-byte glyph repeated
 //   idioms   draw_shortkey_complication / draw_plain_complication — quiet
-//            readings, hint or none; draw_status_field / draw_banded_value /
-//            draw_banded_complication — a severity band behind the text;
-//            draw_progress_bar — goal fill plus a reading; draw_hinted_half
-//            — one side of a two-field chip
-// The bespoke painters below compose these; the registry's draw/frame fields
+//            readings, hint or none; draw_status_field / draw_banded_value —
+//            a severity band behind the text
+// The bespoke painters below compose these; the registry's draw field
 // in complication.c pick among them. canvas_update_proc() paints frames,
 // captions, then values; request_ui_redraw() at the bottom is the change
 // gate.
@@ -221,7 +219,6 @@ void draw_full_date_complication(GContext* ctx, GRect box_rect, ComplicationData
 // draws neither.
 #define BAR_TRACK "\xE2\x96\x91"  // U+2591 LIGHT SHADE
 #define BAR_VALUE_CELLS 4         // three digits plus '%'
-#define BAR_VALUE_MAX 999         // ...so this is the largest reading that fits
 
 // Repeats a shade glyph across `cells`. Byte length is not cell count here, so
 // this cannot go through draw_run — the caller states the cell span instead.
@@ -267,41 +264,6 @@ static void draw_bar(GContext* ctx, GRect box_rect, int fill_percent, const char
   }
   draw_shade_run(ctx, row, filled, bar_cells - filled, BAR_TRACK, s_active_theme->frame);
   draw_run(ctx, row, cells - utf8_cells(value), value, strlen(value), s_active_theme->text_primary);
-}
-
-static void draw_progress_bar(GContext* ctx, GRect box_rect, int percent, bool has_reading,
-                              GColor fill) {
-  if (percent < 0) percent = 0;
-
-  // The fill stops at the end of the bar, but the reading beside it does not —
-  // 250% of a step goal is worth seeing. It caps at BAR_VALUE_MAX because that
-  // is the widest number BAR_VALUE_CELLS can hold.
-  int fill_percent = percent > 100 ? 100 : percent;
-  if (percent > BAR_VALUE_MAX) percent = BAR_VALUE_MAX;
-
-  char value[8];
-  if (has_reading) {
-    snprintf(value, sizeof(value), "%*d%%", BAR_VALUE_CELLS - 1, percent);
-  } else {
-    snprintf(value, sizeof(value), "%*s", BAR_VALUE_CELLS, "--");
-  }
-  draw_bar(ctx, box_rect, has_reading ? fill_percent : 0, value, BAR_VALUE_CELLS, fill);
-}
-
-void draw_steps_bar_complication(GContext* ctx, GRect box_rect, ComplicationDataSource source) {
-  (void)source;  // bound to one source; see the registry row
-  char buf[16];
-  int percent = 0;
-  get_source_data(DATA_SOURCE_STEPS, buf, sizeof(buf), &percent);
-  draw_progress_bar(ctx, box_rect, percent, s_step_count != -1, s_active_theme->text_primary);
-}
-
-void draw_battery_bar_complication(GContext* ctx, GRect box_rect, ComplicationDataSource source) {
-  (void)source;  // bound to one source; see the registry row
-  char buf[8];
-  int percent = 0;
-  get_source_data(DATA_SOURCE_BATTERY, buf, sizeof(buf), &percent);
-  draw_progress_bar(ctx, box_rect, percent, true, get_source_color(DATA_SOURCE_BATTERY_BAR));
 }
 
 #define PLUGIN_BAR_MIN_CELLS 8
@@ -402,76 +364,6 @@ static void draw_banded_value(GContext* ctx, GRect box_rect, const char* text, b
   draw_status_field(ctx, box_rect, b.origin.x, b.size.w, text, banded, band);
 }
 
-bool is_wide_slot(int width) {
-  return width >= BT_QT_SPLIT_MIN_W;
-}
-
-// Two-stub frame: one caption straddling the top line per value half, each
-// ink-centred over an anchor offset (px from the box's left edge); the runs
-// before, between, and after carry the frame itself.
-static void draw_split_caption_window(GContext* ctx, GRect rect, const char* left, int left_cx,
-                                      const char* right, int right_cx) {
-  int x = rect.origin.x;
-  int y = rect.origin.y;
-  int w = rect.size.w;
-  int top = y + TITLE_BORDER_DROP;
-
-  draw_frame_sides(ctx, rect);
-
-  const int pad = VGA16_CHAR_W / 2;
-  int left_x = x + left_cx - (int)strlen(left) * VGA16_CHAR_W / 2;
-  int right_x = x + right_cx - (int)strlen(right) * VGA16_CHAR_W / 2;
-  int left_end = left_x + (int)strlen(left) * VGA16_CHAR_W;
-  int right_end = right_x + (int)strlen(right) * VGA16_CHAR_W;
-
-  graphics_fill_rect(ctx, GRect(x, top, left_x - pad - x, WINDOW_BORDER_PX), 0, GCornerNone);
-  graphics_fill_rect(ctx,
-                     GRect(left_end + pad, top, right_x - pad - left_end - pad, WINDOW_BORDER_PX),
-                     0, GCornerNone);
-  graphics_fill_rect(ctx, GRect(right_end + pad, top, x + w - right_end - pad, WINDOW_BORDER_PX), 0,
-                     GCornerNone);
-
-  graphics_context_set_text_color(ctx, s_active_theme->text_secondary);
-  graphics_draw_text(ctx, left, vga_font_16(),
-                     title_cell_rect(left_x, y, strlen(left) * VGA16_CHAR_W), GTextOverflowModeFill,
-                     GTextAlignmentLeft, NULL);
-  graphics_draw_text(ctx, right, vga_font_16(),
-                     title_cell_rect(right_x, y, strlen(right) * VGA16_CHAR_W),
-                     GTextOverflowModeFill, GTextAlignmentLeft, NULL);
-}
-
-// The wide form's boxes: 3 cells each, BT on strip cell 0, QT an air cell
-// later. The drawer's runs and the frame's caption stubs anchor to the same
-// boxes, so the split can't drift half a cell.
-#define BT_QT_BOX_CELLS 3
-#define BT_QT_QT_CELL (BT_QT_BOX_CELLS + 1)
-
-static GRect bt_qt_strip_box(GRect box_rect, int strip_cell) {
-  int strip_x = box_rect.origin.x + (box_rect.size.w - BT_QT_STRIP_CELLS * VGA16_CHAR_W) / 2;
-  return GRect(strip_x + strip_cell * VGA16_CHAR_W, box_rect.origin.y + VALUE_ROW_DY,
-               BT_QT_BOX_CELLS * VGA16_CHAR_W, VALUE_ROW_H);
-}
-
-void draw_bt_qt_complication(GContext* ctx, GRect box_rect, ComplicationDataSource source) {
-  (void)source;  // bound to one source; see the registry row
-  char buf[8];
-  // Reads its own combined source — the atomic Bluetooth row has no QT half.
-  get_source_data(DATA_SOURCE_BT_QT, buf, sizeof(buf), NULL);
-  GRect row = vga16_value_rect(box_rect, buf);
-  GColor color = get_source_color(DATA_SOURCE_BLUETOOTH);
-  if (!is_wide_slot(box_rect.size.w)) {
-    // Narrow: the centred pair, both boxes tight together.
-    draw_run(ctx, row, 0, buf, strlen(buf), color);
-    return;
-  }
-  // Wide: the boxes hold the strip's centre but gain an air cell; the split
-  // captions above stay registered to them.
-  GRect bt = bt_qt_strip_box(box_rect, 0);
-  GRect qt = bt_qt_strip_box(box_rect, BT_QT_QT_CELL);
-  draw_run(ctx, bt, 0, buf, BT_QT_BOX_CELLS, color);
-  draw_run(ctx, qt, 0, buf + BT_QT_BOX_CELLS, BT_QT_BOX_CELLS, color);
-}
-
 void draw_heart_rate_complication(GContext* ctx, GRect box_rect, ComplicationDataSource source) {
   (void)source;  // bound to one source; see the registry row
   char buf[8];
@@ -507,14 +399,6 @@ void draw_beats_complication(GContext* ctx, GRect box_rect, ComplicationDataSour
                       s_active_theme->mark);
 }
 
-void draw_solar_complication(GContext* ctx, GRect box_rect, ComplicationDataSource source) {
-  char buf[16];
-  get_source_data(source, buf, sizeof(buf), NULL);
-
-  draw_run(ctx, value_row_rect(box_rect, box_rect.origin.x, box_rect.size.w, utf8_cells(buf)), 0,
-           buf, strlen(buf), s_active_theme->text_primary);
-}
-
 void draw_battery_complication(GContext* ctx, GRect box_rect, ComplicationDataSource source) {
   (void)source;  // bound to one source; see the registry row
   char buf[8];
@@ -525,35 +409,6 @@ void draw_battery_complication(GContext* ctx, GRect box_rect, ComplicationDataSo
   // never disagree about the same reading.
   draw_banded_value(ctx, box_rect, buf, source_needs_attention(DATA_SOURCE_BATTERY),
                     get_source_color(DATA_SOURCE_BATTERY));
-}
-
-// The frame renderer per kind; the per-source caption anchors live here, in
-// the renderer, next to the split-window primitive they feed.
-static void render_bt_qt_frame(GContext* ctx, GRect rect, ComplicationDataSource source) {
-  if (!is_wide_slot(rect.size.w)) {
-    draw_ascii_window(ctx, rect, get_source_label(source));
-    return;
-  }
-  // Captions centre over the same strip boxes the checkboxes paint.
-  GRect bt = bt_qt_strip_box(rect, 0);
-  GRect qt = bt_qt_strip_box(rect, BT_QT_QT_CELL);
-  draw_split_caption_window(ctx, rect, "BT", bt.origin.x + bt.size.w / 2 - rect.origin.x, "QT",
-                            qt.origin.x + qt.size.w / 2 - rect.origin.x);
-}
-
-typedef void (*FrameRenderFn)(GContext*, GRect, ComplicationDataSource);
-static const struct {
-  ComplicationFrame frame;
-  FrameRenderFn render;
-} s_frame_renderers[] = {
-    {FRAME_BT_QT, render_bt_qt_frame},
-};
-
-static FrameRenderFn frame_renderer(ComplicationFrame frame) {
-  for (unsigned i = 0; i < sizeof(s_frame_renderers) / sizeof(s_frame_renderers[0]); i++) {
-    if (s_frame_renderers[i].frame == frame) return s_frame_renderers[i].render;
-  }
-  return NULL;
 }
 
 // The bottom slot row is what Timeline Quick View covers; while it is up
@@ -658,13 +513,7 @@ void canvas_update_proc(Layer* layer, GContext* ctx) {
     if (s_quick_view_active && quick_view_covers_slot(i)) continue;
     if (slot->source != DATA_SOURCE_EMPTY) {
       const ComplicationSpec* spec = complication_spec(slot->source);
-      FrameRenderFn frame = spec ? frame_renderer(spec->frame) : NULL;
-      if (frame) {
-        frame(ctx, slot->box_rect, slot->source);
-      } else {
-        // FRAME_PLAIN: a solid frame titled by get_slot_label.
-        draw_ascii_window(ctx, slot->box_rect, get_slot_label(i));
-      }
+      draw_ascii_window(ctx, slot->box_rect, get_slot_label(i));
       if (spec && spec->draw) spec->draw(ctx, slot->box_rect, slot->source);
     }
   }

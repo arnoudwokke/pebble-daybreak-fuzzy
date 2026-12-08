@@ -1,15 +1,13 @@
 'use strict';
 
 // The Clay settings page as code instead of duplicated JSON: one label map per
-// complication, one values array per slot group. The curation — wide
-// composites up top, atomic singles at the bottom, wide-only sources in the
-// centre — is the three value arrays below. Values are ComplicationDataSource
-// ids: stable, persisted, never renumbered (the enum rules in AGENTS.md).
+// complication, one values array per slot group. Values are
+// ComplicationDataSource ids: stable, persisted, never renumbered (the enum
+// rules in AGENTS.md).
 
 var OPTION_LABELS = {
   20: 'Empty',
   0: 'Battery',
-  32: 'Bluetooth + quiet time',
   22: 'Short date',
   21: '.beat time',
   1: 'Steps',
@@ -17,14 +15,9 @@ var OPTION_LABELS = {
   6: 'Heart rate',
   10: 'Active minutes',
   23: 'Date',
-  24: 'Steps progress',
-  25: 'Battery progress',
   9: 'Bluetooth status',
   31: 'Quiet time',
   33: 'Week number',
-  36: 'Solar hour angle',
-  37: 'Solar elevation',
-  38: 'Solar hour angle & elevation',
   39: 'Pebble complication 1',
   40: 'Pebble complication 2',
   41: 'Pebble complication 3',
@@ -34,10 +27,10 @@ var OPTION_LABELS = {
 
 var PLUGIN_VALUES = ['39', '40', '41', '42', '43'];
 
-var TOP_VALUES = ['20', '0', '32', '22', '21', '1', '2', '6', '10', '38'].concat(PLUGIN_VALUES);
-var CENTER_VALUES = ['23', '24', '25'].concat(PLUGIN_VALUES);
-var BOTTOM_VALUES =
-    ['20', '0', '9', '31', '22', '21', '1', '2', '6', '10', '33', '36', '37'].concat(PLUGIN_VALUES);
+// Every window is a single reading now; the centre also holds the full date.
+var SLOT_VALUES =
+    ['20', '0', '9', '31', '22', '21', '1', '2', '6', '10', '33'].concat(PLUGIN_VALUES);
+var CENTER_VALUES = ['23'].concat(SLOT_VALUES);
 
 function optionsFor(values) {
   return values.map(function(value) { return {value: value, label: OPTION_LABELS[value]}; });
@@ -188,17 +181,17 @@ module.exports = [
               type : 'heading',
               defaultValue : 'Layout',
             },
-            slotSelect('SLOT_1', 'Top left ↖', '32', TOP_VALUES),
+            slotSelect('SLOT_1', 'Top left ↖', '9', SLOT_VALUES),
             slotTitle('SLOT_1_LABEL'),
-            slotSelect('SLOT_2', 'Top right ↗', '2', TOP_VALUES),
+            slotSelect('SLOT_2', 'Top right ↗', '2', SLOT_VALUES),
             slotTitle('SLOT_2_LABEL'),
             slotSelect('SLOT_6', 'Middle ■', '23', CENTER_VALUES),
             slotTitle('SLOT_6_LABEL'),
-            slotSelect('SLOT_3', 'Bottom left ↙', '1', BOTTOM_VALUES),
+            slotSelect('SLOT_3', 'Bottom left ↙', '1', SLOT_VALUES),
             slotTitle('SLOT_3_LABEL'),
-            slotSelect('SLOT_4', 'Bottom middle ↓', '6', BOTTOM_VALUES),
+            slotSelect('SLOT_4', 'Bottom middle ↓', '6', SLOT_VALUES),
             slotTitle('SLOT_4_LABEL'),
-            slotSelect('SLOT_5', 'Bottom right ↘', '9', BOTTOM_VALUES),
+            slotSelect('SLOT_5', 'Bottom right ↘', '31', SLOT_VALUES),
             slotTitle('SLOT_5_LABEL'),
           ],
   },

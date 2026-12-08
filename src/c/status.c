@@ -6,7 +6,6 @@
 GColor get_source_color(ComplicationDataSource source) {
   switch (source) {
     case DATA_SOURCE_BATTERY:
-    case DATA_SOURCE_BATTERY_BAR:
       // On the charger it says so in green, level notwithstanding; off it,
       // quiet while healthy — the battery only speaks once it wants a
       // charger. Chip and bar share this ladder, so one reading never wears
@@ -23,7 +22,6 @@ GColor get_source_color(ComplicationDataSource source) {
     case DATA_SOURCE_ACTIVE_MINUTES:
     case DATA_SOURCE_HEART_RATE:
     case DATA_SOURCE_BLUETOOTH:
-    case DATA_SOURCE_BT_QT:
     case DATA_SOURCE_QUIET_TIME:
       return s_active_theme->text_primary;
     default:

@@ -23,7 +23,6 @@ int s_active_minutes = -1;
 int s_date_day = 1;
 int s_beats = 0;
 int s_longitude = LONGITUDE_NONE;
-int s_solar_hour_angle = 0;
 int s_latitude = LATITUDE_NONE;
 int s_solar_elevation = 0;
 int s_week_number = 1;
@@ -48,12 +47,13 @@ int s_settings_degauss_volume = 10;    // 0-100, 0 = silent strike (default 10)
 int s_settings_chime_volume = 0;       // 0-100, 0 = no POST beep on the hour
 
 ComplicationSlot s_complication_slots[NUM_SLOTS] = {
-    [SLOT_IDX_TOP_LEFT] = {.box_rect = SLOT_RECT_TOP_LEFT, .source = DATA_SOURCE_BT_QT},
+    [SLOT_IDX_TOP_LEFT] = {.box_rect = SLOT_RECT_TOP_LEFT, .source = DATA_SOURCE_BLUETOOTH},
     [SLOT_IDX_TOP_RIGHT] = {.box_rect = SLOT_RECT_TOP_RIGHT, .source = DATA_SOURCE_SLEEP},
     [SLOT_IDX_BOTTOM_LEFT] = {.box_rect = SLOT_RECT_BOTTOM_LEFT, .source = DATA_SOURCE_STEPS},
     [SLOT_IDX_BOTTOM_CENTER] = {.box_rect = SLOT_RECT_BOTTOM_CENTER,
                                 .source = DATA_SOURCE_HEART_RATE},
-    [SLOT_IDX_BOTTOM_RIGHT] = {.box_rect = SLOT_RECT_BOTTOM_RIGHT, .source = DATA_SOURCE_BLUETOOTH},
+    [SLOT_IDX_BOTTOM_RIGHT] = {.box_rect = SLOT_RECT_BOTTOM_RIGHT,
+                               .source = DATA_SOURCE_QUIET_TIME},
     [SLOT_IDX_CENTER] = {.box_rect = SLOT_RECT_CENTER, .source = DATA_SOURCE_FULL_DATE}};
 
 PluginReading s_plugin[PLUGIN_COUNT] = {{.state = PLUGIN_STATE_NONE},
@@ -121,17 +121,6 @@ static int solar_time_since_noon(time_t utc, int yday, int longitude_centi) {
   int b2 = (2 * b) % TRIG_MAX_ANGLE;
   int eot = (987 * sin_fine(b2) - 753 * cos_fine(b) - 150 * sin_fine(b)) / TRIG_MAX_RATIO;
   return minute_of_day * 100 + longitude_centi * 4 + eot - 12 * 60 * 100;
-}
-
-// The sun's local hour angle in whole degrees, (-180, 180], negative before
-// solar noon. The date is worked out by hand: gmtime() shares its buffer with
-// localtime(), which callers hold.
-int compute_solar_hour_angle(time_t utc, int longitude_centi) {
-  int since_noon = solar_time_since_noon(utc, utc_year_day(utc), longitude_centi);
-  // Shifting by 179° and a half degree before the modulo rounds to the
-  // nearest degree and lands the range on [-179, 180].
-  int wrapped = ((since_noon + 200 + 179 * 400) % 144000 + 144000) % 144000;
-  return wrapped / 400 - 179;
 }
 
 static int32_t ratio_mul(int32_t a, int32_t b) {
