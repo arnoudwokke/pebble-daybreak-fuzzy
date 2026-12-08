@@ -1,7 +1,7 @@
 {
-  "name": "nostalgic-commander",
-  "author": "bemyak",
-  "version": "1.14.2",
+  "name": "daybreak",
+  "author": "timwienk",
+  "version": "1.0.0",
   "license": "PolyForm-Noncommercial-1.0.0",
   "keywords": [
     "pebble-app"
@@ -11,8 +11,8 @@
     "@rebble/clay": "^1.0.3"
   },
   "pebble": {
-    "displayName": "Nostalgic Commander",
-    "uuid": "6fb9f373-9b0e-4e4c-bd23-6f7235486462",
+    "displayName": "Daybreak",
+    "uuid": "47363e6e-7898-4cb2-86b3-008f8dd0d3d7",
     "sdkVersion": "3",
     "enableMultiJS": true,
     "usesPermissions": [
