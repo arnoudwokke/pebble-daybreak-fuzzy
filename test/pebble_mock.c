@@ -18,8 +18,6 @@ uint32_t MESSAGE_KEY_SLOT_5 = 116;
 uint32_t MESSAGE_KEY_SLOT_6 = 119;
 uint32_t MESSAGE_KEY_SETTINGS_DOW_POSITION = 120;
 uint32_t MESSAGE_KEY_SETTINGS_SHORT_DATE_FORMAT = 118;
-uint32_t MESSAGE_KEY_SETTINGS_CHIME_VOLUME = 138;
-uint32_t MESSAGE_KEY_CHIME_TEST = 139;
 uint32_t MESSAGE_KEY_LONGITUDE = 141;
 uint32_t MESSAGE_KEY_LATITUDE = 142;
 uint32_t MESSAGE_KEY_PLUGIN_INDEX = 146;
@@ -131,23 +129,6 @@ void mock_timer_fire(AppTimer* timer) {
   if (!s_mock_timers[i].live) TEST_FAIL_MESSAGE("mock_timer_fire on a dead timer");
   s_mock_timers[i].live = false;
   s_mock_timers[i].callback(s_mock_timers[i].data);
-}
-
-bool mock_speaker_muted = false;
-int mock_speaker_play_tracks_count = 0;
-uint32_t mock_speaker_last_num_tracks = 0;
-uint8_t mock_speaker_last_volume = 0;
-bool speaker_play_tracks(const SpeakerTrack* tracks, uint32_t num_tracks, uint8_t volume) {
-  (void)tracks;
-  mock_speaker_play_tracks_count++;
-  mock_speaker_last_num_tracks = num_tracks;
-  mock_speaker_last_volume = volume;
-  return true;
-}
-int mock_speaker_muted_query_count = 0;
-bool speaker_is_muted(void) {
-  mock_speaker_muted_query_count++;
-  return mock_speaker_muted;
 }
 
 uint8_t mock_battery_percent = 100;
@@ -628,21 +609,6 @@ int32_t cos_lookup(int32_t angle) {
   return sin_lookup(angle + TRIG_MAX_ANGLE / 4);
 }
 
-int mock_speaker_tone_count = 0;
-uint16_t mock_speaker_tone_freq_hz = 0;
-uint32_t mock_speaker_tone_duration_ms = 0;
-uint8_t mock_speaker_tone_volume = 0;
-SpeakerWaveform mock_speaker_tone_waveform = SpeakerWaveformSine;
-bool speaker_play_tone(uint16_t frequency_hz, uint32_t duration_ms, uint8_t volume,
-                       SpeakerWaveform waveform) {
-  mock_speaker_tone_count++;
-  mock_speaker_tone_freq_hz = frequency_hz;
-  mock_speaker_tone_duration_ms = duration_ms;
-  mock_speaker_tone_volume = volume;
-  mock_speaker_tone_waveform = waveform;
-  return true;
-}
-
 Window* window_create(void) {
   return NULL;
 }
@@ -696,7 +662,6 @@ void mock_reset(void) {
   mock_app_message_open_outbound = 0;
   mock_log_count = 0;
   mock_last_log[0] = '\0';
-  mock_speaker_muted_query_count = 0;
   mock_tick_unsubscribe_count = 0;
   mock_battery_unsubscribe_count = 0;
   mock_connection_unsubscribe_count = 0;
@@ -713,11 +678,6 @@ void mock_reset(void) {
   mock_health_sum_today_count = 0;
   mock_health_peek_count = 0;
   mock_health_values_reset();
-  mock_speaker_tone_count = 0;
-  mock_speaker_tone_freq_hz = 0;
-  mock_speaker_tone_duration_ms = 0;
-  mock_speaker_tone_volume = 0;
-  mock_speaker_tone_waveform = SpeakerWaveformSine;
   mock_mark_dirty_count = 0;
   mock_tick_subscribe_count = 0;
   mock_tick_units = 0;
@@ -730,10 +690,6 @@ void mock_reset(void) {
   memset(s_mock_timers, 0, sizeof(s_mock_timers));
   s_mock_timers_used = 0;
   mock_window_set_bg_count = 0;
-  mock_speaker_muted = false;
-  mock_speaker_play_tracks_count = 0;
-  mock_speaker_last_num_tracks = 0;
-  mock_speaker_last_volume = 0;
   mock_health_subscribe_count = 0;
   mock_unobstructed_subscribe_count = 0;
   mock_inbox_received_count = 0;

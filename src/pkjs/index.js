@@ -6,10 +6,8 @@ var skin = require('./skin.js');
 var vgaFont = require('./vga_font.json');
 
 // Injected into the config page via toString (self-contained bodies only;
-// `this` is the in-page ClayConfig): apply the skin, hide the CHIME_TEST flag
-// input, keep the page palette on the selected theme, wire the buttons (the test button raises the
-// flag and submits, so the ordinary webviewclosed path carries it to the watch), and mark the panel
-// in view as active.
+// `this` is the in-page ClayConfig): apply the skin, keep the page palette on
+// the selected theme, wire the buttons, and mark the panel in view as active.
 function customFn(minified) {
   var clayConfig = this;
   var style = document.createElement('style');
@@ -23,7 +21,6 @@ function customFn(minified) {
     function syncTheme() { document.body.dataset.theme = theme.get(); }
     theme.on('change', syncTheme);
     syncTheme();
-    clayConfig.getItemByMessageKey('CHIME_TEST').hide();
     // A window's title field only matters for a Pebble complication (39-43).
     ['1', '2', '3', '4', '5', '6'].forEach(function(n) {
       var slot = clayConfig.getItemByMessageKey('SLOT_' + n);
@@ -39,82 +36,13 @@ function customFn(minified) {
       slot.on('change', syncTitle);
       syncTitle();
     });
-    clayConfig.getItemById('test-sound').on('click', function() {
-      clayConfig.getItemByMessageKey('CHIME_TEST').set('1');
-      minified.$('#main-form').trigger('submit');
-    });
     clayConfig.getItemById('save-inline')
         .on('click', function() { minified.$('#main-form').trigger('submit'); });
     clayConfig.getItemById('defaults').on('click', function() {
       clayConfig.getAllItems().forEach(function(item) {
-        if (!item.messageKey || item.messageKey === 'CHIME_TEST') return;
+        if (!item.messageKey) return;
         if (item.config.defaultValue !== undefined) item.set(item.config.defaultValue);
       });
-    });
-    clayConfig.getItemsByType('slider').forEach(function(item) {
-      var CELLS = 10;
-      var min = item.config.min;
-      var max = item.config.max;
-      var unit = (max - min) / CELLS;
-      var root = item.$element[0];
-      var widget = document.createElement('div');
-      widget.className = 'nc-slider';
-      function button(glyph, direction, delta) {
-        var el = document.createElement('button');
-        el.type = 'button';
-        el.className = 'nc-step nc-' + direction;
-        el.textContent = glyph;
-        el.addEventListener('click', function() { setValue(item.get() + delta); });
-        return el;
-      }
-      var bar = document.createElement('span');
-      bar.className = 'nc-bar';
-      var cells = [];
-      for (var k = 0; k < CELLS; k++) {
-        cells.push(bar.appendChild(document.createElement('span')));
-      }
-      var out = document.createElement('span');
-      out.className = 'nc-value';
-      widget.appendChild(button('\u25C4', 'prev', -item.config.step));
-      widget.appendChild(bar);
-      widget.appendChild(out);
-      widget.appendChild(button('\u25BA', 'next', item.config.step));
-      root.insertBefore(widget, root.querySelector('label').nextSibling);
-
-      function setValue(n) {
-        if (root.classList.contains('disabled')) return;
-        item.set(Math.max(min, Math.min(max, Math.round(n))));
-      }
-      function render() {
-        var value = item.get();
-        cells.forEach(function(cell, i) {
-          var on = min + (i + 1) * unit <= value;
-          cell.textContent = on ? '\u2588' : '\u2591';
-          cell.className = on ? 'on' : '';
-        });
-        out.textContent = value > min ? value + '%' : 'Off';
-      }
-      function setFromPointer(e) {
-        var rect = bar.getBoundingClientRect();
-        var cell = Math.ceil((e.clientX - rect.left) / (rect.width / CELLS));
-        setValue(min + Math.max(0, Math.min(CELLS, cell)) * unit);
-      }
-      var pressed = false;
-      bar.addEventListener('pointerdown', function(e) {
-        pressed = true;
-        try {
-          bar.setPointerCapture(e.pointerId);
-        } catch (err) {
-        }
-        setFromPointer(e);
-      });
-      bar.addEventListener('pointermove', function(e) {
-        if (pressed) setFromPointer(e);
-      });
-      bar.addEventListener('pointerup', function() { pressed = false; });
-      bar.addEventListener('pointercancel', function() { pressed = false; });
-      item.on('change', render);
-      render();
     });
     var pane = document.getElementById('main-form');
     var sections = document.querySelectorAll('.section');
@@ -230,17 +158,12 @@ function customFn(minified) {
   });
 }
 
-var clay = new Clay(clayConfig, customFn, {
+new Clay(clayConfig, customFn, {
   userData: {css: skin.replace('$$FONT$$', vgaFont.ttf)},
 });
 
-// The constructor registered Clay's webviewclosed handler first (handlers run
-// in registration order), so by now the button press has flown to the watch
-// as CHIME_TEST=1 and landed in localStorage. Stamp the flag back to 0, or
-// the next plain "Save Settings" would re-beep.
 Pebble.addEventListener('webviewclosed', function(e) {
   if (!e || !e.response) return;
-  clay.setSettings('CHIME_TEST', 0);
   // The windows may show other list entries now.
   subscribePluginEntries();
 });

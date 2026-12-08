@@ -95,21 +95,6 @@ module.exports = [
   '.component-toggle label:has(input:checked):before{content:"[X]";' +
       'background:linear-gradient(90deg,var(--text) 1ch,var(--mark) 1ch 2ch,var(--text) 2ch);' +
       '-webkit-background-clip:text;background-clip:text;color:transparent}',
-  '.component-slider label{display:block;padding:0;color:var(--hilite)}',
-  '.component-slider .label-container{padding:0}', '.component-slider .label{padding:0}',
-  '.component-slider .value-wrap,.component-slider .input{display:none}',
-  '.nc-slider{display:flex;align-items:center;gap:1ch}',
-  '.nc-slider .nc-step{width:1ch;height:1em;line-height:1em;margin:0;padding:0;text-align:left;' +
-      'box-shadow:none;transform:none}',
-  '.nc-next{text-indent:.125ch}',
-  '.nc-slider .nc-step:active{background:var(--cursor-bg);color:var(--control-bg);transform:none}',
-  '.nc-bar{display:flex;flex:none;line-height:2em;color:var(--dim);touch-action:pan-y}',
-  '.nc-bar span{flex:none;width:1ch}', '.nc-bar .on{color:var(--text)}',
-  '.nc-value{flex:none;width:4ch;text-align:right;line-height:2em;color:var(--mark)}',
-  '.component-slider.disabled>*{opacity:1}',
-  '.component-slider.disabled .label,.component-slider.disabled .nc-bar span,' +
-      '.component-slider.disabled .nc-value{color:var(--disabled)}',
-  '.component-slider.disabled .nc-step{background:none;color:var(--disabled)}',
   '.description{color:var(--muted);padding:0;font-size:inherit}',
   '.component-button{margin-bottom:0!important}',
   'button,button[type=submit]{font:inherit;text-transform:none;background:var(--control-bg);color:var(--control-ink);border:0;' +

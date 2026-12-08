@@ -8,7 +8,6 @@
 #include "../src/c/status.c"
 #include "../src/c/drawing.c"
 #include "../src/c/messaging.c"
-#include "../src/c/chime.c"
 #include "../src/c/main.c"
 
 void tearDown(void) {}
@@ -44,7 +43,6 @@ static void reset_all_state(void) {
   s_settings_date_format = 0;
   s_settings_short_date_format = 0;
   s_settings_dow_position = 0;
-  s_settings_chime_volume = 0;
 
   s_battery_level = 100;
   s_battery_charging = false;
@@ -71,7 +69,6 @@ static void reset_all_state(void) {
   memset(s_slot_label, 0, sizeof(s_slot_label));
 
   // File-scope caches and counters (main.c / drawing.c).
-  s_last_chimed_hour = -1;
   s_last_movement_refresh = 0;
   s_last_sleep_refresh = 0;
   s_subscribed = (SubscriptionSet){0};
@@ -1289,7 +1286,6 @@ void test_persist_keys_should_be_unique(void) {
       PERSIST_KEY_SETTINGS_SHORT_DATE,
       PERSIST_KEY_SLOT_6,
       PERSIST_KEY_SETTINGS_DOW,
-      PERSIST_KEY_SETTINGS_CHIME_VOLUME,
       PERSIST_KEY_LONGITUDE,
       PERSIST_KEY_LATITUDE,
       PERSIST_KEY_SETTINGS_NIGHT_THEME,
@@ -1588,33 +1584,6 @@ void test_inbox_should_parse_the_newer_settings_and_centre_slot(void) {
   TEST_ASSERT_EQUAL_INT(DATA_SOURCE_WEEK_NUMBER, s_complication_slots[5].source);
 }
 
-void test_inbox_should_parse_and_persist_chime_volume_setting(void) {
-  mock_persist_reset();
-  mock_dict_reset();
-  mock_dict_add_cstring(MESSAGE_KEY_SETTINGS_CHIME_VOLUME, "75");  // Clay sends strings
-  inbox_received_callback(NULL, NULL);
-  TEST_ASSERT_EQUAL_INT(75, s_settings_chime_volume);
-  TEST_ASSERT_EQUAL_INT(75, persist_read_int(PERSIST_KEY_SETTINGS_CHIME_VOLUME));
-
-  mock_dict_reset();
-  mock_dict_add_cstring(MESSAGE_KEY_SETTINGS_CHIME_VOLUME, "25");
-  inbox_received_callback(NULL, NULL);
-  TEST_ASSERT_EQUAL_INT(25, s_settings_chime_volume);
-  TEST_ASSERT_EQUAL_INT(25, persist_read_int(PERSIST_KEY_SETTINGS_CHIME_VOLUME));
-
-  mock_dict_reset();
-  mock_dict_add_int(MESSAGE_KEY_SETTINGS_CHIME_VOLUME, 3);  // a slider sends ints
-  inbox_received_callback(NULL, NULL);
-  TEST_ASSERT_EQUAL_INT(3, s_settings_chime_volume);
-  TEST_ASSERT_EQUAL_INT(3, persist_read_int(PERSIST_KEY_SETTINGS_CHIME_VOLUME));
-  s_settings_chime_volume = 25;
-  persist_write_int(PERSIST_KEY_SETTINGS_CHIME_VOLUME, 25);
-
-  s_settings_chime_volume = 100;
-  load_settings();
-  TEST_ASSERT_EQUAL_INT(25, s_settings_chime_volume);
-}
-
 void test_refresh_state_should_reformat_the_date_when_settings_change(void) {
   s_settings_dow_position = DOW_BEFORE;
   refresh_state();  // primes the format cache for (today, these settings)
@@ -1639,129 +1608,6 @@ void test_refresh_state_should_keep_date_output_when_nothing_changes(void) {
   refresh_state();
   TEST_ASSERT_EQUAL_STRING(once, s_date_display);
   TEST_ASSERT_EQUAL_STRING(once_short, s_short_date_display);
-}
-
-void test_chime_gate_should_be_due_only_on_the_hour_when_enabled(void) {
-  TEST_ASSERT_TRUE(chime_is_due(0, 5));
-  TEST_ASSERT_FALSE(chime_is_due(0, 0));
-  TEST_ASSERT_FALSE(chime_is_due(0, -10));
-  TEST_ASSERT_FALSE(chime_is_due(29, 5));
-}
-
-void test_chime_should_beep_the_post_tone_once_at_the_full_hour(void) {
-  s_settings_chime_volume = 5;
-
-  struct tm t = {0};
-  tick_handler(&t, MINUTE_UNIT);
-  TEST_ASSERT_EQUAL_INT(1, mock_speaker_tone_count);
-  TEST_ASSERT_EQUAL_UINT16(896, mock_speaker_tone_freq_hz);
-  TEST_ASSERT_EQUAL_UINT32(500, mock_speaker_tone_duration_ms);
-  TEST_ASSERT_EQUAL_UINT8(5, mock_speaker_tone_volume);
-  TEST_ASSERT_EQUAL_INT(SpeakerWaveformSquare, mock_speaker_tone_waveform);
-}
-
-void test_chime_should_stay_silent_when_the_setting_is_off(void) {
-  // The settings select ships '0' — no sound on the full hour by default.
-  struct tm t = {0};
-  tick_handler(&t, MINUTE_UNIT);
-  TEST_ASSERT_EQUAL_INT(0, mock_speaker_tone_count);
-}
-
-void test_chime_should_stay_silent_off_the_full_hour(void) {
-  s_settings_chime_volume = 5;
-
-  struct tm t = {0};
-  t.tm_min = 13;
-  tick_handler(&t, MINUTE_UNIT);
-  TEST_ASSERT_EQUAL_INT(0, mock_speaker_tone_count);
-}
-
-void test_chime_should_stay_silent_when_the_speaker_is_muted(void) {
-  s_settings_chime_volume = 5;
-  mock_speaker_muted = true;
-
-  struct tm t = {0};
-  tick_handler(&t, MINUTE_UNIT);
-  TEST_ASSERT_EQUAL_INT(0, mock_speaker_tone_count);
-}
-
-void test_chime_should_use_the_configured_volume(void) {
-  s_settings_chime_volume = 75;
-
-  struct tm t = {0};
-  tick_handler(&t, MINUTE_UNIT);
-  TEST_ASSERT_EQUAL_INT(1, mock_speaker_tone_count);
-  TEST_ASSERT_EQUAL_UINT8(75, mock_speaker_tone_volume);
-}
-
-void test_chime_should_clamp_the_configured_volume_to_the_sdk_range(void) {
-  struct tm t = {0};
-
-  s_settings_chime_volume = 200;  // settings write arbitrary ints
-  tick_handler(&t, MINUTE_UNIT);
-  TEST_ASSERT_EQUAL_UINT8(100, mock_speaker_tone_volume);
-
-  s_settings_chime_volume = 150;
-  t.tm_hour = 1;
-  tick_handler(&t, MINUTE_UNIT);
-  TEST_ASSERT_EQUAL_INT(2, mock_speaker_tone_count);
-  TEST_ASSERT_EQUAL_UINT8(100, mock_speaker_tone_volume);
-}
-
-void test_chime_effective_volume_matrix(void) {
-  // Clamp-only: pass through in-range, cap at the SDK's 0..100.
-  TEST_ASSERT_EQUAL_INT(0, chime_effective_volume(-10));
-  TEST_ASSERT_EQUAL_INT(25, chime_effective_volume(25));
-  TEST_ASSERT_EQUAL_INT(50, chime_effective_volume(50));
-  TEST_ASSERT_EQUAL_INT(70, chime_effective_volume(70));
-  TEST_ASSERT_EQUAL_INT(85, chime_effective_volume(85));
-  TEST_ASSERT_EQUAL_INT(100, chime_effective_volume(200));
-}
-
-void test_inbox_chime_test_should_beep_once_at_the_volume_in_the_same_dict(void) {
-  // The test button submits the whole Clay form, so CHIME_TEST arrives next to
-  // the (possibly fresh) SETTINGS_CHIME_VOLUME. The watch must apply the volume
-  // in the settings walk first, then beep at it — a branch placed before the
-  // walk would beep at the stale volume.
-  mock_persist_reset();
-  mock_dict_reset();
-  mock_dict_add_cstring(MESSAGE_KEY_SETTINGS_CHIME_VOLUME, "75");  // Clay sends strings
-  mock_dict_add_cstring(MESSAGE_KEY_CHIME_TEST, "1");
-  inbox_received_callback(NULL, NULL);
-  TEST_ASSERT_EQUAL_INT(1, mock_speaker_tone_count);
-  TEST_ASSERT_EQUAL_UINT8(75, mock_speaker_tone_volume);
-  TEST_ASSERT_EQUAL_UINT16(896, mock_speaker_tone_freq_hz);
-  TEST_ASSERT_EQUAL_UINT32(500, mock_speaker_tone_duration_ms);
-  TEST_ASSERT_EQUAL_INT(SpeakerWaveformSquare, mock_speaker_tone_waveform);
-  // CHIME_TEST is an action, not a setting: it must never persist.
-  TEST_ASSERT_EQUAL_INT(1, mock_persist_write_count);  // the volume write, nothing else
-}
-
-void test_inbox_should_never_beep_on_a_plain_save(void) {
-  // A settings-only dict without CHIME_TEST, and — the steady state after the
-  // JS side stamps the flag back to '0' — CHIME_TEST explicitly '0': neither
-  // may sound, or every ordinary Save Settings would beep.
-  mock_dict_reset();
-  mock_dict_add_cstring(MESSAGE_KEY_SETTINGS_CHIME_VOLUME, "75");
-  inbox_received_callback(NULL, NULL);
-  TEST_ASSERT_EQUAL_INT(0, mock_speaker_tone_count);
-
-  mock_dict_reset();
-  mock_dict_add_cstring(MESSAGE_KEY_SETTINGS_CHIME_VOLUME, "75");
-  mock_dict_add_cstring(MESSAGE_KEY_CHIME_TEST, "0");
-  inbox_received_callback(NULL, NULL);
-  TEST_ASSERT_EQUAL_INT(0, mock_speaker_tone_count);
-}
-
-void test_inbox_chime_test_should_bypass_mute(void) {
-  // Owner decision: the test tone ignores speaker_is_muted() — the user asked
-  // for the beep explicitly; a silent test reads as broken.
-  mock_speaker_muted = true;
-  s_settings_chime_volume = 5;
-  mock_dict_reset();
-  mock_dict_add_cstring(MESSAGE_KEY_CHIME_TEST, "1");
-  inbox_received_callback(NULL, NULL);
-  TEST_ASSERT_EQUAL_INT(1, mock_speaker_tone_count);
 }
 
 void test_tick_handler_should_refresh_quiet_time_state(void) {
@@ -2151,77 +1997,6 @@ void test_handle_bluetooth_should_record_the_link_and_redraw(void) {
   handle_bluetooth(true);
   TEST_ASSERT_TRUE(s_connected);
   TEST_ASSERT_TRUE(mock_mark_dirty_count > marks);
-}
-
-// -----------------------------------------------------------------------------
-// Chime
-// -----------------------------------------------------------------------------
-
-void test_chime_should_not_ask_the_speaker_off_the_full_hour_or_when_disabled(void) {
-  struct tm t = {0};
-  t.tm_min = 13;
-  s_settings_chime_volume = 5;
-  chime_on_tick(&t);
-  t.tm_min = 0;
-  s_settings_chime_volume = 0;
-  chime_on_tick(&t);
-  TEST_ASSERT_EQUAL_INT(0, mock_speaker_muted_query_count);
-
-  s_settings_chime_volume = 5;
-  chime_on_tick(&t);
-  TEST_ASSERT_EQUAL_INT(1, mock_speaker_muted_query_count);
-}
-
-void test_chime_should_stay_silent_at_volume_zero(void) {
-  s_settings_chime_volume = 0;
-  struct tm t = {0};
-  chime_on_tick(&t);
-  TEST_ASSERT_EQUAL_INT(0, mock_speaker_tone_count);
-
-  s_settings_chime_volume = -10;
-  chime_play();
-  TEST_ASSERT_EQUAL_INT(0, mock_speaker_tone_count);
-}
-
-void test_chime_should_not_repeat_in_a_replayed_wall_hour(void) {
-  s_settings_chime_volume = 5;
-  struct tm t = {0};
-  t.tm_hour = 1;
-  chime_on_tick(&t);
-  chime_on_tick(&t);  // DST fall-back: 01:00 happens twice
-  TEST_ASSERT_EQUAL_INT(1, mock_speaker_tone_count);
-
-  t.tm_hour = 2;
-  chime_on_tick(&t);
-  TEST_ASSERT_EQUAL_INT(2, mock_speaker_tone_count);
-
-  t.tm_hour = 2;
-  t.tm_yday = 1;  // the same hour the next day is a new chime
-  chime_on_tick(&t);
-  TEST_ASSERT_EQUAL_INT(3, mock_speaker_tone_count);
-}
-
-void test_chime_mute_should_not_consume_the_hour_marker(void) {
-  s_settings_chime_volume = 5;
-  struct tm t = {0};
-  mock_speaker_muted = true;
-  chime_on_tick(&t);
-  TEST_ASSERT_EQUAL_INT(0, mock_speaker_tone_count);
-  mock_speaker_muted = false;
-  chime_on_tick(&t);
-  TEST_ASSERT_EQUAL_INT(1, mock_speaker_tone_count);
-}
-
-void test_chime_quiet_time_should_not_consume_the_hour_marker(void) {
-  s_settings_chime_volume = 5;
-  struct tm t = {0};
-  t.tm_hour = 5;
-  s_quiet_time_active = true;
-  chime_on_tick(&t);
-  TEST_ASSERT_EQUAL_INT(0, mock_speaker_tone_count);
-  s_quiet_time_active = false;
-  chime_on_tick(&t);
-  TEST_ASSERT_EQUAL_INT(1, mock_speaker_tone_count);
 }
 
 // -----------------------------------------------------------------------------
@@ -2859,20 +2634,8 @@ int main(void) {
   RUN_TEST(test_undisplayed_health_metrics_should_read_as_no_data);
   RUN_TEST(test_inbox_should_parse_slot_assignments);
   RUN_TEST(test_inbox_should_parse_the_newer_settings_and_centre_slot);
-  RUN_TEST(test_inbox_should_parse_and_persist_chime_volume_setting);
   RUN_TEST(test_refresh_state_should_reformat_the_date_when_settings_change);
   RUN_TEST(test_refresh_state_should_keep_date_output_when_nothing_changes);
-  RUN_TEST(test_chime_gate_should_be_due_only_on_the_hour_when_enabled);
-  RUN_TEST(test_chime_should_beep_the_post_tone_once_at_the_full_hour);
-  RUN_TEST(test_chime_should_stay_silent_when_the_setting_is_off);
-  RUN_TEST(test_chime_should_stay_silent_off_the_full_hour);
-  RUN_TEST(test_chime_should_stay_silent_when_the_speaker_is_muted);
-  RUN_TEST(test_chime_should_use_the_configured_volume);
-  RUN_TEST(test_chime_should_clamp_the_configured_volume_to_the_sdk_range);
-  RUN_TEST(test_chime_effective_volume_matrix);
-  RUN_TEST(test_inbox_chime_test_should_beep_once_at_the_volume_in_the_same_dict);
-  RUN_TEST(test_inbox_should_never_beep_on_a_plain_save);
-  RUN_TEST(test_inbox_chime_test_should_bypass_mute);
   RUN_TEST(test_tick_handler_should_refresh_quiet_time_state);
   RUN_TEST(test_settings_message_should_not_rewrite_unchanged_keys);
   RUN_TEST(test_init_should_send_nothing_to_the_phone);
@@ -2917,11 +2680,6 @@ int main(void) {
   RUN_TEST(test_inbox_dropped_should_log_the_reason);
   RUN_TEST(test_tuple_get_int_should_read_a_four_byte_unsigned);
   RUN_TEST(test_handle_bluetooth_should_record_the_link_and_redraw);
-  RUN_TEST(test_chime_should_not_ask_the_speaker_off_the_full_hour_or_when_disabled);
-  RUN_TEST(test_chime_should_stay_silent_at_volume_zero);
-  RUN_TEST(test_chime_should_not_repeat_in_a_replayed_wall_hour);
-  RUN_TEST(test_chime_mute_should_not_consume_the_hour_marker);
-  RUN_TEST(test_chime_quiet_time_should_not_consume_the_hour_marker);
   RUN_TEST(test_refresh_state_should_format_the_clock_after_window_unload);
   RUN_TEST(test_canvas_should_draw_the_clock_centred_in_primary_ink);
   RUN_TEST(test_minute_change_should_trip_the_render_gate);

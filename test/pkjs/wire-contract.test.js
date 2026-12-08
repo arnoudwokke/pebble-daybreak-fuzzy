@@ -55,7 +55,6 @@ const EXPECTED_PERSIST = new Map([
   ['SETTINGS_DATE_FORMAT', 'PERSIST_KEY_SETTINGS_DATE_FORMAT'],
   ['SETTINGS_SHORT_DATE_FORMAT', 'PERSIST_KEY_SETTINGS_SHORT_DATE'],
   ['SETTINGS_DOW_POSITION', 'PERSIST_KEY_SETTINGS_DOW'],
-  ['SETTINGS_CHIME_VOLUME', 'PERSIST_KEY_SETTINGS_CHIME_VOLUME'],
   ['SLOT_1', 'PERSIST_KEY_SLOT_1'],
   ['SLOT_2', 'PERSIST_KEY_SLOT_2'],
   ['SLOT_3', 'PERSIST_KEY_SLOT_3'],
@@ -211,21 +210,6 @@ test('every settings select or radiogroup offers exactly the pinned value ↔ la
   }
 });
 
-test('the volume settings are 0-100 sliders with the pinned defaults', () => {
-  const sliders = {};
-  for (const section of config) {
-    for (const item of section.items || []) {
-      if (item.type === 'slider') sliders[item.messageKey] = item;
-    }
-  }
-  assert.deepEqual(Object.keys(sliders), ['SETTINGS_CHIME_VOLUME']);
-  for (const [key, def] of [['SETTINGS_CHIME_VOLUME', 0]]) {
-    const {min, max, step, defaultValue} = sliders[key];
-    assert.deepEqual(
-        {min, max, step, defaultValue}, {min: 0, max: 100, step: 1, defaultValue: def}, key);
-  }
-});
-
 function findThemeValues() {
   for (const section of config) {
     for (const item of section.items || []) {
@@ -257,9 +241,6 @@ test('the C boot defaults equal the Clay shipped defaults', () => {
             String(item.type === 'toggle' ? +item.defaultValue : item.defaultValue));
     }
   }
-  // CHIME_TEST is an action flag with no C-side setting to boot from; pinned
-  // in config.test.js instead.
-  shipped.delete('CHIME_TEST');
   // Window titles are strings, outside the scraper's reach: the watch boots
   // them empty (data.c), so the page must ship them empty.
   for (const key of ['SLOT_1', 'SLOT_2', 'SLOT_3', 'SLOT_4', 'SLOT_5', 'SLOT_6']) {

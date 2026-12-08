@@ -22,7 +22,7 @@
 #define PERSIST_KEY_SETTINGS_DOW 1020
 // 1033 is retired (SETTINGS_WEATHER_WINDOW) — never reused.
 // 1034-1036 are retired (CRT, CRT_SOUND, HOURLY_CHIME) — never reused.
-#define PERSIST_KEY_SETTINGS_CHIME_VOLUME 1037
+// 1037 is retired (SETTINGS_CHIME_VOLUME: Daybreak has no chime) — never reused.
 #define PERSIST_KEY_LONGITUDE 1038
 #define PERSIST_KEY_LATITUDE 1039
 // 1040-1043 are retired (the CRT effects and the degauss volume) — never reused.

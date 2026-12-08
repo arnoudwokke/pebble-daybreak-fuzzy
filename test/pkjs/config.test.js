@@ -17,17 +17,16 @@ function findItem(messageKey) {
   return null;
 }
 
-test('config has three sections, inline save, submit, defaults, and quit in order', () => {
-  assert.equal(config.length, 7);
-  for (const i of [0, 1, 2]) assert.equal(config[i].type, 'section');
-  assert.equal(config[4].type, 'submit');
-  for (const i of [3, 5, 6]) {
+test('config has two sections, inline save, submit, defaults, and quit in order', () => {
+  assert.equal(config.length, 6);
+  for (const i of [0, 1]) assert.equal(config[i].type, 'section');
+  assert.equal(config[3].type, 'submit');
+  for (const i of [2, 4, 5]) {
     assert.equal(config[i].type, 'button');
     assert.equal(config[i].messageKey, undefined);
   }
   assert.equal(config[0].items.length, 6);   // heading + five settings
-  assert.equal(config[1].items.length, 4);   // heading + chime volume + test-sound pair
-  assert.equal(config[2].items.length, 13);  // heading + six slot selects, each with its title
+  assert.equal(config[1].items.length, 13);  // heading + six slot selects, each with its title
 });
 
 test('every messageKey appears exactly once and every default is valid', () => {
@@ -38,7 +37,7 @@ test('every messageKey appears exactly once and every default is valid', () => {
       assert.ok(!seen.has(item.messageKey), `duplicate ${item.messageKey}`);
       seen.add(item.messageKey);
       if (item.type === 'select' ||
-          item.type === 'radiogroup') {  // toggles and the CHIME_TEST input have no options
+          item.type === 'radiogroup') {  // toggles and the title inputs have no options
         assert.ok(
             item.options.some(o => o.value === item.defaultValue),
             `${item.messageKey} default ${item.defaultValue} not among its options`);
@@ -46,7 +45,7 @@ test('every messageKey appears exactly once and every default is valid', () => {
       }
     }
   }
-  assert.equal(seen.size, 19);
+  assert.equal(seen.size, 17);
 });
 
 test('shipped defaults match the C-side boots', () => {
@@ -89,36 +88,6 @@ test('the night theme select sits below Theme, off by default', () => {
   assert.equal(String(night.defaultValue), '0');
   const general = config[0].items.map(item => item.messageKey);
   assert.equal(general.indexOf('SETTINGS_NIGHT_THEME'), general.indexOf('SETTINGS_THEME') + 1);
-});
-
-test('the test-sound row is an action pair: hidden CHIME_TEST input + keyless button', () => {
-  // The flag lives on a keyed input (input manipulator serializes .val) that
-  // the page hides via customFn; the button must NOT carry a messageKey — the
-  // button manipulator's value is its innerHTML, so a key would send the
-  // caption string to the watch.
-  const input = findItem('CHIME_TEST');
-  assert.ok(input, 'CHIME_TEST input missing');
-  assert.equal(input.type, 'input');
-  assert.equal(String(input.defaultValue), '0');
-  const button = config[1].items.find(item => item.id === 'test-sound');
-  assert.ok(button, 'test-sound button missing');
-  assert.equal(button.type, 'button');
-  assert.ok(!('messageKey' in button), 'button carries a messageKey — caption would hit the wire');
-});
-
-test('the sound panel holds the hourly chime and its test button', () => {
-  const [heading, ...rest] = config[1].items;
-  assert.equal(heading.type, 'heading');
-  assert.equal(heading.defaultValue, 'Sound');
-  assert.deepEqual(
-      rest.map(item => item.messageKey || item.id),
-      ['SETTINGS_CHIME_VOLUME', 'CHIME_TEST', 'test-sound']);
-  const chime = findItem('SETTINGS_CHIME_VOLUME');
-  assert.equal(chime.label, 'Hourly chime');
-  assert.equal(chime.type, 'slider');
-  assert.deepEqual([chime.min, chime.max, chime.step], [0, 100, 1]);
-  assert.equal(chime.options, undefined);
-  assert.equal(chime.defaultValue, 0);
 });
 
 test('General carries the look and the date formats', () => {

@@ -90,8 +90,6 @@ extern int s_settings_night_theme;  // 0 = off, else a theme setting value
 extern int s_settings_date_format;
 extern int s_settings_short_date_format;
 extern int s_settings_dow_position;
-// The hourly POST beep, 0-100; 0 = off.
-extern int s_settings_chime_volume;
 
 // Face geometry (margins, slot rects, TIME window, clock layer) lives in
 // layout.h.

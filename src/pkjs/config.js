@@ -58,20 +58,6 @@ function radiogroup(messageKey, label, defaultValue, options, description) {
   return item;
 }
 
-function slider(messageKey, label, defaultValue, description) {
-  var item = {
-    type: 'slider',
-    messageKey: messageKey,
-    label: label,
-    min: 0,
-    max: 100,
-    step: 1,
-    defaultValue: defaultValue,
-  };
-  if (description) item.description = description;
-  return item;
-}
-
 function labeledOptions(pairs) {
   return pairs.map(function(pair) { return {value: pair[0], label: pair[1]}; });
 }
@@ -131,33 +117,6 @@ module.exports = [
           [
             {
               type : 'heading',
-              defaultValue : 'Sound',
-            },
-            slider('SETTINGS_CHIME_VOLUME', 'Hourly chime', 0, 'A POST beep on the hour'),
-            // The test button's flag. Keyed so Clay serializes it (the input
-            // manipulator is .val); hidden on the page by index.js's customFn.
-            {
-              type : 'input',
-              messageKey : 'CHIME_TEST',
-              defaultValue : '0',
-            },
-            // No messageKey here, on purpose: the button manipulator's value
-            // is the button's innerHTML — a key would send the caption text
-            // to the watch. index.js's customFn wires the click instead.
-            {
-              type : 'button',
-              id : 'test-sound',
-              defaultValue : 'Speaker test',
-              description : 'Closes the page and beeps at the chime volume',
-            },
-          ],
-  },
-  {
-    type : 'section',
-    items :
-          [
-            {
-              type : 'heading',
               defaultValue : 'Layout',
             },
             slotSelect('SLOT_1', 'Top left ↖', '9', SLOT_VALUES),
@@ -174,7 +133,9 @@ module.exports = [
             slotTitle('SLOT_5_LABEL'),
           ],
   },
-  // No messageKey, like test-sound; index.js's customFn submits the form.
+  // No messageKey here, on purpose: the button manipulator's value is the
+  // button's innerHTML — a key would send the caption text to the watch.
+  // index.js's customFn submits the form.
   {
     type : 'button',
     id : 'save-inline',
@@ -184,14 +145,14 @@ module.exports = [
     type : 'submit',
     defaultValue : 'Save',
   },
-  // No messageKey, like test-sound; index.js's customFn resets the form.
+  // No messageKey, like save-inline; index.js's customFn resets the form.
   {
     type : 'button',
     id : 'defaults',
     defaultValue : 'Defaults',
   },
-  // No messageKey, for the same reason as test-sound; index.js's customFn
-  // wires the click to close the page without a payload.
+  // No messageKey, like save-inline; index.js's customFn wires the click to
+  // close the page without a payload.
   {
     type : 'button',
     id : 'quit',

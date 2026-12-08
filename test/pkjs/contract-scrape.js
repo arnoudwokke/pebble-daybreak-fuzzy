@@ -86,7 +86,7 @@ function cBootSettings() {
   for (const m of src.matchAll(/int (s_settings_[a-z_]+)\s*=\s*(\d+)\s*;/g)) {
     boots.set(m[1].slice('s_'.length).toUpperCase(), m[2]);
   }
-  assert.equal(boots.size, 6, 's_settings_* initializers not parsed — pattern drift?');
+  assert.equal(boots.size, 5, 's_settings_* initializers not parsed — pattern drift?');
   return boots;
 }
 

@@ -241,8 +241,6 @@ extern uint32_t MESSAGE_KEY_SLOT_3_LABEL;
 extern uint32_t MESSAGE_KEY_SLOT_4_LABEL;
 extern uint32_t MESSAGE_KEY_SLOT_5_LABEL;
 extern uint32_t MESSAGE_KEY_SLOT_6_LABEL;
-extern uint32_t MESSAGE_KEY_SETTINGS_CHIME_VOLUME;
-extern uint32_t MESSAGE_KEY_CHIME_TEST;
 extern uint32_t MESSAGE_KEY_LONGITUDE;
 extern uint32_t MESSAGE_KEY_LATITUDE;
 
@@ -254,49 +252,6 @@ typedef void (*AppMessageOutboxSent)(DictionaryIterator* iterator, void* context
 typedef void (*AppMessageOutboxFailed)(DictionaryIterator* iterator, AppMessageResult reason,
                                        void* context);
 typedef void (*AppTimerCallback)(void* data);
-// Speaker API surface used by the hourly chime.
-// Types stay child-sized: a note row and the waveforms the face picks among.
-#define PACKED
-
-typedef enum {
-  SpeakerWaveformSine = 0,
-  SpeakerWaveformSquare,
-  SpeakerWaveformTriangle,
-  SpeakerWaveformSawtooth,
-} SpeakerWaveform;
-
-typedef struct PACKED {
-  uint8_t midi_note;
-  uint8_t waveform;
-  uint16_t duration_ms;
-  uint8_t velocity;
-  uint8_t reserved;
-} SpeakerNote;
-
-bool speaker_is_muted(void);
-
-typedef enum {
-  SpeakerPcmFormat_8kHz_8bit = 0,
-  SpeakerPcmFormat_16kHz_8bit,
-  SpeakerPcmFormat_8kHz_16bit,
-  SpeakerPcmFormat_16kHz_16bit,
-} SpeakerPcmFormat;
-
-typedef struct {
-  const void* data;
-  uint32_t num_bytes;
-  SpeakerPcmFormat format;
-  uint8_t base_midi_note;
-  bool loop;
-} SpeakerSample;
-
-typedef struct {
-  const SpeakerNote* notes;
-  uint32_t num_notes;
-  const SpeakerSample* sample;
-} SpeakerTrack;
-
-bool speaker_play_tracks(const SpeakerTrack* tracks, uint32_t num_tracks, uint8_t volume);
 
 typedef void (*BatteryStateHandler)(BatteryChargeState charge);
 typedef void (*HealthEventHandler)(HealthEventType event, void* context);
@@ -394,13 +349,6 @@ extern uint32_t mock_app_message_open_outbound;
 // APP_LOG capture: the last formatted line and how many were logged.
 extern int mock_log_count;
 extern char mock_last_log[128];
-// How many times speaker_is_muted() was asked.
-extern int mock_speaker_muted_query_count;
-extern int mock_speaker_tone_count;
-extern uint16_t mock_speaker_tone_freq_hz;
-extern uint32_t mock_speaker_tone_duration_ms;
-extern uint8_t mock_speaker_tone_volume;
-extern SpeakerWaveform mock_speaker_tone_waveform;
 extern int mock_outbox_sends;
 extern int mock_mark_dirty_count;
 // Subscription recording: init()'s wiring is asserted, not assumed.
@@ -430,10 +378,6 @@ extern AppTimerCallback mock_timer_callback;
 void mock_timer_fire(AppTimer* timer);
 extern int mock_window_set_bg_count;
 extern GColor mock_window_first_bg;
-extern bool mock_speaker_muted;
-extern int mock_speaker_play_tracks_count;
-extern uint32_t mock_speaker_last_num_tracks;
-extern uint8_t mock_speaker_last_volume;
 extern int mock_inbox_received_count;
 extern int mock_inbox_dropped_count;
 extern int mock_outbox_sent_count;
@@ -464,9 +408,6 @@ void mock_dict_add_cstring(uint32_t key, const char* str);
 // Outbound capture (writes between outbox_begin and outbox_send).
 int mock_outbox_write_count(void);
 bool mock_outbox_has(uint32_t key, uint8_t value);
-bool speaker_is_muted(void);
-bool speaker_play_tone(uint16_t frequency_hz, uint32_t duration_ms, uint8_t volume,
-                       SpeakerWaveform waveform);
 void tick_timer_service_subscribe(TimeUnits tick_units, TickHandler handler);
 void tick_timer_service_unsubscribe(void);
 void unobstructed_area_service_subscribe(UnobstructedAreaHandlers handlers, void* context);

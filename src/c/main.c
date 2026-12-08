@@ -5,7 +5,6 @@
 #include "theme.h"
 #include "drawing.h"
 #include "messaging.h"
-#include "chime.h"
 
 // The window and the canvas everything draws on — owned here,
 // with lifecycle. drawing.c/the drawers read the handles via drawing.h/main.h.
@@ -180,15 +179,12 @@ void refresh_state(void) {
 
 static void tick_handler(struct tm* tick_time, TimeUnits units_changed) {
   (void)units_changed;
-  // The OS hands over the shared localtime buffer, which the calls below
-  // overwrite.
-  struct tm tick = *tick_time;
+  (void)tick_time;
   // Quiet Time has no OS event, so it is polled on the minute tick.
   s_quiet_time_active = quiet_time_is_active();
   plugin_expire(time(NULL));
   refresh_state();
   request_plugins_if_due(time(NULL));
-  chime_on_tick(&tick);
 }
 
 static void battery_callback(BatteryChargeState state) {

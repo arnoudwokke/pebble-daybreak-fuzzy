@@ -2,7 +2,6 @@
 #include "messaging.h"
 #include "data.h"
 #include "complication.h"
-#include "chime.h"
 #include "main.h"
 
 // Phone → watch: the settings page's values, the location and the Pebble
@@ -81,8 +80,6 @@ static const MessageField s_settings_fields[] = {
     {&MESSAGE_KEY_SETTINGS_SHORT_DATE_FORMAT, PERSIST_KEY_SETTINGS_SHORT_DATE,
      &s_settings_short_date_format, 0},
     {&MESSAGE_KEY_SETTINGS_DOW_POSITION, PERSIST_KEY_SETTINGS_DOW, &s_settings_dow_position, 0},
-    {&MESSAGE_KEY_SETTINGS_CHIME_VOLUME, PERSIST_KEY_SETTINGS_CHIME_VOLUME,
-     &s_settings_chime_volume, 0},
 };
 
 // The slot persist keys are deliberately not sequential (SLOT_6 landed after
@@ -289,16 +286,6 @@ void inbox_received_callback(DictionaryIterator* iterator, void* context) {
   if (n >= 0 && n < PLUGIN_COUNT) {
     plugin_take(iterator, &s_plugin[n]);
     persist_write_data(PERSIST_KEY_PLUGIN_1 + n, &s_plugin[n], sizeof(s_plugin[n]));
-  }
-
-  // Action key: the settings page's test button. An action, not a setting —
-  // no persist key, no s_settings_* global. Deliberately bypasses
-  // speaker_is_muted(): the user asked for the beep explicitly, a silent test
-  // reads as broken. After the settings walk so the volume shipped in the same
-  // dict (the button submits the whole form) is already applied.
-  Tuple* test_tuple = dict_find(iterator, MESSAGE_KEY_CHIME_TEST);
-  if (test_tuple && tuple_get_int(test_tuple)) {
-    chime_play();
   }
 
   for (unsigned i = 0; i < sizeof(s_slot_keys) / sizeof(s_slot_keys[0]); i++) {
