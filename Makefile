@@ -6,7 +6,7 @@ FORMAT_SRCS = $(wildcard src/c/*.c src/c/*.h) \
               $(wildcard test/pkjs/*.js) \
               test/test_watchface.c test/pebble_mock.c test/pebble.h
 
-.PHONY: format format-check test test-js build screenshots pkjs-font
+.PHONY: format format-check test test-js build pkjs-font
 
 format:
 	clang-format -i $(FORMAT_SRCS)
@@ -24,10 +24,6 @@ test-js:
 # Requires the pebble tool on PATH (SDK auto-resolves under ~/.pebble-sdk).
 build: format-check
 	pebble build
-
-# Store captures: five scripted emulator screenshots under screenshots/.
-screenshots:
-	tools/update_screenshots.sh
 
 # Regenerates the base64 VGA font the config page skin embeds.
 pkjs-font:
