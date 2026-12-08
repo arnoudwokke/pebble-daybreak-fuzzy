@@ -25,6 +25,7 @@ int s_beats = 0;
 int s_longitude = LONGITUDE_NONE;
 int s_latitude = LATITUDE_NONE;
 int s_solar_elevation = 0;
+SunTimes s_sun_times = {.kind = SUN_UNKNOWN};
 int s_week_number = 1;
 char s_date_display[64] = "";
 char s_short_date_display[16] = "";
@@ -207,6 +208,48 @@ int compute_solar_elevation(time_t utc, int latitude_centi, int longitude_centi)
   }
   int centi = (angle * 36000 + TRIG_MAX_ANGLE / 2) / TRIG_MAX_ANGLE;
   return sin_e < 0 ? -centi : centi;
+}
+
+static bool sun_up(time_t utc, int latitude_centi, int longitude_centi) {
+  return compute_solar_elevation(utc, latitude_centi, longitude_centi) >= SUNSET_ELEVATION;
+}
+
+// Where the sun crosses the horizon between `a` and `b`, which lie on either
+// side of it: bisected to half a minute.
+static time_t horizon_between(time_t a, time_t b, int latitude_centi, int longitude_centi) {
+  bool up_at_a = sun_up(a, latitude_centi, longitude_centi);
+  while (b - a > 30) {
+    time_t mid = a + (b - a) / 2;
+    if (sun_up(mid, latitude_centi, longitude_centi) == up_at_a) {
+      a = mid;
+    } else {
+      b = mid;
+    }
+  }
+  return a + (b - a) / 2;
+}
+
+SunTimes compute_sun_times(time_t near, int latitude_centi, int longitude_centi) {
+  // Apparent solar time is in hundredths of a minute: 144000 a day.
+  int since_noon =
+      solar_time_since_noon(near, sun_position(near).equation_of_time, longitude_centi) % 144000;
+  if (since_noon < -72000) since_noon += 144000;
+  if (since_noon >= 72000) since_noon -= 144000;
+  time_t noon = near - since_noon * 3 / 5;
+  time_t midnight_before = noon - 12 * 60 * 60;
+  time_t midnight_after = noon + 12 * 60 * 60;
+
+  SunTimes times = {.kind = SUN_ALWAYS_DOWN};
+  if (!sun_up(noon, latitude_centi, longitude_centi)) return times;
+  times.kind = SUN_ALWAYS_UP;
+  if (sun_up(midnight_before, latitude_centi, longitude_centi) ||
+      sun_up(midnight_after, latitude_centi, longitude_centi)) {
+    return times;
+  }
+  times.kind = SUN_RISES_AND_SETS;
+  times.rise = horizon_between(midnight_before, noon, latitude_centi, longitude_centi);
+  times.set = horizon_between(noon, midnight_after, latitude_centi, longitude_centi);
+  return times;
 }
 
 // 53 when Jan 1 is Thursday — or Wednesday in a leap year — (wday: Sunday = 0).
