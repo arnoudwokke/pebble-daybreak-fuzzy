@@ -8,16 +8,15 @@ GColor get_source_color(ComplicationDataSource source) {
     case DATA_SOURCE_BATTERY:
       // On the charger it says so in green, level notwithstanding; off it,
       // quiet while healthy — the battery only speaks once it wants a
-      // charger. Chip and bar share this ladder, so one reading never wears
-      // two colors.
+      // charger.
       if (s_battery_charging) return s_active_theme->status_green;
       if (s_battery_level > BATTERY_LOW_PCT) return s_active_theme->text_primary;
       if (s_battery_level > BATTERY_CRIT_PCT) return s_active_theme->status_yellow;
       return s_active_theme->status_red;
     // Plain readouts, drawn in the primary text color. Heart rate belongs here,
     // not with the status colors: it has no thresholds to encode, so tinting it
-    // only made it look like a warning. Bluetooth and Quiet Time say it with
-    // checkbox glyphs, so they need no color either.
+    // only made it look like a warning. Bluetooth and Quiet Time are squares
+    // that fill, so they need no color either.
     case DATA_SOURCE_STEPS:
     case DATA_SOURCE_ACTIVE_MINUTES:
     case DATA_SOURCE_HEART_RATE:
