@@ -81,9 +81,6 @@ static void reset_all_state(void) {
   s_fmt_short = -1;
 
   s_time_text[0] = '\0';
-  s_scene_cache_valid = false;
-  free(s_scene_cache);
-  s_scene_cache = NULL;
   s_canvas_layer = NULL;
   s_main_window = NULL;
   s_vga_16 = NULL;
@@ -139,23 +136,19 @@ void test_render_gate_should_pass_displayed_changes_through(void) {
   TEST_ASSERT_TRUE(mock_mark_dirty_count > marks);
 }
 
-void test_render_gate_should_invalidate_the_scene_on_theme_change(void) {
+void test_render_gate_should_redraw_on_theme_change(void) {
   main_window_load(NULL);
   s_settings_theme = 2;  // pin Panel so the Shadow swap below is unconditional
   test_apply_theme();
   request_ui_redraw();
-  canvas_update_proc(NULL, NULL);
-  TEST_ASSERT_TRUE(s_scene_cache_valid);
   int marks = mock_mark_dirty_count;
 
   request_ui_redraw();  // nothing changed
   TEST_ASSERT_EQUAL_INT(marks, mock_mark_dirty_count);
-  TEST_ASSERT_TRUE(s_scene_cache_valid);
 
   s_active_theme = &s_theme_shadow;  // e.g. a settings push swapped the palette
   request_ui_redraw();
   TEST_ASSERT_TRUE(mock_mark_dirty_count > marks);
-  TEST_ASSERT_FALSE(s_scene_cache_valid);
 }
 
 void test_quick_view_did_change_should_gate_and_restore(void) {
@@ -179,47 +172,15 @@ void test_quick_view_did_change_should_gate_and_restore(void) {
   TEST_ASSERT_EQUAL_INT(marks + 2, mock_mark_dirty_count);
 }
 
-void test_canvas_should_blit_the_scene_cache_on_repeat_renders(void) {
-  // Mock draw fns never paint pixels, so seed the glass with real bytes and
-  // let the live draw's snapshot pick them up; the blit must restore them
-  // byte-exactly after a corrupted second state.
-  main_window_load(NULL);
-  for (size_t i = 0; i < sizeof(mock_framebuffer); i++) mock_framebuffer[i] = (uint8_t)(i * 7 + 3);
-  canvas_update_proc(NULL, NULL);  // live draw + snapshot
-  int runs_after_first = mock_text_run_count;
-  int fills_after_first = mock_fill_rect_count;
-  TEST_ASSERT_TRUE(runs_after_first > 0);
-  TEST_ASSERT_TRUE(fills_after_first > 0);
-
-  memset(mock_framebuffer, 0x5A, sizeof(mock_framebuffer));
-  canvas_update_proc(NULL, NULL);  // cache hit: blit, no drawing
-  TEST_ASSERT_EQUAL_INT(runs_after_first, mock_text_run_count);
-  TEST_ASSERT_EQUAL_INT(fills_after_first, mock_fill_rect_count);
-  for (size_t i = 0; i < sizeof(mock_framebuffer); i++) {
-    TEST_ASSERT_EQUAL_HEX8((uint8_t)(i * 7 + 3), mock_framebuffer[i]);
-  }
-
-  // A content change invalidates THROUGH the gate: request_ui_redraw()'s
-  // snapshot trip must fire canvas_invalidate_cache() — assert the wiring,
-  // not just the outcome: the flag is false right after the gate runs.
-  s_step_count = 4321;  // boot layout shows STEPS; value change trips the snapshot
-  request_ui_redraw();
-  TEST_ASSERT_FALSE(s_scene_cache_valid);
-  canvas_update_proc(NULL, NULL);
-  TEST_ASSERT_TRUE(mock_fill_rect_count > fills_after_first);
-}
-
 void test_canvas_should_skip_the_bottom_row_while_quick_view_is_up(void) {
   test_apply_theme();
   s_quick_view_active = false;
   mock_fill_rect_reset();
-  s_scene_cache_valid = false;
   canvas_update_proc(NULL, NULL);
   int full = mock_fill_rect_count;
 
   s_quick_view_active = true;
   mock_fill_rect_reset();
-  s_scene_cache_valid = false;
   canvas_update_proc(NULL, NULL);
   int occluded = mock_fill_rect_count;
 
@@ -236,7 +197,6 @@ void test_canvas_procs_should_never_word_wrap(void) {
   test_apply_theme();
   s_complication_slots[3].source = DATA_SOURCE_BATTERY;
   mock_wordwrap_calls = 0;
-  s_scene_cache_valid = false;
   canvas_update_proc(NULL, NULL);
   TEST_ASSERT_EQUAL_INT(0, mock_wordwrap_calls);
 }
@@ -251,7 +211,6 @@ static bool has_text_run(const char* text) {
 static void render_canvas(void) {
   mock_text_runs_reset();
   mock_fill_rect_reset();
-  s_scene_cache_valid = false;
   canvas_update_proc(NULL, NULL);
 }
 
@@ -264,7 +223,6 @@ void test_battery_complications_should_wear_green_while_charging(void) {
   s_battery_charging = true;
 
   mock_fill_rect_reset();
-  s_scene_cache_valid = false;
   canvas_update_proc(NULL, NULL);
   bool saw_chip_band = false;
   for (int i = 0; i < mock_fill_rect_count; i++) {
@@ -2017,22 +1975,16 @@ void test_minute_change_should_trip_the_render_gate(void) {
   main_window_load(NULL);
   mock_clock_24h = true;
   refresh_state();
-  canvas_update_proc(NULL, NULL);
-  TEST_ASSERT_TRUE(s_scene_cache_valid);
   int marks = mock_mark_dirty_count;
 
   refresh_state();  // same minute
-  TEST_ASSERT_TRUE(s_scene_cache_valid);
   TEST_ASSERT_EQUAL_INT(marks, mock_mark_dirty_count);
 
   mock_time_offset += 60;
   refresh_state();
-  TEST_ASSERT_FALSE(s_scene_cache_valid);
   TEST_ASSERT_EQUAL_INT(marks + 1, mock_mark_dirty_count);
 
-  canvas_update_proc(NULL, NULL);
   refresh_state();  // still the same minute
-  TEST_ASSERT_TRUE(s_scene_cache_valid);
   TEST_ASSERT_EQUAL_INT(marks + 1, mock_mark_dirty_count);
 }
 
@@ -2051,7 +2003,6 @@ void test_empty_and_unknown_sources_should_draw_nothing(void) {
   test_apply_theme();
   s_complication_slots[2].source = DATA_SOURCE_EMPTY;
   mock_text_runs_reset();
-  s_scene_cache_valid = false;
   canvas_update_proc(NULL, NULL);
   GRect vacated = s_complication_slots[2].box_rect;
   for (int i = 0; i < mock_text_run_count; i++) {
@@ -2078,42 +2029,6 @@ void test_update_health_info_should_land_each_metric_on_its_own_target(void) {
   TEST_ASSERT_EQUAL_INT((int)mock_health_sum_today_value[HealthMetricActiveSeconds] / 60,
                         s_active_minutes);
   TEST_ASSERT_EQUAL_INT(72, s_heart_rate);
-}
-
-// --- Scene cache (drawing.c) -------------------------------------------------
-
-// The mock GContext is opaque by design; the capture mock ignores it, so the
-// tests pass any stable pointer.
-static char s_fake_ctx_storage;
-static GContext* s_fake_ctx = (GContext*)&s_fake_ctx_storage;
-
-// The face as the canvas drew it: the frame staged in the framebuffer becomes
-// the scene cache, as a live draw leaves it.
-static void stage_scene(void) {
-  canvas_invalidate_cache();
-  canvas_update_proc(NULL, s_fake_ctx);
-  TEST_ASSERT_TRUE(s_scene_cache_valid);
-}
-
-static void fill_test_frame(uint32_t seed) {
-  for (int i = 0; i < SCREEN_W * SCREEN_H; i++) {
-    seed = seed * 1664525u + 1013904223u;
-    mock_framebuffer[i] = 0xC0 | ((seed >> 16) & 0x3F);
-  }
-}
-
-void test_canvas_should_blit_the_cached_scene(void) {
-  static uint8_t staged[SCREEN_W * SCREEN_H];
-  fill_test_frame(5);
-  memcpy(staged, mock_framebuffer, sizeof(staged));
-  stage_scene();
-  memset(mock_framebuffer, 0x5A, sizeof(mock_framebuffer));
-  int fills = mock_fill_rect_count;
-  int captures = mock_fb_capture_count;
-  canvas_update_proc(NULL, s_fake_ctx);
-  TEST_ASSERT_EQUAL_INT(fills, mock_fill_rect_count);
-  TEST_ASSERT_EQUAL_INT(captures + 1, mock_fb_capture_count);
-  TEST_ASSERT_EQUAL_MEMORY(staged, mock_framebuffer, sizeof(staged));
 }
 
 // -----------------------------------------------------------------------------
@@ -2867,9 +2782,8 @@ int main(void) {
   RUN_TEST(test_render_gate_should_go_silent_when_nothing_changes);
   RUN_TEST(test_render_gate_should_ignore_changes_nobody_displays);
   RUN_TEST(test_render_gate_should_pass_displayed_changes_through);
-  RUN_TEST(test_render_gate_should_invalidate_the_scene_on_theme_change);
+  RUN_TEST(test_render_gate_should_redraw_on_theme_change);
   RUN_TEST(test_quick_view_did_change_should_gate_and_restore);
-  RUN_TEST(test_canvas_should_blit_the_scene_cache_on_repeat_renders);
   RUN_TEST(test_canvas_should_skip_the_bottom_row_while_quick_view_is_up);
   RUN_TEST(test_canvas_procs_should_never_word_wrap);
   RUN_TEST(test_battery_complications_should_wear_green_while_charging);
@@ -2992,7 +2906,6 @@ int main(void) {
   RUN_TEST(test_plugin_window_should_accent_its_unit_like_the_built_in_windows);
   RUN_TEST(test_plugin_window_should_draw_a_bar_only_where_it_has_room);
   RUN_TEST(test_plugin_entry_change_should_pass_the_redraw_gate);
-  RUN_TEST(test_canvas_should_blit_the_cached_scene);
   RUN_TEST(test_inbox_should_empty_a_slot_assigned_a_source_without_a_spec);
   RUN_TEST(test_load_settings_should_empty_a_persisted_source_without_a_spec);
   RUN_TEST(test_health_handler_should_do_nothing_when_no_visible_slot_shows_health);

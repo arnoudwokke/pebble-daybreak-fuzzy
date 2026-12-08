@@ -133,36 +133,6 @@ void mock_timer_fire(AppTimer* timer) {
   s_mock_timers[i].callback(s_mock_timers[i].data);
 }
 
-uint8_t mock_framebuffer[200 * 228];
-int mock_fb_capture_count = 0;
-int mock_fb_release_count = 0;
-static GBitmap s_mock_fb = {GRect(0, 0, 200, 228), mock_framebuffer};
-GBitmap* graphics_capture_frame_buffer(GContext* ctx) {
-  (void)ctx;
-  mock_fb_capture_count++;
-  return &s_mock_fb;
-}
-bool graphics_release_frame_buffer(GContext* ctx, GBitmap* buffer) {
-  (void)ctx;
-  mock_fb_release_count++;
-  return buffer == &s_mock_fb;
-}
-uint8_t* gbitmap_get_data(const GBitmap* bitmap) {
-  return bitmap->data;
-}
-GRect gbitmap_get_bounds(const GBitmap* bitmap) {
-  return bitmap->bounds;
-}
-GBitmapDataRowInfo gbitmap_get_data_row_info(const GBitmap* bitmap, uint16_t y) {
-  GBitmapDataRowInfo info = {
-      .data = bitmap->data + y * PBL_DISPLAY_WIDTH, .min_x = 0, .max_x = PBL_DISPLAY_WIDTH - 1};
-  return info;
-}
-uint16_t gbitmap_get_bytes_per_row(const GBitmap* bitmap) {
-  (void)bitmap;
-  return PBL_DISPLAY_WIDTH;
-}
-
 bool mock_speaker_muted = false;
 int mock_speaker_play_tracks_count = 0;
 uint32_t mock_speaker_last_num_tracks = 0;
@@ -759,14 +729,11 @@ void mock_reset(void) {
   mock_timer_callback = NULL;
   memset(s_mock_timers, 0, sizeof(s_mock_timers));
   s_mock_timers_used = 0;
-  mock_fb_capture_count = 0;
-  mock_fb_release_count = 0;
   mock_window_set_bg_count = 0;
   mock_speaker_muted = false;
   mock_speaker_play_tracks_count = 0;
   mock_speaker_last_num_tracks = 0;
   mock_speaker_last_volume = 0;
-  memset(mock_framebuffer, 0xC0, sizeof(mock_framebuffer));  // opaque black glass
   mock_health_subscribe_count = 0;
   mock_unobstructed_subscribe_count = 0;
   mock_inbox_received_count = 0;

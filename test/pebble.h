@@ -32,20 +32,6 @@ typedef struct {
   GSize size;
 } GRect;
 
-// Minimal GBitmap stand-in: enough of the real struct for framebuffer
-// capture — bounds for geometry, data for the pixel bytes the scene cache
-// copies.
-typedef struct GBitmap {
-  GRect bounds;
-  uint8_t* data;
-} GBitmap;
-
-typedef struct GBitmapDataRowInfo {
-  uint8_t* data;
-  int16_t min_x;
-  int16_t max_x;
-} GBitmapDataRowInfo;
-
 #define GRect(x, y, w, h) ((GRect){{(x), (y)}, {(w), (h)}})
 #define GPoint(x, y) ((GPoint){(x), (y)})
 
@@ -334,12 +320,6 @@ AppMessageOutboxSent app_message_register_outbox_sent(AppMessageOutboxSent sent_
 AppMessageOutboxFailed app_message_register_outbox_failed(AppMessageOutboxFailed failed_callback);
 AppTimer* app_timer_register(uint32_t timeout_ms, AppTimerCallback callback, void* callback_data);
 void app_timer_cancel(AppTimer* timer);
-GBitmap* graphics_capture_frame_buffer(GContext* ctx);
-bool graphics_release_frame_buffer(GContext* ctx, GBitmap* buffer);
-uint8_t* gbitmap_get_data(const GBitmap* bitmap);
-GRect gbitmap_get_bounds(const GBitmap* bitmap);
-GBitmapDataRowInfo gbitmap_get_data_row_info(const GBitmap* bitmap, uint16_t y);
-uint16_t gbitmap_get_bytes_per_row(const GBitmap* bitmap);
 BatteryChargeState battery_state_service_peek(void);
 void battery_state_service_subscribe(BatteryStateHandler handler);
 void battery_state_service_unsubscribe(void);
@@ -448,11 +428,6 @@ extern int mock_timer_cancel_count;
 extern uint32_t mock_timer_last_ms;
 extern AppTimerCallback mock_timer_callback;
 void mock_timer_fire(AppTimer* timer);
-// The mock screen: capture/_release wrap this buffer, tests stage into and
-// assert out of it. GColor8 bytes, row-major, 200x228 like the glass.
-extern uint8_t mock_framebuffer[200 * 228];
-extern int mock_fb_capture_count;
-extern int mock_fb_release_count;
 extern int mock_window_set_bg_count;
 extern GColor mock_window_first_bg;
 extern bool mock_speaker_muted;

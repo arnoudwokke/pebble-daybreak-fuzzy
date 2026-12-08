@@ -416,44 +416,7 @@ static bool quick_view_covers_slot(int index) {
   return index >= SLOT_IDX_BOTTOM_LEFT && index <= SLOT_IDX_BOTTOM_RIGHT;
 }
 
-// Whole-face scene cache: a framebuffer snapshot reused on re-renders whose
-// content hasn't changed. The window engine bg-fills and re-runs every
-// layer's proc on each pass, so glyphs and frames are drawn once per scene.
-// Redrawn only via request_ui_redraw()/invalidation.
-// HEAP, not .bss: apps have a 64KB virtual_size window and 45.6KB of static
-// cache blows straight through it.
-#define CANVAS_CACHE_BYTES (SCREEN_W * SCREEN_H)
-static uint8_t* s_scene_cache = NULL;
-static bool s_scene_cache_valid = false;
-
-// Row-wise copy through GBitmapDataRowInfo, which gives each row's data
-// pointer and valid column range regardless of the driver's row stride. The
-// cache itself is packed row-major at SCREEN_W bytes per row.
-static void cache_rows_from(GBitmap* fb) {
-  for (int y = 0; y < SCREEN_H; y++) {
-    GBitmapDataRowInfo row = gbitmap_get_data_row_info(fb, y);
-    memcpy(s_scene_cache + y * SCREEN_W + row.min_x, row.data + row.min_x,
-           row.max_x - row.min_x + 1);
-  }
-}
-static void cache_rows_to(GBitmap* fb) {
-  for (int y = 0; y < SCREEN_H; y++) {
-    GBitmapDataRowInfo row = gbitmap_get_data_row_info(fb, y);
-    memcpy(row.data + row.min_x, s_scene_cache + y * SCREEN_W + row.min_x,
-           row.max_x - row.min_x + 1);
-  }
-}
-
-// The scene's contents changed (slot value, theme, obstruction, font init):
-// the next render repaints and re-snapshots instead of blitting.
-void canvas_invalidate_cache(void) {
-  s_scene_cache_valid = false;
-}
-
 void canvas_deinit(void) {
-  free(s_scene_cache);
-  s_scene_cache = NULL;
-  s_scene_cache_valid = false;
   s_canvas_layer = NULL;
 }
 
@@ -462,21 +425,6 @@ void canvas_update_proc(Layer* layer, GContext* ctx) {
   // window->background_color on every render pass (PebbleOS
   // window_do_layer_update_proc), and apply_theme() keeps it at center_bg.
   (void)layer;
-
-  // Cache hit: blit and done. Capture-then-write ONLY here — the framebuffer
-  // may not be drawn into by SDK draw calls while captured, so the live-draw
-  // path stays capture-free until after it paints (capturing first yields a
-  // black interior, which would then be snapshotted).
-  if (s_scene_cache && s_scene_cache_valid) {
-    GBitmap* fb = graphics_capture_frame_buffer(ctx);
-    if (fb) {
-      // The snapshot holds bg+canvas content, clock included. Byte-identical
-      // to a live redraw.
-      cache_rows_to(fb);
-      graphics_release_frame_buffer(ctx, fb);
-      return;
-    }
-  }
 
   // TIME is fixed; the centre row is the sixth slot, so the loop below draws
   // its frame and title from whatever source it holds.
@@ -494,14 +442,6 @@ void canvas_update_proc(Layer* layer, GContext* ctx) {
       draw_ascii_window(ctx, slot->box_rect, get_slot_label(i));
       if (spec && spec->draw) spec->draw(ctx, slot->box_rect, slot->source);
     }
-  }
-
-  if (!s_scene_cache) s_scene_cache = malloc(CANVAS_CACHE_BYTES);
-  GBitmap* fb = s_scene_cache ? graphics_capture_frame_buffer(ctx) : NULL;
-  if (fb) {
-    cache_rows_from(fb);
-    s_scene_cache_valid = true;
-    graphics_release_frame_buffer(ctx, fb);
   }
 }
 
@@ -564,6 +504,5 @@ void request_ui_redraw(void) {
   if (memcmp(&now, &s_shown_ui, sizeof(now)) == 0) return;
 
   s_shown_ui = now;
-  canvas_invalidate_cache();
   if (s_canvas_layer) layer_mark_dirty(s_canvas_layer);
 }
