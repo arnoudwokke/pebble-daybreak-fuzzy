@@ -43,13 +43,12 @@ int s_settings_dow_position = 0;       // 0 = Before, 1 = After, 2 = Hidden
 
 ComplicationSlot s_complication_slots[NUM_SLOTS] = {
     [SLOT_IDX_TOP_LEFT] = {.box_rect = SLOT_RECT_TOP_LEFT, .source = DATA_SOURCE_BLUETOOTH},
-    [SLOT_IDX_TOP_RIGHT] = {.box_rect = SLOT_RECT_TOP_RIGHT, .source = DATA_SOURCE_SLEEP},
+    [SLOT_IDX_TOP_RIGHT] = {.box_rect = SLOT_RECT_TOP_RIGHT, .source = DATA_SOURCE_QUIET_TIME},
     [SLOT_IDX_BOTTOM_LEFT] = {.box_rect = SLOT_RECT_BOTTOM_LEFT, .source = DATA_SOURCE_STEPS},
     [SLOT_IDX_BOTTOM_CENTER] = {.box_rect = SLOT_RECT_BOTTOM_CENTER,
                                 .source = DATA_SOURCE_HEART_RATE},
-    [SLOT_IDX_BOTTOM_RIGHT] = {.box_rect = SLOT_RECT_BOTTOM_RIGHT,
-                               .source = DATA_SOURCE_QUIET_TIME},
-    [SLOT_IDX_CENTER] = {.box_rect = SLOT_RECT_CENTER, .source = DATA_SOURCE_FULL_DATE}};
+    [SLOT_IDX_BOTTOM_RIGHT] = {.box_rect = SLOT_RECT_BOTTOM_RIGHT, .source = DATA_SOURCE_SLEEP},
+    [SLOT_IDX_CENTER] = {.box_rect = SLOT_RECT_CENTER, .source = DATA_SOURCE_BATTERY}};
 
 PluginReading s_plugin[PLUGIN_COUNT] = {{.state = PLUGIN_STATE_NONE},
                                         {.state = PLUGIN_STATE_NONE},

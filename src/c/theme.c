@@ -10,7 +10,6 @@ const WatchTheme s_theme_console = {.center_bg = GColorBlack,
                                     .text_primary = GColorWhite,
                                     .text_secondary = GColorLightGray,
                                     .mark = GColorIcterine,
-                                    .status_ink = GColorBlack,
                                     .status_green = GColorScreaminGreen,
                                     .status_yellow = GColorIcterine,
                                     .status_red = GColorSunsetOrange};
@@ -18,8 +17,7 @@ const WatchTheme s_theme_console = {.center_bg = GColorBlack,
 // The Turbo Vision dialog box — text attribute 0x70, black on light grey, the
 // palette NC used for its own menus. On a light ground everything drawn as text
 // has to be a low-intensity color to stay legible, brown standing in as the
-// palette's dark yellow (CGA has none), and status_ink flips to white to clear
-// those fills.
+// palette's dark yellow (CGA has none).
 // Turbo Vision highlighted hotkeys with 0x7E, yellow on grey — too faint to
 // read on a watch, so the mark takes the dark red instead.
 const WatchTheme s_theme_turbo = {.center_bg = GColorLightGray,
@@ -27,7 +25,6 @@ const WatchTheme s_theme_turbo = {.center_bg = GColorLightGray,
                                   .text_primary = GColorBlack,
                                   .text_secondary = GColorDarkGray,
                                   .mark = GColorDarkCandyAppleRed,
-                                  .status_ink = GColorWhite,
                                   .status_green = GColorIslamicGreen,
                                   .status_yellow = GColorWindsorTan,
                                   .status_red = GColorDarkCandyAppleRed};

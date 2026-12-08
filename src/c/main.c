@@ -11,10 +11,6 @@
 Window* s_main_window = NULL;
 Layer* s_canvas_layer = NULL;
 
-// Two baked sizes of the same VGA 8x16 bitmap TTF, loaded once at init.
-static GFont s_vga_16;
-static GFont s_vga_64;
-
 // The date changes at midnight and on settings pushes only; reformat then,
 // not per tick. Consecutive days never share a tm_yday. File scope so tests
 // can clear the cache (reset_all_state reaches every file-scope static).
@@ -22,13 +18,6 @@ static int s_fmt_yday = -1;
 static int s_fmt_format = -1;
 static int s_fmt_short = -1;
 static int s_fmt_dow = -1;
-
-GFont vga_font_16(void) {
-  return s_vga_16;
-}
-GFont vga_font_64(void) {
-  return s_vga_64;
-}
 
 // -----------------------------------------------------------------------------
 // Data Updaters
@@ -352,9 +341,6 @@ static void init(void) {
   load_longitude();
   load_latitude();
 
-  s_vga_16 = fonts_load_custom_font(resource_get_handle(RESOURCE_ID_FONT_VGA_16));
-  s_vga_64 = fonts_load_custom_font(resource_get_handle(RESOURCE_ID_FONT_VGA_64));
-
   s_main_window = window_create();
   update_sun(time(NULL));
   apply_theme();
@@ -392,8 +378,6 @@ static void deinit(void) {
   connection_service_unsubscribe();
   window_destroy(s_main_window);
   canvas_deinit();
-  fonts_unload_custom_font(s_vga_16);
-  fonts_unload_custom_font(s_vga_64);
 }
 
 #ifndef TEST_ENV

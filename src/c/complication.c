@@ -62,11 +62,6 @@ static void fmt_short_date(char* buf, int len, int* percent) {
   snprintf(buf, len, "%s", s_short_date_display);
 }
 
-static void fmt_full_date(char* buf, int len, int* percent) {
-  (void)percent;
-  snprintf(buf, len, "%s", s_date_display);
-}
-
 static void fmt_bluetooth(char* buf, int len, int* percent) {
   // A Turbo Vision checkbox: ticked while the phone is there.
   snprintf(buf, len, "%s", s_connected ? "[x]" : "[ ]");
@@ -146,25 +141,25 @@ static const ComplicationSpec s_complication_specs[] = {
      .label = "BATT",
      .format = fmt_battery,
      .backs = DATA_SOURCE_BATTERY,
-     .draw = draw_battery_complication},
+     .draw = draw_value_complication},
     {.source = DATA_SOURCE_STEPS,
      .health_metric = HealthMetricStepCount,
      .label = "STEP",
      .format = fmt_steps,
      .backs = DATA_SOURCE_STEPS,
-     .draw = draw_shortkey_complication},
+     .draw = draw_value_complication},
     {.source = DATA_SOURCE_SLEEP,
      .health_metric = HealthMetricSleepSeconds,
      .label = "SLEEP",
      .format = fmt_sleep,
      .backs = DATA_SOURCE_SLEEP,
-     .draw = draw_shortkey_complication},
+     .draw = draw_value_complication},
     {.source = DATA_SOURCE_HEART_RATE,
      .health_metric = HealthMetricHeartRateBPM,
      .label = "BPM",
      .format = fmt_heart_rate,
      .backs = DATA_SOURCE_HEART_RATE,
-     .draw = draw_heart_rate_complication},
+     .draw = draw_value_complication},
     {.source = DATA_SOURCE_DATE,
      .health_metric = HEALTH_METRIC_NONE,
      .label = "DATE",
@@ -176,13 +171,13 @@ static const ComplicationSpec s_complication_specs[] = {
      .label = "BT",
      .format = fmt_bluetooth,
      .backs = DATA_SOURCE_BLUETOOTH,
-     .draw = draw_plain_complication},
+     .draw = draw_status_square_complication},
     {.source = DATA_SOURCE_ACTIVE_MINUTES,
      .health_metric = HealthMetricActiveSeconds,
      .label = "ACTV",
      .format = fmt_active_minutes,
      .backs = DATA_SOURCE_ACTIVE_MINUTES,
-     .draw = draw_shortkey_complication},
+     .draw = draw_value_complication},
     {.source = DATA_SOURCE_EMPTY,
      .label = "",
      .backs = DATA_SOURCE_EMPTY,
@@ -199,18 +194,12 @@ static const ComplicationSpec s_complication_specs[] = {
      .format = fmt_short_date,
      .backs = DATA_SOURCE_SHORT_DATE,
      .draw = draw_short_date_complication},
-    {.source = DATA_SOURCE_FULL_DATE,
-     .health_metric = HEALTH_METRIC_NONE,
-     .label = "DATE",
-     .format = fmt_full_date,
-     .backs = DATA_SOURCE_FULL_DATE,
-     .draw = draw_full_date_complication},
     {.source = DATA_SOURCE_QUIET_TIME,
      .health_metric = HEALTH_METRIC_NONE,
      .label = "QT",
      .format = fmt_quiet_time,
      .backs = DATA_SOURCE_QUIET_TIME,
-     .draw = draw_plain_complication},
+     .draw = draw_status_square_complication},
     {.source = DATA_SOURCE_WEEK_NUMBER,
      .health_metric = HEALTH_METRIC_NONE,
      .label = "WEEK",

@@ -4,12 +4,10 @@
 
 typedef struct {
   GColor center_bg;
-  GColor frame;  // ASCII window borders and corner crosses
+  GColor frame;  // the panel's frame, minor ticks, the BT and QT squares
   GColor text_primary;
   GColor text_secondary;
-  GColor mark;        // shortkey hints in the NC menu idiom: trailing units, the
-                      // cond word, the date weekday, the beats "@", the bpm heart
-  GColor status_ink;  // text drawn on top of a status-colored fill
+  GColor mark;  // the accent: trailing units, the date's weekday, the beats "@", Quiet Time
   GColor status_green;
   GColor status_yellow;
   GColor status_red;

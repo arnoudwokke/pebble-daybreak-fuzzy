@@ -63,10 +63,9 @@ test('the slot curation sets are exactly the pinned ones', () => {
   const values = key => findItem(key).options.map(o => o.value);
   const plugins = ['39', '40', '41', '42', '43'];
   const single = ['20', '0', '9', '31', '22', '21', '1', '2', '6', '10', '33', ...plugins];
-  for (const key of ['SLOT_1', 'SLOT_2', 'SLOT_3', 'SLOT_4', 'SLOT_5']) {
+  for (const key of ['SLOT_1', 'SLOT_2', 'SLOT_3', 'SLOT_4', 'SLOT_5', 'SLOT_6']) {
     assert.deepEqual(values(key), single);
   }
-  assert.deepEqual(values('SLOT_6'), ['23', ...single]);
 });
 
 test('the theme radiogroup offers Console and Turbo Vision, Console first and by default', () => {
@@ -102,5 +101,5 @@ test('every label in the master map is offered somewhere', () => {
   for (const key of ['SLOT_1', 'SLOT_2', 'SLOT_3', 'SLOT_4', 'SLOT_5', 'SLOT_6']) {
     for (const o of findItem(key).options) offered.add(o.value);
   }
-  assert.equal(offered.size, 17);
+  assert.equal(offered.size, 16);
 });
