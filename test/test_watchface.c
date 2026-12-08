@@ -2719,14 +2719,16 @@ void test_refresh_requests_should_skip_unshown_entries_and_a_missing_phone(void)
   TEST_ASSERT_EQUAL_INT(0, mock_outbox_sends);
 }
 
-void test_plugin_window_should_take_its_title_from_the_slot_then_the_entry(void) {
+void test_window_should_take_its_title_from_the_slot_then_the_reading(void) {
   s_complication_slots[SLOT_IDX_BOTTOM_LEFT].source = DATA_SOURCE_PLUGIN_1;
   strcpy(s_plugin[0].label, "TEMP");
   TEST_ASSERT_EQUAL_STRING("TEMP", get_slot_label(SLOT_IDX_BOTTOM_LEFT));
   strcpy(s_slot_label[SLOT_IDX_BOTTOM_LEFT], "OUT");
   TEST_ASSERT_EQUAL_STRING("OUT", get_slot_label(SLOT_IDX_BOTTOM_LEFT));
-  // A built-in source keeps its own title whatever the window's title says.
+  // Built-in readings take the window's title too, and their own without one.
   s_complication_slots[SLOT_IDX_BOTTOM_LEFT].source = DATA_SOURCE_STEPS;
+  TEST_ASSERT_EQUAL_STRING("OUT", get_slot_label(SLOT_IDX_BOTTOM_LEFT));
+  s_slot_label[SLOT_IDX_BOTTOM_LEFT][0] = '\0';
   TEST_ASSERT_EQUAL_STRING("STEP", get_slot_label(SLOT_IDX_BOTTOM_LEFT));
 }
 
@@ -2935,7 +2937,7 @@ int main(void) {
   RUN_TEST(test_a_shown_reading_near_its_end_should_ask_the_phone_twice_then_go_blank);
   RUN_TEST(test_a_reply_should_stop_the_refresh_requests);
   RUN_TEST(test_refresh_requests_should_skip_unshown_entries_and_a_missing_phone);
-  RUN_TEST(test_plugin_window_should_take_its_title_from_the_slot_then_the_entry);
+  RUN_TEST(test_window_should_take_its_title_from_the_slot_then_the_reading);
   RUN_TEST(test_window_title_should_be_drawn_whole_for_the_system_to_cut_short);
   RUN_TEST(test_plugin_window_should_draw_its_reading_or_no_data);
   RUN_TEST(test_plugin_window_should_accent_its_unit_like_the_built_in_windows);

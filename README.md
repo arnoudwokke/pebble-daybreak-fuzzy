@@ -44,7 +44,7 @@ on 8 December.
   battery, steps, sleep, heart rate, active minutes, Bluetooth, Quiet Time,
   the short date, .beat time, the week number, or one of five **Pebble
   complications** (Pebble app → Settings → Plugins → Complications), or
-  nothing. A Pebble complication's window can have a title of your own.
+  nothing. Any window can have a label of your own.
 - **Colour only when something needs attention:** the battery goes yellow
   below 25%, red below 15%, and green on the charger. Otherwise a reading's
   unit is picked out in the accent colour. Bluetooth and Quiet Time are
@@ -60,10 +60,10 @@ Open the watchface's settings in the Pebble app:
 |---------|---------|
 | Theme | Ink (default), Paper |
 | Night theme | Off (default), Ink, Paper |
-| Date format | 31 DEC (default), 1970-12-31, 31-12-1970, DEC 31st, 1970, no year |
+| Date format | 31 DEC (default), 1970-12-31, 31-12-1970, DEC 31st, 1970, short date |
 | Short date format | 12-31 (default), 31-12 |
 | Day of week | Before the date (default), after it, hidden |
-| Windows 1–6 | A reading per window, or Empty; a title for a Pebble complication |
+| Windows 1–6 | A reading per window, or Empty, and an optional custom label |
 
 The default windows are Bluetooth, battery and Quiet Time on top; steps,
 heart rate and sleep below.

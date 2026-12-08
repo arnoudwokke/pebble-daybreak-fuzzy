@@ -42,13 +42,12 @@ function customFn() {
       slot.$element[0].appendChild(pos);
       var title = clayConfig.getItemByMessageKey('SLOT_' + n + '_LABEL');
       title.$element[0].classList.add('db-title');
-      // A window's label only matters for a Pebble complication (39-43).
+      // An empty window has no title to change.
       function syncTitle() {
-        var source = Number(slot.get());
-        if (source >= 39 && source <= 43) {
-          title.show();
-        } else {
+        if (Number(slot.get()) === 20) {
           title.hide();
+        } else {
+          title.show();
         }
       }
       slot.on('change', syncTitle);

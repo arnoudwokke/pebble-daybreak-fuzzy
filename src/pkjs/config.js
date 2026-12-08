@@ -52,8 +52,8 @@ function slotSelect(messageKey, label, defaultValue, values) {
   return select(messageKey, label, defaultValue, optionsFor(values));
 }
 
-// The window's title on the face; empty keeps the entry's own. Shown by
-// index.js's customFn only while the window holds a Pebble complication.
+// The window's title on the face; empty keeps the reading's own. Hidden by
+// index.js's customFn while the window is empty.
 function slotTitle(messageKey) {
   return {
     type: 'input',
