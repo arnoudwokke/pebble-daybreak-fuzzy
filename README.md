@@ -110,7 +110,4 @@ it and share your own versions for any **noncommercial** purpose. Selling it
 or a derivative is not permitted. The required copyright notices of
 Elizardbeth, bemyak and Tim Wienk are kept in [LICENSE.md](LICENSE.md).
 
-The settings page uses the [Px437 IBM VGA 8x16](https://int10h.org/oldschool-pc-fonts/)
-font by VileR, with four diagonal arrows added, under
-[CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). See
-[docs/LICENSES.md](docs/LICENSES.md) for the full dependency audit.
+See [docs/LICENSES.md](docs/LICENSES.md) for the dependency audit.

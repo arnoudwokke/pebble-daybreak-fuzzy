@@ -44,18 +44,6 @@ function select(messageKey, label, defaultValue, options) {
   };
 }
 
-function radiogroup(messageKey, label, defaultValue, options, description) {
-  var item = {
-    type: 'radiogroup',
-    messageKey: messageKey,
-    label: label,
-    defaultValue: defaultValue,
-    options: options,
-  };
-  if (description) item.description = description;
-  return item;
-}
-
 function labeledOptions(pairs) {
   return pairs.map(function(pair) { return {value: pair[0], label: pair[1]}; });
 }
@@ -64,17 +52,15 @@ function slotSelect(messageKey, label, defaultValue, values) {
   return select(messageKey, label, defaultValue, optionsFor(values));
 }
 
-// Shown by index.js's customFn only while the slot holds a Pebble complication.
+// The window's title on the face; empty keeps the entry's own. Shown by
+// index.js's customFn only while the window holds a Pebble complication.
 function slotTitle(messageKey) {
   return {
     type: 'input',
     messageKey: messageKey,
-    label: 'Title',
+    label: 'Custom label',
     defaultValue: '',
-    description:
-        'Empty uses the reading\'s name. The bottom windows show 6 characters, the top 9 ' +
-        'and the middle 21.',
-    attributes: {maxlength: 21},
+    attributes: {maxlength: 21, placeholder: 'Default'},
   };
 }
 
@@ -87,22 +73,22 @@ module.exports = [
               type : 'heading',
               defaultValue : 'General',
             },
-            radiogroup(
+            select(
                 'SETTINGS_THEME', 'Theme', '3',
                 labeledOptions([['3', 'Ink (black)'], ['7', 'Paper (white)']])),
             select(
                 'SETTINGS_NIGHT_THEME', 'Night theme', '0',
                 labeledOptions([['0', 'Off'], ['3', 'Ink (black)'], ['7', 'Paper (white)']])),
-            radiogroup('SETTINGS_DATE_FORMAT', 'Date format', '4', labeledOptions([
-                         ['4', '31 DEC'], ['0', '1970-12-31'], ['1', '31-12-1970'],
-                         ['2', 'DEC 31st, 1970'], ['3', 'No year']
-                       ])),
-            radiogroup(
+            select('SETTINGS_DATE_FORMAT', 'Date format', '4', labeledOptions([
+                     ['4', '31 DEC'], ['0', '1970-12-31'], ['1', '31-12-1970'],
+                     ['2', 'DEC 31st, 1970'], ['3', 'Short date']
+                   ])),
+            select(
                 'SETTINGS_SHORT_DATE_FORMAT', 'Short date format', '0',
                 labeledOptions([['0', '12-31'], ['1', '31-12']])),
-            radiogroup('SETTINGS_DOW_POSITION', 'Day of week', '0', labeledOptions([
-                         ['0', 'THU 1970-12-31'], ['1', '1970-12-31 THU'], ['2', 'Hidden']
-                       ])),
+            select('SETTINGS_DOW_POSITION', 'Day of week', '0', labeledOptions([
+                     ['0', 'Before the date'], ['1', 'After the date'], ['2', 'Hidden']
+                   ])),
           ],
   },
   {
@@ -113,43 +99,37 @@ module.exports = [
               type : 'heading',
               defaultValue : 'Layout',
             },
-            slotSelect('SLOT_1', 'Top left ↖', '9', SLOT_VALUES),
+            slotSelect('SLOT_1', 'Top left', '9', SLOT_VALUES),
             slotTitle('SLOT_1_LABEL'),
-            slotSelect('SLOT_6', 'Top middle ↑', '0', SLOT_VALUES),
+            slotSelect('SLOT_6', 'Top middle', '0', SLOT_VALUES),
             slotTitle('SLOT_6_LABEL'),
-            slotSelect('SLOT_2', 'Top right ↗', '31', SLOT_VALUES),
+            slotSelect('SLOT_2', 'Top right', '31', SLOT_VALUES),
             slotTitle('SLOT_2_LABEL'),
-            slotSelect('SLOT_3', 'Bottom left ↙', '1', SLOT_VALUES),
+            slotSelect('SLOT_3', 'Bottom left', '1', SLOT_VALUES),
             slotTitle('SLOT_3_LABEL'),
-            slotSelect('SLOT_4', 'Bottom middle ↓', '6', SLOT_VALUES),
+            slotSelect('SLOT_4', 'Bottom middle', '6', SLOT_VALUES),
             slotTitle('SLOT_4_LABEL'),
-            slotSelect('SLOT_5', 'Bottom right ↘', '2', SLOT_VALUES),
+            slotSelect('SLOT_5', 'Bottom right', '2', SLOT_VALUES),
             slotTitle('SLOT_5_LABEL'),
           ],
-  },
-  // No messageKey here, on purpose: the button manipulator's value is the
-  // button's innerHTML — a key would send the caption text to the watch.
-  // index.js's customFn submits the form.
-  {
-    type : 'button',
-    id : 'save-inline',
-    defaultValue : 'Save',
   },
   {
     type : 'submit',
     defaultValue : 'Save',
   },
-  // No messageKey, like save-inline; index.js's customFn resets the form.
+  // No messageKey here, on purpose: the button manipulator's value is the
+  // button's innerHTML — a key would send the caption text to the watch.
+  // index.js's customFn resets the form.
   {
     type : 'button',
     id : 'defaults',
     defaultValue : 'Defaults',
   },
-  // No messageKey, like save-inline; index.js's customFn wires the click to
+  // No messageKey, like defaults; index.js's customFn wires the click to
   // close the page without a payload.
   {
     type : 'button',
-    id : 'quit',
-    defaultValue : 'Quit',
+    id : 'cancel',
+    defaultValue : 'Cancel',
   },
 ];

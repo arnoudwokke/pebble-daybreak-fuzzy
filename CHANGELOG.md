@@ -27,6 +27,8 @@ Daybreak starts from [Nostalgic Commander](https://github.com/bemyak/nostalgic_c
 - The sun's place uses the Astronomical Almanac's formulas, within a minute
   of NOAA's sunrise and sunset.
 - The themes are Ink (black) and Paper (white).
+- The settings page is a plain list in the phone's font, coloured like the
+  chosen theme, instead of a DOS screen.
 
 ### Removed
 

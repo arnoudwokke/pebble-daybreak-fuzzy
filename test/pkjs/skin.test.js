@@ -59,6 +59,27 @@ test('no raw hex colour remains outside the palette blocks', () => {
 test('every custom property used is defined by the palettes', () => {
   const defined = new Set((palettes()['3'] || []).map(([name]) => name));
   const used = new Set([...skin.matchAll(/var\((--[a-z-]+)/g)].map(m => m[1]));
-  used.delete('--slack');
   for (const name of used) assert.ok(defined.has(name), `${name} is used but not defined`);
+});
+
+test('each palette\'s accent is its theme\'s mark on the face', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const root = path.join(__dirname, '..', '..');
+  const header = fs.readFileSync(path.join(root, 'src/c/theme.h'), 'utf8');
+  const source = fs.readFileSync(path.join(root, 'src/c/theme.c'), 'utf8');
+  // The GColor names the marks use, as hex; extend when a theme picks another.
+  const hex = {Icterine: '#FFFF55', DarkCandyAppleRed: '#AA0000'};
+  const all = palettes();
+  let checked = 0;
+  for (const [, name, value] of header.matchAll(/THEME_SETTING_(\w+) = (\d+)/g)) {
+    const theme = new RegExp(`s_theme_${name.toLowerCase()} = \\{[^}]*\\.mark = GColor(\\w+)`);
+    const mark = source.match(theme);
+    assert.ok(mark, `no mark for ${name}`);
+    assert.ok(mark[1] in hex, `add GColor${mark[1]} to the table`);
+    const accent = Object.fromEntries(all[value])['--accent'];
+    assert.equal(accent, hex[mark[1]], `theme ${name}`);
+    checked++;
+  }
+  assert.equal(checked, Object.keys(all).length);
 });

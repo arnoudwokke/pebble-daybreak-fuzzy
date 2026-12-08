@@ -158,7 +158,7 @@ test('the Clay label ↔ enum name join holds on both sides', () => {
 // The settings option groups' value↔label pairs are the second hand-written
 // semantic join: permuting DOS ↔ ISO passes every
 // other test while users get swapped behavior, so the pairs are pinned here
-// verbatim. The theme radiogroup's values are checked against theme.h's
+// verbatim. The theme select's values are checked against theme.h's
 // THEME_SETTING_* enum below; which palette each id names stays hand-maintained.
 const EXPECTED_SETTINGS_OPTIONS = {
   SETTINGS_THEME: [
@@ -175,22 +175,21 @@ const EXPECTED_SETTINGS_OPTIONS = {
     ['0', '1970-12-31'],
     ['1', '31-12-1970'],
     ['2', 'DEC 31st, 1970'],
-    ['3', 'No year'],
+    ['3', 'Short date'],
   ],
   SETTINGS_SHORT_DATE_FORMAT: [['0', '12-31'], ['1', '31-12']],
   SETTINGS_DOW_POSITION: [
-    ['0', 'THU 1970-12-31'],
-    ['1', '1970-12-31 THU'],
+    ['0', 'Before the date'],
+    ['1', 'After the date'],
     ['2', 'Hidden'],
   ],
 };
 
-test('every settings select or radiogroup offers exactly the pinned value ↔ label pairs', () => {
+test('every settings select offers exactly the pinned value ↔ label pairs', () => {
   const actual = {};
   for (const section of config) {
     for (const item of section.items || []) {
-      if ((item.type === 'select' || item.type === 'radiogroup') &&
-          /^SETTINGS_/.test(item.messageKey)) {
+      if (item.type === 'select' && /^SETTINGS_/.test(item.messageKey)) {
         assert.ok(!actual[item.messageKey], `duplicate option group for ${item.messageKey}`);
         actual[item.messageKey] = item.options.map(o => [String(o.value), o.label]);
       }
@@ -213,7 +212,7 @@ function findThemeValues() {
   assert.fail('SETTINGS_THEME option group missing');
 }
 
-test('the theme radiogroup\'s values are exactly the THEME_SETTING_* enum values', () => {
+test('the theme select\'s values are exactly the THEME_SETTING_* enum values', () => {
   const offered = findThemeValues();
   assert.deepEqual([...offered].sort(), [...scrape.themeSettingValues().values()].sort());
 });
