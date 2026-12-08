@@ -1,141 +1,113 @@
 # AGENTS.md
 
-Working notes for AI agents (and new contributors) on **Nostalgic
-Commander**, an opinionated Pebble watchface. Read this first; deeper material is linked
-throughout.
+Working notes for AI agents (and new contributors) on **Daybreak**, a Pebble
+Time 2 watchface with a 24-hour sun ring. Read this first; deeper material is
+linked throughout.
 
-## Philosophy & goals
+## Goals
 
-These are project values, not suggestions. When a change conflicts with them,
-the change is wrong.
-
-- **Nostalgic Commander has an opinion.** It cannot please everyone and we
-  don't try.
-  "Add an option for it" is not the default answer — prefer choosing the right
-  behavior over making behavior configurable.
-- **Complications are curated, hard.** Proposals are welcome — but bemyak
-  approves every complication personally and plans to be *very* selective.
-  Watchfaces offering hundreds of complications bury the three you actually
-  care about; Nostalgic Commander won't become one. Propose first, don't
-  implement speculatively, and don't take a "no" as a verdict on the idea —
-  it's usually about protecting focus.
-- **Forking is encouraged.** The strict curation above only works because
-  forking is the sanctioned escape hatch. When someone wants a feature that
-  doesn't fit Nostalgic Commander, pointing them at a fork (see
-  [CONTRIBUTING.md](CONTRIBUTING.md)) is a good outcome, not a brush-off.
-- **TUI-like, but legible.** The aesthetic is a terminal UI — framed windows,
-  monospace-feeling layouts, text over icons. If a TUI flourish hurts
-  legibility on the watch, legibility wins: the frames are solid 2px strokes
-  rather than character-drawn rules, because box-drawing glyphs render thin and
-  uneven at this size.
-- **Core logic is tested.** Messaging and the wire contract, weather parsing
-  and caching, persistence, settings, thresholds, formatting and theme
-  palettes come with unit tests, expanded and run to prove they hold up. Pure
-  logic belongs in testable modules, not inline in UI code. Visual and audio
-  tuning (the CRT look, the degauss sound, pixel placement) is judged on the
-  watch, not pinned by tests.
-- **Configuration stays simple.** Every setting must justify its existence.
-  Fewer, better defaults beat option sprawl.
-- **Themes are high contrast.** Every palette must keep text sharply
-  readable; muted/low-contrast color schemes are out of scope.
-- **Utility over approachability.** When the two conflict, pick the version
-  that's more useful to a committed user, even if it's less friendly at first
-  glance.
-- **Phone fetches and reduces; watch interprets and presents.** Values sent
-  in the watch's configured units are the phone executing watch settings, not
-  phone presentation. Wire vocabulary is API-native (WMO codes), never
-  display strings. Bandwidth-forced reduction (AppMessage is small) stays
-  phone-side.
+- **The day at a glance.** The ring, the clock and the date come first; the
+  windows are small and few.
+- **Legible on the watch.** Every theme keeps its text sharply readable: a
+  test holds window titles to 4.5:1 against the ground. Design is judged on
+  the watch or in emulator captures, not by eye in a mockup.
+- **Few settings.** Every setting must earn its place; prefer choosing the
+  right behaviour over making it configurable.
+- **Single readings, and no new built-ins.** A window shows one reading. New
+  readings, weather included, belong in a
+  [plugin](https://developer.repebble.com/guides/plugins/) (SDK 4.44), which
+  the windows show through the user's
+  [complications](https://developer.repebble.com/guides/plugins/preview/), not
+  in new built-ins. A built-in may be retired once a plugin covers it as well;
+  its source id is then listed as retired.
+- **Core logic is tested.** The sun's maths, the ring's geometry, messaging,
+  persistence, settings, formatting, thresholds and the drawing come with
+  unit tests. Pure logic lives in testable modules, not inline in UI code.
+- **The phone sends; the watch works it out.** The phone sends only the
+  location and the Pebble complications' readings; sunrise, sunset and the
+  sun's place are computed on the watch.
 
 ## Build, run, test
 
-The CLI comes from pip; the SDK and Clay install once per machine/clone:
-
 ```sh
 pip install pebble-tool
-pebble sdk install latest
+pebble sdk install latest   # 4.44 or later
 npm ci
-pebble build            # build for all targetPlatforms
+pebble build
 pebble install --emulator emery
 pebble install --phone <ip>
-make test               # format check + host unit tests, no SDK needed
-make format             # apply clang-format to C and JS sources
+make test                   # format check + host unit tests, no SDK needed
+make format                 # apply clang-format to C and JS sources
 ```
-
-The README screenshot (`screenshot_current.png`) is a real capture, not a
-mockup — regenerate it whenever the face's appearance changes with
-`pebble screenshot --emulator emery screenshot_current.png` (`--phone <ip>`
-captures from real hardware, which is what the README should ideally show).
 
 Formatting is enforced: `.clang-format` at the repo root, applied to `src/c/`,
 `src/pkjs/*.js`, and the hand-written test sources in `test/` (not the unity
-submodule). CI (`.github/workflows/ci.yml`) runs the format check and the
-test suite on every push and PR. Run `make test` after any change to `src/c/`.
-The emulator has no real health data (steps/sleep/HR) and no phone weather
-unless the JS side runs, so logic verification happens in the unit tests,
-visual verification in the emulator.
+submodule). CI (`.github/workflows/ci.yml`) runs the format check and the test
+suite on every push and PR. The emulator has no real health data and only the
+phone half that `pebble install --emulator` runs, so logic is verified in the
+unit tests and the look in the emulator: `pebble screenshot --no-correction`
+gives the framebuffer's exact colours. `emu-set-time` doesn't redraw by itself;
+set a time two seconds before a minute to get a tick.
 
 When extending:
-- Adding an SDK call? Extend `test/pebble_mock.c` to match.
-- New glyph? Add it to the font's `characterRegex` in `package.json` or it
-  won't render.
-- After `messageKeys` edits, `pebble clean` — a stale `message_keys.auto.h`
+- Adding an SDK call? Extend `test/pebble.h` and `test/pebble_mock.c` to match.
+- After `messageKeys` edits, `pebble clean`: a stale `message_keys.auto.h`
   survives incremental builds.
 
 ## Architecture
 
-The module map:
-
 | Path | Role |
 |------|------|
-| `src/c/main.c` | Lifecycle: window, layers, service subscriptions, settings load |
-| `src/c/main.h` | What `main.c` exports: window and clock-layer handles, `refresh_state`, `weather_retries_reset` |
-| `src/c/layout.h` | All face geometry: margins, slot rects, TIME window, clock layer |
-| `src/c/data.c`/`.h` | All state (globals), `ComplicationDataSource` enum, weather no-data macros, shared value helpers |
+| `src/c/main.c` | Lifecycle: window, canvas, service subscriptions, the minute tick, the sun's daily times |
+| `src/c/layout.h` | The panel's geometry: windows, clock, date |
+| `src/c/ring.c`/`.h` | The ring's geometry: an hour's place on the ring, a ring pixel's time, the sun's and markers' boxes |
+| `src/c/digits.c`/`.h` | The clock's digits, as filled rectangles |
+| `src/c/data.c`/`.h` | All state (globals), `ComplicationDataSource`, the sun's maths (`sun_position`, `compute_sun_times`), date formatting |
 | `src/c/complication.c`/`.h` | The registry (`ComplicationSpec` table) and its per-source formatters |
-| `src/c/theme.c`/`.h` | DOS/EGA palettes, theme selection |
-| `src/c/status.c`/`.h` | Per-source severity policy (`get_source_color`), sole picker of status colors |
-| `src/c/drawing.c`/`.h` | Canvas rendering: ASCII windows, slot refresh |
-| `src/c/crt.c`/`.h` | CRT overlay layer: per-pixel warp, vignette and chromatic aberration pass, degauss strike and its sound |
-| `src/c/chime.c`/`.h` | Hourly POST-beep chime: due/volume gate and the speaker call |
-| `src/c/messaging.c`/`.h` | AppMessage: weather requests, inbox parsing, persistence |
-| `src/pkjs/index.js` | Phone side: Clay config, geolocation, Open-Meteo fetches |
-| `src/pkjs/config.js` | Clay settings page, as code (pinned by `test/pkjs/config.test.js`) |
-| `src/pkjs/weather.js` | Fetch shaping, response parsing, cache policy — the pure, unit-tested JS half (`test/pkjs/weather.test.js`, `test/pkjs/wire-contract.test.js`) |
-| `test/` | Unity-based host C suite with a hand-written SDK mock; `test/pkjs/` pins the JS halves (parser, config shape, cross-language wire contract) |
+| `src/c/theme.c`/`.h` | The Ink and Paper palettes, and the night theme |
+| `src/c/status.c`/`.h` | The battery's warning colours, the one place that picks a status colour |
+| `src/c/drawing.c`/`.h` | The canvas: ring, frame, ticks, windows, clock and date; the redraw gate |
+| `src/c/messaging.c`/`.h` | AppMessage: inbox parsing, settings, persistence |
+| `src/pkjs/index.js` | Phone side: the settings page's wiring, the location and Pebble complication messages |
+| `src/pkjs/config.js` | The settings page, as code (pinned by `test/pkjs/config.test.js`) |
+| `src/pkjs/skin.js` | The settings page's look, a palette per theme |
+| `src/pkjs/location.js` | When the phone sends the location |
+| `src/pkjs/plugins.js` | Which Pebble complication entries the windows show, and their wire shape |
+| `test/` | A Unity host suite over a hand-written SDK mock; `test/pkjs/` pins the JS halves and the cross-language wire contract |
 
-Data flows phone → watch over AppMessage: the watch sends a trigger message,
-JS fetches weather/AQI/UV from Open-Meteo and replies with one dictionary;
-`inbox_received_callback()` updates the `data.c` globals and redraws. Settings
-from the Clay page travel the same path and are persisted on the watch.
+The phone sends the location at launch and every 30 minutes, and the Pebble
+complications' readings as they change; `inbox_received_callback()` stores
+them and the watch redraws. Settings from the settings page travel the same
+path and are persisted on the watch. Sunrise and sunset are worked out again
+when the date or the location changes.
 
 ## Conventions
 
-Coding conventions (state globals, sentinels, theming, canvas refresh, test
-layout) live in [CONTRIBUTING.md](CONTRIBUTING.md#conventions). They apply to
-agent-written code too — follow them.
+Coding conventions (state globals, sentinels, theming, the redraw gate, test
+layout) are in [CONTRIBUTING.md](CONTRIBUTING.md#conventions). They apply to
+agent-written code too.
 
 ## Hard rules
 
-- **`ComplicationDataSource` enum values are stable identifiers.** They are
-  persisted and referenced as option values in `src/pkjs/config.js`.
-  `DATA_SOURCE_EMPTY` is pinned at 20 (declared last in the enum); new
-  sources get new numbers anywhere; never renumber or reuse.
-- **Persistence keys are a stable on-disk format.** Settings and the weather
-  cache are stored under the hand-assigned `PERSIST_KEY_*` constants in
-  `src/c/messaging.h`, deliberately decoupled from the auto-numbered
-  `messageKeys`. Never reuse or renumber a `PERSIST_KEY_*` value. (Because of
-  this, `messageKeys` in `package.json` is *not* order-sensitive — reordering
-  it is safe.)
-- **New complications require bemyak's approval** (see Philosophy —
-  proposals welcome, bar high).
+- **`ComplicationDataSource` values are stable identifiers.** They are
+  persisted and used as option values in `src/pkjs/config.js`.
+  `DATA_SOURCE_EMPTY` is pinned at 20. New sources get new numbers; never
+  renumber or reuse one. The retired ids are listed in `data.h`.
+- **Persistence keys are a stable on-disk format.** Settings and state are
+  stored under the hand-assigned `PERSIST_KEY_*` constants in
+  `src/c/messaging.h`, decoupled from the auto-numbered `messageKeys`. Never
+  reuse or renumber a `PERSIST_KEY_*` value; the retired ones are listed
+  there. (So `messageKeys` in `package.json` can be reordered safely.)
+- **Theme setting values are stored too:** Ink 3, Paper 7; 1, 2, 4, 5 and 6
+  are retired.
 
-## Adding a complication (once approved)
+## Adding a reading
 
-enum value in `data.h` → spec row in `complication.c`'s
-`s_complication_specs[]` (`format` can be one of the generic idioms, `draw`
-one of drawing.c's; health-backed sources set `.health_metric` — the metric
-is read only while such a slot is visible — and weather-backed ones set
-`.needs_weather`) → `get_source_color` case if it needs color logic → Clay
-options in `config.js` → (if phone-sourced) `package.json` message key +
-`weather.js` field row + `messaging.c` table row → unit tests.
+No new built-ins are planned (see Goals); this is for a fork, or for a reading
+no plugin can give.
+
+Enum value in `data.h` → spec row in `complication.c`'s
+`s_complication_specs[]` (`format` one of the generic idioms, `draw` one of
+`drawing.c`'s; health-backed readings set `.health_metric`, read only while a
+window shows them) → a `get_source_color` case if it needs a warning colour →
+the label and slot values in `config.js` → unit tests.
