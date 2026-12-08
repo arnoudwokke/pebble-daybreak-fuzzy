@@ -95,9 +95,9 @@ module.exports = [
             select('SETTINGS_NIGHT_THEME', 'Night theme', '0', labeledOptions([
                      ['0', 'Off'], ['3', 'Console (black)'], ['1', 'Turbo Vision (light grey)']
                    ])),
-            radiogroup('SETTINGS_DATE_FORMAT', 'Date format', '0', labeledOptions([
-                         ['0', '1970-12-31'], ['1', '31-12-1970'], ['2', 'DEC 31st, 1970'],
-                         ['3', 'No year']
+            radiogroup('SETTINGS_DATE_FORMAT', 'Date format', '4', labeledOptions([
+                         ['4', '31 DEC'], ['0', '1970-12-31'], ['1', '31-12-1970'],
+                         ['2', 'DEC 31st, 1970'], ['3', 'No year']
                        ])),
             radiogroup(
                 'SETTINGS_SHORT_DATE_FORMAT', 'Short date format', '0',

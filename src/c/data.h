@@ -177,10 +177,11 @@ void format_short_date_string(int short_format, int dow_position, struct tm* tic
 
 // SETTINGS_DATE_FORMAT — the date body, examples for Thursday 31 Dec 1970.
 typedef enum {
-  DATE_FORMAT_ISO = 0,    // 1970-12-31
-  DATE_FORMAT_DOS = 1,    // 31-12-1970
-  DATE_FORMAT_TEXT = 2,   // DECEMBER 31st, 1970
-  DATE_FORMAT_SHORT = 3,  // the year-less short form
+  DATE_FORMAT_ISO = 0,      // 1970-12-31
+  DATE_FORMAT_DOS = 1,      // 31-12-1970
+  DATE_FORMAT_TEXT = 2,     // DECEMBER 31st, 1970
+  DATE_FORMAT_SHORT = 3,    // the year-less short form
+  DATE_FORMAT_DAY_MON = 4,  // 31 DEC
 } DateFormat;
 
 // SETTINGS_SHORT_DATE_FORMAT — the order of the year-less form.

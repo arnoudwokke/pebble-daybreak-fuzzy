@@ -172,6 +172,7 @@ const EXPECTED_SETTINGS_OPTIONS = {
     ['1', 'Turbo Vision (light grey)'],
   ],
   SETTINGS_DATE_FORMAT: [
+    ['4', '31 DEC'],
     ['0', '1970-12-31'],
     ['1', '31-12-1970'],
     ['2', 'DEC 31st, 1970'],

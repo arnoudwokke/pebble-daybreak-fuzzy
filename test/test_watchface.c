@@ -1124,6 +1124,16 @@ void test_format_date_string_should_render_every_body(void) {
   format_date_string(DATE_FORMAT_SHORT, SHORT_DATE_DAY_MONTH, DOW_HIDDEN, &t, buf, sizeof(buf));
   TEST_ASSERT_EQUAL_STRING("31-12", buf);
 
+  format_date_string(DATE_FORMAT_DAY_MON, SHORT_DATE_MONTH_DAY, DOW_HIDDEN, &t, buf, sizeof(buf));
+  TEST_ASSERT_EQUAL_STRING("31 DEC", buf);
+  // Daybreak's face: weekday first, the day zero-padded.
+  t.tm_mon = 11;
+  t.tm_mday = 8;
+  t.tm_wday = 2;
+  format_date_string(DATE_FORMAT_DAY_MON, SHORT_DATE_MONTH_DAY, DOW_BEFORE, &t, buf, sizeof(buf));
+  TEST_ASSERT_EQUAL_STRING("TUE 08 DEC", buf);
+  t = epoch_new_years_eve();
+
   // An unrecognized format falls back to ISO rather than emptying the window.
   format_date_string(99, SHORT_DATE_MONTH_DAY, DOW_HIDDEN, &t, buf, sizeof(buf));
   TEST_ASSERT_EQUAL_STRING("1970-12-31", buf);
@@ -1162,7 +1172,7 @@ void test_every_date_combination_should_fit_its_window(void) {
     t.tm_mon = month;
     for (int day = 1; day <= month_days[month]; day++) {
       t.tm_mday = day;
-      for (int fmt = 0; fmt <= 3; fmt++) {
+      for (int fmt = 0; fmt <= DATE_FORMAT_DAY_MON; fmt++) {
         for (int dow = 0; dow <= 2; dow++) {
           format_date_string(fmt, SHORT_DATE_MONTH_DAY, dow, &t, buf, sizeof(buf));
           if ((int)strlen(buf) > cap) {
@@ -1172,6 +1182,11 @@ void test_every_date_combination_should_fit_its_window(void) {
           }
           // The TEXT body in full, suffix included, against the reference
           // spelling above — every day of the year, not just samples.
+          if (fmt == DATE_FORMAT_DAY_MON && dow == DOW_HIDDEN) {
+            char want[16];
+            snprintf(want, sizeof(want), "%02d %s", day, kMonthAbbr[t.tm_mon]);
+            TEST_ASSERT_EQUAL_STRING(want, buf);
+          }
           if (fmt == DATE_FORMAT_TEXT && dow == DOW_HIDDEN) {
             char want[64];
             snprintf(want, sizeof(want), "%s %d%s, %d", kMonthAbbr[t.tm_mon], day,
@@ -1190,7 +1205,8 @@ void test_weekday_position_should_be_independent_of_the_body(void) {
 
   // The weekday setting applies to every body, which is the whole point of
   // splitting it out of the format.
-  int bodies[] = {DATE_FORMAT_ISO, DATE_FORMAT_DOS, DATE_FORMAT_TEXT, DATE_FORMAT_SHORT};
+  int bodies[] = {DATE_FORMAT_ISO, DATE_FORMAT_DOS, DATE_FORMAT_TEXT, DATE_FORMAT_SHORT,
+                  DATE_FORMAT_DAY_MON};
   for (unsigned i = 0; i < sizeof(bodies) / sizeof(bodies[0]); i++) {
     format_date_string(bodies[i], SHORT_DATE_MONTH_DAY, DOW_BEFORE, &t, buf, sizeof(buf));
     TEST_ASSERT_EQUAL_STRING_LEN("THU ", buf, 4);
