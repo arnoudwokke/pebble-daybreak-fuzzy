@@ -14,16 +14,15 @@ const WatchTheme s_theme_console = {.center_bg = GColorBlack,
                                     .status_yellow = GColorIcterine,
                                     .status_red = GColorSunsetOrange};
 
-// The Turbo Vision dialog box — text attribute 0x70, black on light grey, the
-// palette NC used for its own menus. On a light ground everything drawn as text
-// has to be a low-intensity color to stay legible, brown standing in as the
-// palette's dark yellow (CGA has none).
-// Turbo Vision highlighted hotkeys with 0x7E, yellow on grey — too faint to
-// read on a watch, so the mark takes the dark red instead.
-const WatchTheme s_theme_turbo = {.center_bg = GColorLightGray,
-                                  .frame = GColorDarkGray,
+// Black on white, the frame a step lighter. On a light ground everything drawn
+// as text has to be a low-intensity color to stay legible, brown standing in as
+// the palette's dark yellow (CGA has none). The mark is the dark red. Titles in
+// Gothic 14 are thin, so they are black too; their size sets them apart from
+// the values.
+const WatchTheme s_theme_paper = {.center_bg = GColorWhite,
+                                  .frame = GColorLightGray,
                                   .text_primary = GColorBlack,
-                                  .text_secondary = GColorDarkGray,
+                                  .text_secondary = GColorBlack,
                                   .mark = GColorDarkCandyAppleRed,
                                   .status_green = GColorIslamicGreen,
                                   .status_yellow = GColorWindsorTan,
@@ -31,8 +30,8 @@ const WatchTheme s_theme_turbo = {.center_bg = GColorLightGray,
 
 const WatchTheme* determine_theme(int theme_setting) {
   switch (theme_setting) {
-    case THEME_SETTING_TURBO:
-      return &s_theme_turbo;
+    case THEME_SETTING_PAPER:
+      return &s_theme_paper;
     default:  // anything unrecognized, a stale 0 included, falls back to Console
       return &s_theme_console;
   }

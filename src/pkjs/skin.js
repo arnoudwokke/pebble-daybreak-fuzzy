@@ -15,13 +15,13 @@ module.exports = [
       '--cursor-bg:#000000;--cursor-ink:#FFFFFF;--button-bg:#FFFFFF;--danger-bg:#AA0000;' +
       '--danger-ink:#FFFFFF;--shadow:#555555;--bar-bg:#000000;--bar-hint:#AAAAAA;' +
       '--bar-key:#FFFFFF}',
-  // Turbo Vision
-  'body[data-theme="1"]{' +
-      '--bg:#AAAAAA;--frame:#555555;--frame-ink:#FFFFFF;--heading:#000000;' +
-      '--text:#000000;--hilite:#000000;--mark:#AA0000;--muted:#000000;' +
-      '--disabled:#555555;--dim:#555555;--control-bg:#00AA00;--control-ink:#000000;' +
-      '--cursor-bg:#000000;--cursor-ink:#FFFFFF;--button-bg:#FFFFFF;--danger-bg:#AA0000;' +
-      '--danger-ink:#FFFFFF;--shadow:#000000;--bar-bg:#000000;--bar-hint:#AAAAAA;' +
+  // Paper
+  'body[data-theme="7"]{' +
+      '--bg:#FFFFFF;--frame:#AAAAAA;--frame-ink:#000000;--heading:#000000;' +
+      '--text:#000000;--hilite:#000000;--mark:#AA0000;--muted:#555555;' +
+      '--disabled:#AAAAAA;--dim:#AAAAAA;--control-bg:#AAAAAA;--control-ink:#000000;' +
+      '--cursor-bg:#000000;--cursor-ink:#FFFFFF;--button-bg:#AAAAAA;--danger-bg:#AA0000;' +
+      '--danger-ink:#FFFFFF;--shadow:#AAAAAA;--bar-bg:#000000;--bar-hint:#AAAAAA;' +
       '--bar-key:#FFFFFF}',
   'html,body{margin:0;font:20px/1 "Px437 IBM VGA",monospace;-webkit-font-smoothing:none}',
   'body{background:var(--bg);color:var(--text)}', 'html,body{height:100%;overflow:hidden}',
