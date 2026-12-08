@@ -128,8 +128,6 @@ make test
 
 - [AGENTS.md](AGENTS.md) / [CONTRIBUTING.md](CONTRIBUTING.md) — upstream's
   notes for agents and contributors; conventions here also apply
-- [ISSUES.md](ISSUES.md) — known bugs · [TODOs.md](TODOs.md) — planned work ·
-  [IDEAS.md](IDEAS.md) — undecided ideas
 
 Full SDK docs, tutorials, and API reference: <https://developer.repebble.com>
 

@@ -139,10 +139,3 @@ is read only while such a slot is visible — and weather-backed ones set
 `.needs_weather`) → `get_source_color` case if it needs color logic → Clay
 options in `config.js` → (if phone-sourced) `package.json` message key +
 `weather.js` field row + `messaging.c` table row → unit tests.
-
-## Project tracking
-
-- [ISSUES.md](ISSUES.md) — known bugs and suspect behavior.
-- [TODOs.md](TODOs.md) — approved work that hasn't been built yet.
-- [IDEAS.md](IDEAS.md) — undecided brainstorm material. Nothing there is
-  approved; don't implement from it (see the complication rule above).
