@@ -4,8 +4,7 @@
 
 typedef struct {
   GColor center_bg;
-  GColor accent_cold;  // cold-temperature readings
-  GColor frame;        // ASCII window borders and corner crosses
+  GColor frame;  // ASCII window borders and corner crosses
   GColor text_primary;
   GColor text_secondary;
   GColor mark;        // shortkey hints in the NC menu idiom: trailing units, the

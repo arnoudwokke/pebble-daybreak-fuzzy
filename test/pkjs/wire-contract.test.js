@@ -1,23 +1,21 @@
 'use strict';
 
-// The wire contract across the language boundary: the weather field table
-// exists once in C (src/c/messaging.c, s_weather_fields) and once in JS
-// (src/pkjs/weather.js, WEATHER_FIELDS), and package.json's messageKeys list the
-// keys both halves speak. These tests parse the C side as text and demand equality, so a
-// one-sided rename or sentinel drift fails here instead of surfacing as "--" on the wrist. The
-// same scrape idiom pins the other cross-language seams: Clay's offered option ids and labels
-// against the ComplicationDataSource enum, and the Clay shipped defaults against the C boots.
+// The wire contract across the language boundary: package.json's messageKeys list the keys
+// both halves speak, and messaging.c's tables pair them with their persist keys. These tests
+// parse the C side as text and demand equality, so a one-sided rename fails here instead of on
+// the wrist. The same scrape idiom pins the other cross-language seams: Clay's offered option
+// ids and labels against the ComplicationDataSource enum, and the Clay shipped defaults
+// against the C boots.
 
 const {test} = require('node:test');
 const assert = require('node:assert/strict');
 
-const weather = require('../../src/pkjs/weather.js');
 const config = require('../../src/pkjs/config.js');
 const scrape = require('./contract-scrape.js');
 
 const readRepoFile = scrape.readRepoFile;
 
-// A sentinel cell is a literal or one of data.h's named weather sentinels.
+// A sentinel cell is a literal or one of data.h's named sentinels.
 function sentinelValue(cell) {
   if (/^-?\d+$/.test(cell)) return Number(cell);
   const def =
@@ -36,7 +34,7 @@ function parseCMessageRows(messagingC, arrayName) {
   const start = tableMatch.index;
   const table = messagingC.slice(start, messagingC.indexOf('};', start));
   const rowRe =
-      /\{&MESSAGE_KEY_([A-Z0-9_]+),\s*(PERSIST_KEY_[A-Z0-9_]+),\s*(?:&[A-Za-z0-9_.]+|NULL),\s*(-?\d+|WEATHER_[A-Z_]+)\s*\}/g;
+      /\{&MESSAGE_KEY_([A-Z0-9_]+),\s*(PERSIST_KEY_[A-Z0-9_]+),\s*(?:&[A-Za-z0-9_.]+|NULL),\s*(-?\d+)\s*\}/g;
   const rows = new Map();
   let m;
   while ((m = rowRe.exec(table)) !== null) {
@@ -47,39 +45,16 @@ function parseCMessageRows(messagingC, arrayName) {
   return rows;
 }
 
-function cWeatherRows() { return parseCMessageRows(messagingC, 's_weather_fields'); }
-
 // The message → persist pairing IS the on-disk format: a swapped PERSIST_KEY
-// passes both per-side suites and corrupts the cache across versions. Written
-// out, not derived: the exceptions (COND ↔ *_COND_CODE, *_TEMP_HIGH_TOMORROW
-// ↔ *_HIGH_TOMORROW, *_SHORT_DATE_FORMAT ↔ *_SHORT_DATE, *_DOW_POSITION ↔
-// *_DOW) are exactly the pairs name-mangling would get wrong.
+// passes both per-side suites and corrupts the settings across versions. Written
+// out, not derived: the exceptions (*_SHORT_DATE_FORMAT ↔ *_SHORT_DATE,
+// *_DOW_POSITION ↔ *_DOW) are exactly the pairs name-mangling would get wrong.
 const EXPECTED_PERSIST = new Map([
-  ['WEATHER_TEMP', 'PERSIST_KEY_WEATHER_TEMP'],
-  ['WEATHER_COND', 'PERSIST_KEY_WEATHER_COND_CODE'],
-  ['WEATHER_AQI', 'PERSIST_KEY_WEATHER_AQI'],
-  ['WEATHER_UV', 'PERSIST_KEY_WEATHER_UV'],
-  ['WEATHER_HUMIDITY', 'PERSIST_KEY_WEATHER_HUMIDITY'],
-  ['WEATHER_WIND_DIRECTION', 'PERSIST_KEY_WEATHER_WIND_DIRECTION'],
-  ['WEATHER_WIND_SPEED', 'PERSIST_KEY_WEATHER_WIND_SPEED'],
-  ['WEATHER_PCP', 'PERSIST_KEY_WEATHER_PCP'],
-  ['WEATHER_PRECIP_NOW', 'PERSIST_KEY_WEATHER_PRECIP_NOW'],
-  ['WEATHER_HIGH', 'PERSIST_KEY_WEATHER_HIGH'],
-  ['WEATHER_LOW', 'PERSIST_KEY_WEATHER_LOW'],
-  ['WEATHER_LOW_TOMORROW', 'PERSIST_KEY_WEATHER_LOW_TOMORROW'],
-  ['WEATHER_TEMP_HIGH_TOMORROW', 'PERSIST_KEY_WEATHER_HIGH_TOMORROW'],
-  ['WEATHER_HI_HOUR_TODAY', 'PERSIST_KEY_WEATHER_HI_HOUR_TODAY'],
-  ['WEATHER_LO_HOUR_TODAY', 'PERSIST_KEY_WEATHER_LO_HOUR_TODAY'],
-  ['WEATHER_HI_HOUR_TOMORROW', 'PERSIST_KEY_WEATHER_HI_HOUR_TOMORROW'],
-  ['WEATHER_LO_HOUR_TOMORROW', 'PERSIST_KEY_WEATHER_LO_HOUR_TOMORROW'],
-  ['WEATHER_FETCHED_AT', 'PERSIST_KEY_WEATHER_TIMESTAMP'],
   ['SETTINGS_THEME', 'PERSIST_KEY_SETTINGS_THEME'],
   ['SETTINGS_NIGHT_THEME', 'PERSIST_KEY_SETTINGS_NIGHT_THEME'],
-  ['SETTINGS_UNITS', 'PERSIST_KEY_SETTINGS_UNITS'],
   ['SETTINGS_DATE_FORMAT', 'PERSIST_KEY_SETTINGS_DATE_FORMAT'],
   ['SETTINGS_SHORT_DATE_FORMAT', 'PERSIST_KEY_SETTINGS_SHORT_DATE'],
   ['SETTINGS_DOW_POSITION', 'PERSIST_KEY_SETTINGS_DOW'],
-  ['SETTINGS_WEATHER_WINDOW', 'PERSIST_KEY_SETTINGS_WEATHER_WINDOW'],
   ['SETTINGS_CRT_ABERRATION', 'PERSIST_KEY_SETTINGS_CRT_ABERRATION'],
   ['SETTINGS_CRT_CURVATURE', 'PERSIST_KEY_SETTINGS_CRT_CURVATURE'],
   ['SETTINGS_CRT_DEGAUSS', 'PERSIST_KEY_SETTINGS_CRT_DEGAUSS'],
@@ -95,19 +70,8 @@ const EXPECTED_PERSIST = new Map([
 
 const messagingC = readRepoFile('src/c/messaging.c');
 
-test('C and JS weather tables carry identical keys and sentinels', () => {
-  const c = cWeatherRows();
-  const js = new Map(weather.WEATHER_FIELDS.map(f => [f.key, f.sentinel]));
-
-  assert.deepEqual([...c.keys()].sort(), [...js.keys()].sort(), 'key sets differ');
-  for (const [key, row] of c) {
-    assert.equal(js.get(key), row.sentinel, `sentinel differs for ${key}`);
-  }
-});
-
-test('every weather/settings/slot row persists under exactly the pinned key', () => {
+test('every settings/slot row persists under exactly the pinned key', () => {
   const all = new Map([
-    ...parseCMessageRows(messagingC, 's_weather_fields'),
     ...parseCMessageRows(messagingC, 's_settings_fields'),
     ...parseCMessageRows(messagingC, 's_slot_keys'),
   ]);
@@ -115,22 +79,18 @@ test('every weather/settings/slot row persists under exactly the pinned key', ()
   assert.deepEqual(actual, EXPECTED_PERSIST);
 });
 
-test('the longitude rides its own message key, persisted outside the weather cache', () => {
+test('the longitude rides its own message key and persists', () => {
   assert.ok(messagingC.includes('MESSAGE_KEY_LONGITUDE'), 'messaging.c never reads LONGITUDE');
   assert.ok(messagingC.includes('PERSIST_KEY_LONGITUDE'), 'messaging.c never persists it');
   assert.ok(JSON.parse(readRepoFile('package.json')).pebble.messageKeys.includes('LONGITUDE'));
   assert.match(readRepoFile('src/c/messaging.h'), /^#define PERSIST_KEY_LONGITUDE 1038$/m);
-  assert.ok(
-      !weather.WEATHER_FIELDS.some(f => f.key === 'LONGITUDE'), 'it must not expire as weather');
 });
 
-test('the latitude rides its own message key, persisted outside the weather cache', () => {
+test('the latitude rides its own message key and persists', () => {
   assert.ok(messagingC.includes('MESSAGE_KEY_LATITUDE'), 'messaging.c never reads LATITUDE');
   assert.ok(messagingC.includes('PERSIST_KEY_LATITUDE'), 'messaging.c never persists it');
   assert.ok(JSON.parse(readRepoFile('package.json')).pebble.messageKeys.includes('LATITUDE'));
   assert.match(readRepoFile('src/c/messaging.h'), /^#define PERSIST_KEY_LATITUDE 1039$/m);
-  assert.ok(
-      !weather.WEATHER_FIELDS.some(f => f.key === 'LATITUDE'), 'it must not expire as weather');
 });
 
 test('persist values are unique and every pinned key is defined', () => {
@@ -187,22 +147,11 @@ const EXPECTED_SOURCE_LABELS = [
   ['DATA_SOURCE_SLEEP', 'Sleep'],
   ['DATA_SOURCE_HEART_RATE', 'Heart rate'],
   ['DATA_SOURCE_ACTIVE_MINUTES', 'Active minutes'],
-  ['DATA_SOURCE_WEATHER', 'Weather'],
-  ['DATA_SOURCE_TEMP_HIGH_LOW', 'Next high/low'],
-  ['DATA_SOURCE_WIND', 'Wind'],
-  ['DATA_SOURCE_HUM_PCP', 'Humidity + precipitation'],
-  ['DATA_SOURCE_AQI_UV', 'AQI + UV index'],
   ['DATA_SOURCE_FULL_DATE', 'Date'],
-  ['DATA_SOURCE_WEATHER_FULL', 'Full weather'],
   ['DATA_SOURCE_STEPS_BAR', 'Steps progress'],
   ['DATA_SOURCE_BATTERY_BAR', 'Battery progress'],
   ['DATA_SOURCE_BLUETOOTH', 'Bluetooth status'],
   ['DATA_SOURCE_QUIET_TIME', 'Quiet time'],
-  ['DATA_SOURCE_WEATHER_TEMP', 'Temperature'],
-  ['DATA_SOURCE_WEATHER_PCP', 'Precipitation'],
-  ['DATA_SOURCE_HUMIDITY', 'Humidity'],
-  ['DATA_SOURCE_AQI', 'Air quality (AQI)'],
-  ['DATA_SOURCE_UV', 'UV index'],
   ['DATA_SOURCE_WEEK_NUMBER', 'Week number'],
   ['DATA_SOURCE_SOLAR_HOUR_ANGLE', 'Solar hour angle'],
   ['DATA_SOURCE_SOLAR_ELEVATION', 'Solar elevation'],
@@ -221,12 +170,6 @@ test('every slot option id Clay offers exists in ComplicationDataSource', () => 
   }
 });
 
-test('the sources the phone fetches AQI for are the enum ids of AQI and AQI + UV', () => {
-  const ids = scrape.dataSourceIds();
-  const expected = [ids.get('DATA_SOURCE_AQI'), ids.get('DATA_SOURCE_AQI_UV')].map(String);
-  assert.deepEqual(weather.AQI_SOURCES, expected);
-});
-
 test('the Clay label ↔ enum name join holds on both sides', () => {
   const ids = scrape.dataSourceIds();
   const joined = new Map();
@@ -238,7 +181,7 @@ test('the Clay label ↔ enum name join holds on both sides', () => {
 });
 
 // The settings option groups' value↔label pairs are the second hand-written
-// semantic join: permuting 'Imperial' ↔ 'Metric' (or DOS ↔ ISO) passes every
+// semantic join: permuting DOS ↔ ISO passes every
 // other test while users get swapped behavior, so the pairs are pinned here
 // verbatim. The theme radiogroup's values are checked against theme.h's
 // THEME_SETTING_* enum below; which palette each id names stays hand-maintained.
@@ -258,7 +201,6 @@ const EXPECTED_SETTINGS_OPTIONS = {
     ['4', 'Navigator (dark grey)'],
     ['6', 'Amber (maroon)'],
   ],
-  SETTINGS_UNITS: [['0', 'Imperial'], ['1', 'Metric']],
   SETTINGS_DATE_FORMAT: [
     ['0', '1970-12-31'],
     ['1', '31-12-1970'],
@@ -270,13 +212,6 @@ const EXPECTED_SETTINGS_OPTIONS = {
     ['0', 'THU 1970-12-31'],
     ['1', '1970-12-31 THU'],
     ['2', 'Hidden'],
-  ],
-  SETTINGS_WEATHER_WINDOW: [
-    ['0', 'Now'],
-    ['2', '2 hours'],
-    ['8', '8 hours'],
-    ['12', '12 hours'],
-    ['24', '24 hours'],
   ],
 };
 
@@ -293,7 +228,7 @@ test('every settings select or radiogroup offers exactly the pinned value ↔ la
   }
   assert.deepEqual(
       Object.keys(actual).sort(), Object.keys(EXPECTED_SETTINGS_OPTIONS).sort(),
-      'the eight settings option groups drifted');
+      'the settings option groups drifted');
   for (const [key, expected] of Object.entries(EXPECTED_SETTINGS_OPTIONS)) {
     assert.deepEqual(actual[key], expected, `option pair drift in ${key}`);
   }
@@ -337,20 +272,6 @@ function findThemeValues() {
   assert.fail('SETTINGS_THEME option group missing');
 }
 
-test('the units radiogroup\'s values carry the same semantics as data.h\'s defines', () => {
-  // The join that actually decides C behavior: the option value labeled
-  // 'Metric' must be data.h's UNITS_METRIC, likewise Imperial.
-  const dataH = readRepoFile('src/c/data.h');
-  const defines = new Map();
-  for (const m of dataH.matchAll(/^#define (UNITS_(?:IMPERIAL|METRIC)) (\d+)$/gm)) {
-    defines.set(m[1], m[2]);
-  }
-  assert.equal(defines.size, 2, 'UNITS_* defines not parsed — pattern drift?');
-  const options = new Map(EXPECTED_SETTINGS_OPTIONS.SETTINGS_UNITS.map(([v, l]) => [l, v]));
-  assert.equal(defines.get('UNITS_IMPERIAL'), options.get('Imperial'));
-  assert.equal(defines.get('UNITS_METRIC'), options.get('Metric'));
-});
-
 test('the theme radiogroup\'s values are exactly the THEME_SETTING_* enum values', () => {
   const offered = findThemeValues();
   assert.deepEqual([...offered].sort(), [...scrape.themeSettingValues().values()].sort());
@@ -363,7 +284,7 @@ test('the night theme select offers Off plus exactly the theme values', () => {
 });
 
 test('the C boot defaults equal the Clay shipped defaults', () => {
-  const boots = scrape.cBootDefaults();  // 17 entries; the scraper asserts its own coverage
+  const boots = scrape.cBootDefaults();  // the scraper asserts its own coverage
   const shipped = new Map();
   for (const section of config) {
     for (const item of section.items || []) {

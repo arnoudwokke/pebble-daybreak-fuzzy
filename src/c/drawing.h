@@ -25,13 +25,6 @@
 // there is more room, because the value row sits low to clear the title.
 #define STATUS_BAND_PAD 4
 
-// The full-weather centre strip: four chips of 4/4/4/4 cells plus one-cell
-// gaps, centred in the row. A test asserts the field table's cells plus gaps
-// equal this, so a width edit can't silently desync the strip; captions and
-// chip values share the same centring formula (drawing.c) so they stay
-// registered to each other.
-#define FULL_WEATHER_STRIP_CELLS 19
-
 // The combined BT/QT window widens its layout at top-slot width: the single
 // "BT/QT" title splits into one caption stub per checkbox (the frame runs
 // through between them) and the boxes gain an air cell: two 3-cell boxes
@@ -39,18 +32,6 @@
 // retune the switch.
 #define BT_QT_SPLIT_MIN_W 93
 #define BT_QT_STRIP_CELLS 7
-
-// The HI/LO window's value strip: two 4-cell halves with one air cell between.
-#define HI_LO_STRIP_CELLS 9
-
-// HUM/PCP two-field rhythm: 4-cell fields with a 2-cell gap, centred as one
-// strip so the pair reads close together and off the frame. A field is as wide
-// as the widest reading it holds ("100%", "10mm" and up), because those
-// readings always band and the fill must cover the ink. 4+2+4 = 10 cells =
-// 80px, inside the 81px status band of a 93px top slot (93 - 2 * (2px border +
-// 4px pad)); the strip is symmetric, 6px clear of the frame on each side.
-#define HUM_PCP_FIELD_CELLS 4
-#define HUM_PCP_GAP_CELLS 2
 
 // The canvas main.c creates and everything draws on; request_ui_redraw()
 // marks it dirty. s_main_window and the clock layer live over in main.h.
@@ -68,17 +49,10 @@ void draw_plugin_complication(GContext* ctx, GRect box_rect, ComplicationDataSou
 // Shortens UTF-8 `text` in place to at most `cells` glyph cells, dropping a
 // space left at the end.
 void fit_to_cells(char* text, int cells);
-void draw_banded_complication(GContext* ctx, GRect box_rect, ComplicationDataSource source);
 void draw_battery_complication(GContext* ctx, GRect box_rect, ComplicationDataSource source);
 void draw_battery_bar_complication(GContext* ctx, GRect box_rect, ComplicationDataSource source);
 void draw_steps_bar_complication(GContext* ctx, GRect box_rect, ComplicationDataSource source);
 void draw_heart_rate_complication(GContext* ctx, GRect box_rect, ComplicationDataSource source);
-void draw_weather_complication(GContext* ctx, GRect box_rect, ComplicationDataSource source);
-void draw_hi_lo_complication(GContext* ctx, GRect box_rect, ComplicationDataSource source);
-void draw_weather_full_complication(GContext* ctx, GRect box_rect, ComplicationDataSource source);
-void draw_hum_pcp_complication(GContext* ctx, GRect box_rect, ComplicationDataSource source);
-void draw_aqi_uv_complication(GContext* ctx, GRect box_rect, ComplicationDataSource source);
-void draw_wind_complication(GContext* ctx, GRect box_rect, ComplicationDataSource source);
 void draw_bt_qt_complication(GContext* ctx, GRect box_rect, ComplicationDataSource source);
 void draw_beats_complication(GContext* ctx, GRect box_rect, ComplicationDataSource source);
 void draw_solar_complication(GContext* ctx, GRect box_rect, ComplicationDataSource source);

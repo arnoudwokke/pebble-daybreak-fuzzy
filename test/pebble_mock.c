@@ -7,16 +7,9 @@
 // MESSAGE_KEY_* stand-ins, extern-linkage like the SDK's generated
 // message_keys.auto.c (values are arbitrary but fixed so tests can key off
 // them).
-uint32_t MESSAGE_KEY_WEATHER_TEMP = 100;
-uint32_t MESSAGE_KEY_WEATHER_COND = 101;
 uint32_t MESSAGE_KEY_SETTINGS_THEME = 102;
 uint32_t MESSAGE_KEY_SETTINGS_NIGHT_THEME = 144;
-uint32_t MESSAGE_KEY_SETTINGS_UNITS = 103;
 uint32_t MESSAGE_KEY_SETTINGS_DATE_FORMAT = 104;
-uint32_t MESSAGE_KEY_WEATHER_HIGH = 107;
-uint32_t MESSAGE_KEY_WEATHER_LOW = 108;
-uint32_t MESSAGE_KEY_WEATHER_AQI = 109;
-uint32_t MESSAGE_KEY_WEATHER_UV = 110;
 uint32_t MESSAGE_KEY_SLOT_1 = 112;
 uint32_t MESSAGE_KEY_SLOT_2 = 113;
 uint32_t MESSAGE_KEY_SLOT_3 = 114;
@@ -24,30 +17,15 @@ uint32_t MESSAGE_KEY_SLOT_4 = 115;
 uint32_t MESSAGE_KEY_SLOT_5 = 116;
 uint32_t MESSAGE_KEY_SLOT_6 = 119;
 uint32_t MESSAGE_KEY_SETTINGS_DOW_POSITION = 120;
-uint32_t MESSAGE_KEY_WEATHER_HUMIDITY = 121;
-uint32_t MESSAGE_KEY_WEATHER_PCP = 122;
-uint32_t MESSAGE_KEY_WEATHER_PRECIP_NOW = 123;
-uint32_t MESSAGE_KEY_WEATHER_LOW_TOMORROW = 124;
-uint32_t MESSAGE_KEY_WEATHER_TEMP_HIGH_TOMORROW = 125;
-uint32_t MESSAGE_KEY_WEATHER_HI_HOUR_TODAY = 126;
-uint32_t MESSAGE_KEY_WEATHER_LO_HOUR_TODAY = 127;
-uint32_t MESSAGE_KEY_WEATHER_HI_HOUR_TOMORROW = 128;
-uint32_t MESSAGE_KEY_WEATHER_LO_HOUR_TOMORROW = 129;
 uint32_t MESSAGE_KEY_SETTINGS_SHORT_DATE_FORMAT = 118;
-uint32_t MESSAGE_KEY_SETTINGS_WEATHER_WINDOW = 134;
-uint32_t MESSAGE_KEY_WEATHER_WIND_DIRECTION = 131;
-uint32_t MESSAGE_KEY_WEATHER_WIND_SPEED = 132;
-uint32_t MESSAGE_KEY_WEATHER_REQUEST = 133;
 uint32_t MESSAGE_KEY_SETTINGS_CRT_ABERRATION = 135;
 uint32_t MESSAGE_KEY_SETTINGS_CRT_CURVATURE = 136;
 uint32_t MESSAGE_KEY_SETTINGS_CRT_DEGAUSS = 137;
 uint32_t MESSAGE_KEY_SETTINGS_CHIME_VOLUME = 138;
 uint32_t MESSAGE_KEY_CHIME_TEST = 139;
-uint32_t MESSAGE_KEY_WEATHER_FETCHED_AT = 140;
 uint32_t MESSAGE_KEY_LONGITUDE = 141;
 uint32_t MESSAGE_KEY_LATITUDE = 142;
 uint32_t MESSAGE_KEY_SETTINGS_DEGAUSS_VOLUME = 143;
-uint32_t MESSAGE_KEY_WEATHER_WANT_AQI = 145;
 uint32_t MESSAGE_KEY_PLUGIN_INDEX = 146;
 uint32_t MESSAGE_KEY_PLUGIN_PROPERTY = 147;
 uint32_t MESSAGE_KEY_PLUGIN_TEXT = 148;
@@ -279,8 +257,8 @@ void connection_service_unsubscribe(void) {
 
 // Scriptable inbound dictionary: tests stage tuples with mock_dict_add_*()
 // and dict_find() serves them back, so inbox_received_callback is testable.
-// Capacity covers the real weather payload (weather.js WEATHER_FIELDS) with
-// headroom, so tests can stage the message shape the watch actually gets.
+// Capacity covers the settings page's message with headroom, so tests can
+// stage the message shape the watch actually gets.
 #define MOCK_DICT_MAX 24
 #define MOCK_DICT_TUPLE_BYTES 64
 static uint8_t mock_dict_storage[MOCK_DICT_MAX][MOCK_DICT_TUPLE_BYTES];
@@ -347,9 +325,9 @@ Tuple* dict_find(const DictionaryIterator* iter, uint32_t key) {
   return NULL;
 }
 // Outbound capture of the message being built: each outbox_begin starts a
-// fresh dictionary, like the SDK's. The only outbox payload is the weather
-// request, whose keys are its contract — tests must see them, not just count
-// sends. Assertions go through the accessors, not this storage.
+// fresh dictionary, like the SDK's. The only outbox payload is the Pebble
+// complication request, whose key is its contract — tests must see it, not
+// just count sends. Assertions go through the accessors, not this storage.
 #define MOCK_OUTBOX_WRITES_MAX 8
 static struct {
   uint32_t key;

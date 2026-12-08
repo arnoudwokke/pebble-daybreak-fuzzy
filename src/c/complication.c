@@ -4,8 +4,7 @@
 
 // Per-source value formatters, wired into the registry table below. Each
 // receives buf/len pre-cleared and percent pre-zeroed by get_source_data.
-// Shared helpers (temperature, wind, HI/LO, dates, the WMO table) live back
-// in data.c with the state they read.
+// Shared helpers (dates) live back in data.c with the state they read.
 
 static void fmt_battery(char* buf, int len, int* percent) {
   snprintf(buf, len, "%d%%", s_battery_level);
@@ -42,25 +41,6 @@ static void fmt_sleep(char* buf, int len, int* percent) {
     *percent = s_sleep_seconds > 0 ? (s_sleep_seconds * 100) / SLEEP_GOAL_S : 0;
     if (*percent > 100) *percent = 100;
   }
-}
-
-static void fmt_weather_temp(char* buf, int len, int* percent) {
-  (void)percent;
-  format_temp(buf, len, s_weather_temp, true);
-}
-
-static void fmt_weather_cond(char* buf, int len, int* percent) {
-  (void)percent;
-  snprintf(buf, len, "%s", weather_cond_word(s_weather_cond_code));
-}
-
-static void fmt_weather(char* buf, int len, int* percent) {
-  (void)percent;
-  // A single space, not " / ": the slash would push 4-char conditions
-  // plus signed temps past the 11-cell top-slot budget.
-  char t_buf[16];
-  format_temp(t_buf, sizeof(t_buf), s_weather_temp, true);
-  snprintf(buf, len, "%s %s", weather_cond_word(s_weather_cond_code), t_buf);
 }
 
 static void fmt_heart_rate(char* buf, int len, int* percent) {
@@ -118,96 +98,6 @@ static void fmt_active_minutes(char* buf, int len, int* percent) {
     *percent = (s_active_minutes * 100) / ACTIVE_MINUTES_GOAL;
     if (*percent > 100) *percent = 100;
   }
-}
-
-// A reading whose only states are "there" and "--"; AQI and UV share it.
-static void fmt_sentinel_reading(char* buf, int len, int value) {
-  if (value == WEATHER_NONE) {
-    snprintf(buf, len, "--");
-  } else {
-    snprintf(buf, len, "%d", value);
-  }
-}
-
-static void fmt_aqi(char* buf, int len, int* percent) {
-  (void)percent;
-  fmt_sentinel_reading(buf, len, s_weather_aqi);
-}
-
-static void fmt_uv(char* buf, int len, int* percent) {
-  (void)percent;
-  fmt_sentinel_reading(buf, len, s_weather_uv);
-}
-
-static void fmt_aqi_uv(char* buf, int len, int* percent) {
-  (void)percent;
-  char aqi_str[8];
-  char uv_str[8];
-  fmt_sentinel_reading(aqi_str, sizeof(aqi_str), s_weather_aqi);
-  fmt_sentinel_reading(uv_str, sizeof(uv_str), s_weather_uv);
-  // Air joins the halves; the frame stubs carry the naming.
-  snprintf(buf, len, "%s %s", aqi_str, uv_str);
-}
-
-static void fmt_humidity(char* buf, int len, int* percent) {
-  if (s_weather_humidity == WEATHER_NONE) {
-    snprintf(buf, len, "--");
-  } else {
-    snprintf(buf, len, "%d%%", s_weather_humidity);
-    // The reading already is a percentage; hand it through like battery
-    // does. The sentinel path keeps the function's default of 0.
-    if (percent) *percent = s_weather_humidity;
-  }
-}
-
-static void fmt_wind(char* buf, int len, int* percent) {
-  (void)percent;
-  // Canonical (wide) form; narrow windows render format_wind(false)
-  // from draw_wind_complication.
-  format_wind(buf, len, true);
-}
-
-static void fmt_hum_pcp(char* buf, int len, int* percent) {
-  (void)percent;
-  char hum[8], pcp[8];
-  get_source_data(DATA_SOURCE_HUMIDITY, hum, sizeof(hum), NULL);
-  get_source_data(DATA_SOURCE_WEATHER_PCP, pcp, sizeof(pcp), NULL);
-  snprintf(buf, len, "%s %s", hum, pcp);
-}
-
-static void fmt_weather_pcp(char* buf, int len, int* percent) {
-  if (weather_shows_precip_amount()) {
-    // Whole millimetres; trace drizzle reads "<1mm", a cloudburst clamps.
-    // Four cells is always enough.
-    if (s_precip_now < 10) {
-      snprintf(buf, len, "<1mm");
-    } else {
-      int mm = s_precip_now / 10;
-      snprintf(buf, len, "%dmm", mm > 99 ? 99 : mm);
-    }
-  } else if (s_weather_pcp == WEATHER_NONE) {
-    snprintf(buf, len, "--");
-  } else {
-    snprintf(buf, len, "%d%%", s_weather_pcp);
-    if (percent) *percent = s_weather_pcp;
-  }
-}
-
-static void fmt_temp_high_low(char* buf, int len, int* percent) {
-  (void)percent;
-  format_high_low(buf, len);
-}
-
-static void fmt_weather_full(char* buf, int len, int* percent) {
-  (void)percent;
-  // Canvas-drawn; this text is the render-gate snapshot only. Joining the
-  // four chip texts means any weather change reaches the memcmp.
-  char cond[8], temp[8], hum[8], pcp[8];
-  get_source_data(DATA_SOURCE_WEATHER_COND, cond, sizeof(cond), NULL);
-  format_strip_temp(temp, sizeof(temp));
-  get_source_data(DATA_SOURCE_HUMIDITY, hum, sizeof(hum), NULL);
-  get_source_data(DATA_SOURCE_WEATHER_PCP, pcp, sizeof(pcp), NULL);
-  snprintf(buf, len, "%s %s %s %s", cond, temp, hum, pcp);
 }
 
 static void fmt_beats(char* buf, int len, int* percent) {
@@ -327,27 +217,6 @@ static const ComplicationSpec s_complication_specs[] = {
      .format = fmt_sleep,
      .backs = DATA_SOURCE_SLEEP,
      .draw = draw_shortkey_complication},
-    {.source = DATA_SOURCE_WEATHER_TEMP,
-     .health_metric = HEALTH_METRIC_NONE,
-     .label = "TEMP",
-     .format = fmt_weather_temp,
-     .backs = DATA_SOURCE_WEATHER_TEMP,
-     .draw = draw_shortkey_complication,
-     .needs_weather = true},
-    {.source = DATA_SOURCE_WEATHER_COND,
-     .health_metric = HEALTH_METRIC_NONE,
-     .label = "COND",
-     .format = fmt_weather_cond,
-     .backs = DATA_SOURCE_WEATHER_COND,
-     .draw = draw_plain_complication,
-     .needs_weather = true},
-    {.source = DATA_SOURCE_WEATHER,
-     .health_metric = HEALTH_METRIC_NONE,
-     .label = "WEATHER",
-     .format = fmt_weather,
-     .backs = DATA_SOURCE_WEATHER,
-     .draw = draw_weather_complication,
-     .needs_weather = true},
     {.source = DATA_SOURCE_HEART_RATE,
      .health_metric = HealthMetricHeartRateBPM,
      .label = "BPM",
@@ -372,28 +241,6 @@ static const ComplicationSpec s_complication_specs[] = {
      .format = fmt_active_minutes,
      .backs = DATA_SOURCE_ACTIVE_MINUTES,
      .draw = draw_shortkey_complication},
-    {.source = DATA_SOURCE_AQI,
-     .health_metric = HEALTH_METRIC_NONE,
-     .label = "AQI",
-     .format = fmt_aqi,
-     .backs = DATA_SOURCE_AQI,
-     .draw = draw_banded_complication,
-     .needs_weather = true},
-    {.source = DATA_SOURCE_UV,
-     .health_metric = HEALTH_METRIC_NONE,
-     .label = "UV",
-     .format = fmt_uv,
-     .backs = DATA_SOURCE_UV,
-     .draw = draw_banded_complication,
-     .needs_weather = true},
-    {.source = DATA_SOURCE_AQI_UV,
-     .health_metric = HEALTH_METRIC_NONE,
-     .label = "",
-     .format = fmt_aqi_uv,
-     .backs = DATA_SOURCE_AQI_UV,
-     .draw = draw_aqi_uv_complication,
-     .frame = FRAME_AQI_UV,
-     .needs_weather = true},
     {.source = DATA_SOURCE_EMPTY,
      .label = "",
      .backs = DATA_SOURCE_EMPTY,
@@ -426,37 +273,6 @@ static const ComplicationSpec s_complication_specs[] = {
      .label = "BATT",
      .backs = DATA_SOURCE_BATTERY,
      .draw = draw_battery_bar_complication},
-    {.source = DATA_SOURCE_HUMIDITY,
-     .health_metric = HEALTH_METRIC_NONE,
-     .label = "HUM",
-     .format = fmt_humidity,
-     .backs = DATA_SOURCE_HUMIDITY,
-     .draw = draw_shortkey_complication,
-     .needs_weather = true},
-    // Caption tokens live in drawing.c's field table, centred per chip.
-    {.source = DATA_SOURCE_WEATHER_FULL,
-     .health_metric = HEALTH_METRIC_NONE,
-     .label = "",
-     .format = fmt_weather_full,
-     .backs = DATA_SOURCE_WEATHER_FULL,
-     .draw = draw_weather_full_complication,
-     .frame = FRAME_FULL_WEATHER,
-     .needs_weather = true},
-    {.source = DATA_SOURCE_WEATHER_PCP,
-     .health_metric = HEALTH_METRIC_NONE,
-     .label = "PCP",
-     .format = fmt_weather_pcp,
-     .backs = DATA_SOURCE_WEATHER_PCP,
-     .draw = draw_banded_complication,
-     .needs_weather = true},
-    {.source = DATA_SOURCE_TEMP_HIGH_LOW,
-     .health_metric = HEALTH_METRIC_NONE,
-     .label = "",
-     .format = fmt_temp_high_low,
-     .backs = DATA_SOURCE_TEMP_HIGH_LOW,
-     .draw = draw_hi_lo_complication,
-     .frame = FRAME_HI_LO,
-     .needs_weather = true},
     {.source = DATA_SOURCE_QUIET_TIME,
      .health_metric = HEALTH_METRIC_NONE,
      .label = "QT",
@@ -477,44 +293,24 @@ static const ComplicationSpec s_complication_specs[] = {
      .format = fmt_week_number,
      .backs = DATA_SOURCE_WEEK_NUMBER,
      .draw = draw_plain_complication},
-    {.source = DATA_SOURCE_WIND,
-     .health_metric = HEALTH_METRIC_NONE,
-     .label = "WIND",
-     .format = fmt_wind,
-     .backs = DATA_SOURCE_WIND,
-     .draw = draw_wind_complication,
-     .needs_weather = true},
-    {.source = DATA_SOURCE_HUM_PCP,
-     .health_metric = HEALTH_METRIC_NONE,
-     .label = "",
-     .format = fmt_hum_pcp,
-     .backs = DATA_SOURCE_HUM_PCP,
-     .draw = draw_hum_pcp_complication,
-     .frame = FRAME_HUM_PCP,
-     .needs_weather = true},
-    // The phone reports the coordinates with each weather reply, so the
-    // window asks for weather — but the reading itself never expires with it.
     {.source = DATA_SOURCE_SOLAR_HOUR_ANGLE,
      .health_metric = HEALTH_METRIC_NONE,
      .label = "SUN",
      .format = fmt_solar_hour_angle,
      .backs = DATA_SOURCE_SOLAR_HOUR_ANGLE,
-     .draw = draw_solar_complication,
-     .needs_weather = true},
+     .draw = draw_solar_complication},
     {.source = DATA_SOURCE_SOLAR_ELEVATION,
      .health_metric = HEALTH_METRIC_NONE,
      .label = "SUN",
      .format = fmt_solar_elevation,
      .backs = DATA_SOURCE_SOLAR_ELEVATION,
-     .draw = draw_solar_complication,
-     .needs_weather = true},
+     .draw = draw_solar_complication},
     {.source = DATA_SOURCE_SOLAR_POSITION,
      .health_metric = HEALTH_METRIC_NONE,
      .label = "SUN",
      .format = fmt_solar_position,
      .backs = DATA_SOURCE_SOLAR_POSITION,
-     .draw = draw_solar_complication,
-     .needs_weather = true},
+     .draw = draw_solar_complication},
     // Titled per window by get_slot_label, not by the spec.
     {.source = DATA_SOURCE_PLUGIN_1,
      .health_metric = HEALTH_METRIC_NONE,
@@ -580,14 +376,6 @@ void get_source_data(ComplicationDataSource source, char* val_buf, int val_len, 
     if (backing) format = backing->format;
   }
   if (format) format(val_buf, val_len, percent);
-}
-
-bool any_slot_needs_weather(void) {
-  for (int i = 0; i < NUM_SLOTS; i++) {
-    const ComplicationSpec* spec = complication_spec(s_complication_slots[i].source);
-    if (spec && spec->needs_weather) return true;
-  }
-  return false;
 }
 
 bool any_slot_backed_by(ComplicationDataSource source) {

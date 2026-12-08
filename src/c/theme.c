@@ -6,7 +6,6 @@ const WatchTheme* s_active_theme = NULL;
 // Norton Commander's panel: EGA blue ground, cyan frames, white entries. Status
 // colors are the high-intensity variants, which is what reads on blue.
 const WatchTheme s_theme_panel = {.center_bg = GColorDukeBlue,
-                                  .accent_cold = GColorElectricBlue,
                                   .frame = GColorTiffanyBlue,
                                   .text_primary = GColorWhite,
                                   .text_secondary = GColorElectricBlue,
@@ -20,7 +19,6 @@ const WatchTheme s_theme_panel = {.center_bg = GColorDukeBlue,
 // Turbo Vision faked a dimmed panel by drawing it grey-on-black. Three grey
 // tiers (55 chrome, AA titles, FF values) keep the hierarchy intact.
 const WatchTheme s_theme_shadow = {.center_bg = GColorBlack,
-                                   .accent_cold = GColorElectricBlue,
                                    .frame = GColorDarkGray,
                                    .text_primary = GColorWhite,
                                    .text_secondary = GColorLightGray,
@@ -39,7 +37,6 @@ const WatchTheme s_theme_shadow = {.center_bg = GColorBlack,
 // Turbo Vision highlighted hotkeys with 0x7E, yellow on grey — too faint to
 // read on a watch, so the mark takes the dark red instead.
 const WatchTheme s_theme_dialog = {.center_bg = GColorLightGray,
-                                   .accent_cold = GColorDukeBlue,
                                    .frame = GColorDarkGray,
                                    .text_primary = GColorBlack,
                                    .text_secondary = GColorDarkGray,
@@ -55,7 +52,6 @@ const WatchTheme s_theme_dialog = {.center_bg = GColorLightGray,
 // bright variants to clear the grey, ink flips to black on fills; light red is
 // the only red the 16 offer that reads on dark grey.
 const WatchTheme s_theme_navigator = {.center_bg = GColorDarkGray,
-                                      .accent_cold = GColorElectricBlue,
                                       .frame = GColorWhite,
                                       .text_primary = GColorWhite,
                                       .text_secondary = GColorIcterine,
@@ -69,10 +65,8 @@ const WatchTheme s_theme_navigator = {.center_bg = GColorDarkGray,
 // the ground is the darkest warm tone the palette has. That is maroon, there being no darker warm
 // one. Values are white and the amber carries titles and frames, for the same legibility, since
 // amber-on-maroon is too faint to read at a glance. Status stays in color. Red is Melon because
-// FF5555 is only about 4.8:1 on maroon and reads as the ground's own hue. Cold is ElectricBlue, the
-// one blue clear of both the amber and the ground.
+// FF5555 is only about 4.8:1 on maroon and reads as the ground's own hue.
 const WatchTheme s_theme_amber = {.center_bg = GColorBulgarianRose,
-                                  .accent_cold = GColorElectricBlue,
                                   .frame = GColorChromeYellow,
                                   .text_primary = GColorWhite,
                                   .text_secondary = GColorChromeYellow,

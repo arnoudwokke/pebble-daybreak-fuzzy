@@ -228,16 +228,9 @@ typedef struct {
 // The real SDK generates these as extern uint32_t variables (assigned from the
 // messageKeys list at build time), not #define constants. The mock matches that
 // linkage so address-taking compiles here exactly as it does in the target build.
-extern uint32_t MESSAGE_KEY_WEATHER_TEMP;
-extern uint32_t MESSAGE_KEY_WEATHER_COND;
 extern uint32_t MESSAGE_KEY_SETTINGS_THEME;
 extern uint32_t MESSAGE_KEY_SETTINGS_NIGHT_THEME;
-extern uint32_t MESSAGE_KEY_SETTINGS_UNITS;
 extern uint32_t MESSAGE_KEY_SETTINGS_DATE_FORMAT;
-extern uint32_t MESSAGE_KEY_WEATHER_HIGH;
-extern uint32_t MESSAGE_KEY_WEATHER_LOW;
-extern uint32_t MESSAGE_KEY_WEATHER_AQI;
-extern uint32_t MESSAGE_KEY_WEATHER_UV;
 extern uint32_t MESSAGE_KEY_SLOT_1;
 extern uint32_t MESSAGE_KEY_SLOT_2;
 extern uint32_t MESSAGE_KEY_SLOT_3;
@@ -245,21 +238,7 @@ extern uint32_t MESSAGE_KEY_SLOT_4;
 extern uint32_t MESSAGE_KEY_SLOT_5;
 extern uint32_t MESSAGE_KEY_SLOT_6;
 extern uint32_t MESSAGE_KEY_SETTINGS_DOW_POSITION;
-extern uint32_t MESSAGE_KEY_WEATHER_HUMIDITY;
-extern uint32_t MESSAGE_KEY_WEATHER_PCP;
-extern uint32_t MESSAGE_KEY_WEATHER_PRECIP_NOW;
-extern uint32_t MESSAGE_KEY_WEATHER_LOW_TOMORROW;
-extern uint32_t MESSAGE_KEY_WEATHER_TEMP_HIGH_TOMORROW;
-extern uint32_t MESSAGE_KEY_WEATHER_HI_HOUR_TODAY;
-extern uint32_t MESSAGE_KEY_WEATHER_LO_HOUR_TODAY;
-extern uint32_t MESSAGE_KEY_WEATHER_HI_HOUR_TOMORROW;
-extern uint32_t MESSAGE_KEY_WEATHER_LO_HOUR_TOMORROW;
 extern uint32_t MESSAGE_KEY_SETTINGS_SHORT_DATE_FORMAT;
-extern uint32_t MESSAGE_KEY_SETTINGS_WEATHER_WINDOW;
-extern uint32_t MESSAGE_KEY_WEATHER_WIND_DIRECTION;
-extern uint32_t MESSAGE_KEY_WEATHER_WIND_SPEED;
-extern uint32_t MESSAGE_KEY_WEATHER_REQUEST;
-extern uint32_t MESSAGE_KEY_WEATHER_WANT_AQI;
 extern uint32_t MESSAGE_KEY_PLUGIN_INDEX;
 extern uint32_t MESSAGE_KEY_PLUGIN_PROPERTY;
 extern uint32_t MESSAGE_KEY_PLUGIN_TEXT;
@@ -281,7 +260,6 @@ extern uint32_t MESSAGE_KEY_SETTINGS_CRT_CURVATURE;
 extern uint32_t MESSAGE_KEY_SETTINGS_CRT_DEGAUSS;
 extern uint32_t MESSAGE_KEY_SETTINGS_CHIME_VOLUME;
 extern uint32_t MESSAGE_KEY_CHIME_TEST;
-extern uint32_t MESSAGE_KEY_WEATHER_FETCHED_AT;
 extern uint32_t MESSAGE_KEY_LONGITUDE;
 extern uint32_t MESSAGE_KEY_LATITUDE;
 extern uint32_t MESSAGE_KEY_SETTINGS_DEGAUSS_VOLUME;

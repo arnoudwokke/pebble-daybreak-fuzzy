@@ -13,9 +13,8 @@ SRCS = test_watchface.c pebble_mock.c unity/src/unity.c
 TU_HOSTS = test_watchface.c vignette_ramp.c
 
 # State globals the reset-mirror lint must not find by name in
-# reset_all_state(), each with its reason:
-#   s_wind_arrows — const-content lookup table, never reassigned; nothing to reset
-RESET_LINT_EXEMPT = s_wind_arrows
+# reset_all_state(), each with its reason (none at present).
+RESET_LINT_EXEMPT =
 
 all: $(TARGET)
 
@@ -47,7 +46,7 @@ clean:
 # at file scope in src/c must be restored by reset_all_state(), or it leaks
 # between tests). The lint's name-grep can't see the three indirect mechanisms,
 # so they resolve by hand: the wire-table sentinel walk (only the globals
-# targeted by messaging.c's s_weather_fields and s_settings_fields),
+# targeted by messaging.c's s_settings_fields),
 # set_slots() (s_complication_slots), and reset_ui_snapshot() (s_shown_ui).
 test: $(TARGET) vignette_ramp
 	@defined=$$(mktemp); runner=$$(mktemp); \
@@ -72,7 +71,7 @@ test: $(TARGET) vignette_ramp
 	@body=$$(sed -n '/^static void reset_all_state(void) {/,/^}/p' test_watchface.c | sed 's|//.*||'); \
 	if echo "$$body" | grep -q 'set_slots('; then body="$$body s_complication_slots"; fi; \
 	if echo "$$body" | grep -q 'reset_ui_snapshot('; then body="$$body s_shown_ui"; fi; \
-	wire=$$(sed -n '/^static const MessageField s_\(weather\|settings\)_fields\[\] = {/,/^};/p' ../src/c/messaging.c \
+	wire=$$(sed -n '/^static const MessageField s_settings_fields\[\] = {/,/^};/p' ../src/c/messaging.c \
 	    | grep -oE '&s_[a-z0-9_]+' | tr -d '&' | sort -u | tr '\n' ' '); \
 	missing=""; \
 	for name in $$(awk -f reset_lint.awk ../src/c/*.c | sort -u); do \

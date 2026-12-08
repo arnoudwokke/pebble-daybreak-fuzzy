@@ -143,8 +143,6 @@ void refresh_state(void) {
   time_t temp = time(NULL);
   struct tm* tick_time = localtime(&temp);
 
-  s_wall_hour = tick_time->tm_hour;
-
   update_solar_elevation(temp);
   apply_theme();
 
@@ -190,67 +188,10 @@ static void tick_handler(struct tm* tick_time, TimeUnits units_changed) {
   struct tm tick = *tick_time;
   // Quiet Time has no OS event, so it is polled on the minute tick.
   s_quiet_time_active = quiet_time_is_active();
-  weather_expire(time(NULL));
   plugin_expire(time(NULL));
   refresh_state();
-  // Fetch on the tick edge only. refresh_state() also runs from
-  // inbox_received_callback; triggering there too re-armed the fetch on
-  // every reply for the whole of minutes :00/:30.
-  if (weather_fetch_due(tick.tm_min, any_slot_needs_weather())) {
-    request_weather();
-  }
   request_plugins_if_due(time(NULL));
   chime_on_tick(&tick);
-}
-
-// A weather request that loses the race with the phone's JS runtime is
-// dropped silently, and nothing on the phone side fetches on its own. Bounded
-// retry: every fresh request and every successful send starts the budget
-// over; only the retry timer spends from it. The outbox otherwise only carries
-// the Pebble complication request, which the next tick repeats on its own.
-#define WEATHER_REQUEST_RETRY_MS 5000
-#define WEATHER_REQUEST_MAX_RETRIES 2
-
-static int s_weather_request_retries = 0;
-static AppTimer* s_weather_retry_timer = NULL;
-
-static void weather_retry_callback(void* data) {
-  (void)data;
-  s_weather_retry_timer = NULL;
-  s_weather_request_retries++;
-  request_weather_retry();
-}
-
-static void outbox_sent_callback(DictionaryIterator* iterator, void* context) {
-  (void)iterator;
-  (void)context;
-  if (plugin_request_settled()) return;
-  s_weather_request_retries = 0;
-}
-
-void weather_retries_reset(void) {
-  s_weather_request_retries = 0;
-  if (s_weather_retry_timer) {
-    app_timer_cancel(s_weather_retry_timer);
-    s_weather_retry_timer = NULL;
-  }
-}
-
-static void outbox_failed_callback(DictionaryIterator* iterator, AppMessageResult reason,
-                                   void* context) {
-  (void)iterator;
-  (void)context;
-  if (plugin_request_settled()) return;
-  if (s_weather_request_retries >= WEATHER_REQUEST_MAX_RETRIES) {
-    APP_LOG(APP_LOG_LEVEL_ERROR, "Weather request failed (%d); retries exhausted", (int)reason);
-    return;
-  }
-  // A second failure inside the window supersedes the armed retry. A NULL
-  // return (timer pool exhausted) silently drops this retry — acceptable at
-  // the weather-request failure rate.
-  if (s_weather_retry_timer) app_timer_cancel(s_weather_retry_timer);
-  s_weather_retry_timer =
-      app_timer_register(WEATHER_REQUEST_RETRY_MS, weather_retry_callback, NULL);
 }
 
 static void battery_callback(BatteryChargeState state) {
@@ -259,19 +200,9 @@ static void battery_callback(BatteryChargeState state) {
   request_ui_redraw();
 }
 
-static time_t s_last_reconnect_request;
-
 static void handle_bluetooth(bool connected) {
   s_connected = connected;
   request_ui_redraw();
-  // Sends are skipped while the link is down, so a reconnect is the first
-  // chance to catch up on a fetch that came due in the meantime.
-  time_t now = time(NULL);
-  if (connected && weather_fetch_on_reconnect(any_slot_needs_weather(), s_weather_stamp, now,
-                                              s_last_reconnect_request)) {
-    s_last_reconnect_request = now;
-    request_weather();
-  }
 }
 
 #if defined(PBL_HEALTH)
@@ -461,19 +392,11 @@ static void init(void) {
 
   app_message_register_inbox_received(inbox_received_callback);
   app_message_register_inbox_dropped(inbox_dropped_callback);
-  app_message_register_outbox_sent(outbox_sent_callback);
-  app_message_register_outbox_failed(outbox_failed_callback);
   AppMessageResult opened = app_message_open(APP_MESSAGE_INBOX_SIZE, APP_MESSAGE_OUTBOX_SIZE);
   if (opened != APP_MSG_OK) {
     APP_LOG(APP_LOG_LEVEL_ERROR, "app_message_open failed (%d)", (int)opened);
   }
 
-  // Restore cached weather; hit the network only if the cache is stale and
-  // something actually shows weather. && short-circuits left to right, so the
-  // cache load always runs.
-  if (!load_weather_cache() && any_slot_needs_weather()) {
-    request_weather();
-  }
   refresh_state();
 }
 

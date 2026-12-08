@@ -25,7 +25,7 @@ test('config has three sections, inline save, submit, defaults, and quit in orde
     assert.equal(config[i].type, 'button');
     assert.equal(config[i].messageKey, undefined);
   }
-  assert.equal(config[0].items.length, 8);   // heading + seven settings
+  assert.equal(config[0].items.length, 6);   // heading + five settings
   assert.equal(config[1].items.length, 8);   // heading + five effect settings + test-sound pair
   assert.equal(config[2].items.length, 13);  // heading + six slot selects, each with its title
 });
@@ -46,7 +46,7 @@ test('every messageKey appears exactly once and every default is valid', () => {
       }
     }
   }
-  assert.equal(seen.size, 25);
+  assert.equal(seen.size, 23);
 });
 
 test('shipped defaults match the C-side boots', () => {
@@ -63,26 +63,15 @@ test('shipped defaults match the C-side boots', () => {
 test('the slot curation sets are exactly the pinned ones', () => {
   const values = key => findItem(key).options.map(o => o.value);
   const plugins = ['39', '40', '41', '42', '43'];
-  const top = [
-    '20', '0', '32', '22', '21', '1', '2', '6', '10', '5', '30', '34', '35', '18', '38', ...plugins
-  ];
-  const bottom = [
-    '20', '0',  '9',  '31', '22', '21', '1',  '2',  '6',  '10',
-    '3',  '28', '34', '26', '16', '17', '33', '36', '37', ...plugins
-  ];
+  const top = ['20', '0', '32', '22', '21', '1', '2', '6', '10', '38', ...plugins];
+  const bottom =
+      ['20', '0', '9', '31', '22', '21', '1', '2', '6', '10', '33', '36', '37', ...plugins];
   assert.deepEqual(values('SLOT_1'), top);
   assert.deepEqual(values('SLOT_2'), top);
-  assert.deepEqual(values('SLOT_6'), ['23', '27', '24', '25', ...plugins]);
+  assert.deepEqual(values('SLOT_6'), ['23', '24', '25', ...plugins]);
   for (const bottomKey of ['SLOT_3', 'SLOT_4', 'SLOT_5']) {
     assert.deepEqual(values(bottomKey), bottom);
   }
-});
-
-test('wind carries its units only in the narrow bottom slots', () => {
-  const windLabel = key => findItem(key).options.find(o => o.value === '34')?.label;
-  assert.equal(windLabel('SLOT_1'), 'Wind');
-  assert.equal(windLabel('SLOT_6'), undefined);  // centre has no wind at all
-  assert.equal(windLabel('SLOT_3'), 'Wind (m/s or mph)');
 });
 
 test('the theme radiogroup offers values 1-4 and 6, Norton first, Norton by default', () => {
@@ -154,8 +143,8 @@ test('the effects panel is headed Effects and holds the CRT effects and both vol
 test('General no longer carries the CRT, sound or chime settings', () => {
   const general = config[0].items.map(item => item.messageKey).filter(Boolean);
   assert.deepEqual(general, [
-    'SETTINGS_THEME', 'SETTINGS_NIGHT_THEME', 'SETTINGS_UNITS', 'SETTINGS_WEATHER_WINDOW',
-    'SETTINGS_DATE_FORMAT', 'SETTINGS_SHORT_DATE_FORMAT', 'SETTINGS_DOW_POSITION'
+    'SETTINGS_THEME', 'SETTINGS_NIGHT_THEME', 'SETTINGS_DATE_FORMAT', 'SETTINGS_SHORT_DATE_FORMAT',
+    'SETTINGS_DOW_POSITION'
   ]);
 });
 
@@ -164,5 +153,5 @@ test('every label in the master map is offered somewhere', () => {
   for (const key of ['SLOT_1', 'SLOT_2', 'SLOT_3', 'SLOT_4', 'SLOT_5', 'SLOT_6']) {
     for (const o of findItem(key).options) offered.add(o.value);
   }
-  assert.equal(offered.size, 34);
+  assert.equal(offered.size, 23);
 });

@@ -16,22 +16,11 @@ var OPTION_LABELS = {
   2: 'Sleep',
   6: 'Heart rate',
   10: 'Active minutes',
-  5: 'Weather',
-  30: 'Next high/low',
-  34: 'Wind',
-  35: 'Humidity + precipitation',
-  18: 'AQI + UV index',
   23: 'Date',
-  27: 'Full weather',
   24: 'Steps progress',
   25: 'Battery progress',
   9: 'Bluetooth status',
   31: 'Quiet time',
-  3: 'Temperature',
-  28: 'Precipitation',
-  26: 'Humidity',
-  16: 'Air quality (AQI)',
-  17: 'UV index',
   33: 'Week number',
   36: 'Solar hour angle',
   37: 'Solar elevation',
@@ -45,22 +34,13 @@ var OPTION_LABELS = {
 
 var PLUGIN_VALUES = ['39', '40', '41', '42', '43'];
 
-var TOP_VALUES = [
-  '20', '0', '32', '22', '21', '1', '2', '6', '10', '5', '30', '34', '35', '18', '38'
-].concat(PLUGIN_VALUES);
-var CENTER_VALUES = ['23', '27', '24', '25'].concat(PLUGIN_VALUES);
-var BOTTOM_VALUES = [
-  '20', '0', '9', '31', '22', '21', '1', '2', '6', '10', '3', '28', '34', '26', '16', '17', '33',
-  '36', '37'
-].concat(PLUGIN_VALUES);
-// The narrow bottom slots have no unit-bearing caption stub; wind's units ride
-// its label there.
-var BOTTOM_LABEL_OVERRIDES = {34: 'Wind (m/s or mph)'};
+var TOP_VALUES = ['20', '0', '32', '22', '21', '1', '2', '6', '10', '38'].concat(PLUGIN_VALUES);
+var CENTER_VALUES = ['23', '24', '25'].concat(PLUGIN_VALUES);
+var BOTTOM_VALUES =
+    ['20', '0', '9', '31', '22', '21', '1', '2', '6', '10', '33', '36', '37'].concat(PLUGIN_VALUES);
 
-function optionsFor(values, overrides) {
-  return values.map(function(value) {
-    return {value: value, label: (overrides && overrides[value]) || OPTION_LABELS[value]};
-  });
+function optionsFor(values) {
+  return values.map(function(value) { return {value: value, label: OPTION_LABELS[value]}; });
 }
 
 function select(messageKey, label, defaultValue, options) {
@@ -114,8 +94,8 @@ function labeledOptions(pairs) {
   return pairs.map(function(pair) { return {value: pair[0], label: pair[1]}; });
 }
 
-function slotSelect(messageKey, label, defaultValue, values, overrides) {
-  return select(messageKey, label, defaultValue, optionsFor(values, overrides));
+function slotSelect(messageKey, label, defaultValue, values) {
+  return select(messageKey, label, defaultValue, optionsFor(values));
 }
 
 // Shown by index.js's customFn only while the slot holds a Pebble complication.
@@ -151,15 +131,6 @@ module.exports = [
                   ['0', 'Off'], ['2', 'Norton (blue)'], ['1', 'Turbo Vision (light grey)'],
                   ['3', 'Console (black)'], ['4', 'Navigator (dark grey)'], ['6', 'Amber (maroon)']
                 ])),
-            radiogroup(
-                'SETTINGS_UNITS', 'Units', '0',
-                labeledOptions([['0', 'Imperial'], ['1', 'Metric']])),
-            radiogroup(
-                'SETTINGS_WEATHER_WINDOW', 'Forecast window', '12', labeledOptions([
-                  ['0', 'Now'], ['2', '2 hours'], ['8', '8 hours'], ['12', '12 hours'],
-                  ['24', '24 hours']
-                ]),
-                'Precipitation and UV show the window\'s maximum'),
             radiogroup('SETTINGS_DATE_FORMAT', 'Date format', '0', labeledOptions([
                          ['0', '1970-12-31'], ['1', '31-12-1970'], ['2', 'DEC 31st, 1970'],
                          ['3', 'No year']
@@ -217,17 +188,17 @@ module.exports = [
               type : 'heading',
               defaultValue : 'Layout',
             },
-            slotSelect('SLOT_1', 'Top left ↖', '5', TOP_VALUES),
+            slotSelect('SLOT_1', 'Top left ↖', '32', TOP_VALUES),
             slotTitle('SLOT_1_LABEL'),
             slotSelect('SLOT_2', 'Top right ↗', '2', TOP_VALUES),
             slotTitle('SLOT_2_LABEL'),
             slotSelect('SLOT_6', 'Middle ■', '23', CENTER_VALUES),
             slotTitle('SLOT_6_LABEL'),
-            slotSelect('SLOT_3', 'Bottom left ↙', '1', BOTTOM_VALUES, BOTTOM_LABEL_OVERRIDES),
+            slotSelect('SLOT_3', 'Bottom left ↙', '1', BOTTOM_VALUES),
             slotTitle('SLOT_3_LABEL'),
-            slotSelect('SLOT_4', 'Bottom middle ↓', '6', BOTTOM_VALUES, BOTTOM_LABEL_OVERRIDES),
+            slotSelect('SLOT_4', 'Bottom middle ↓', '6', BOTTOM_VALUES),
             slotTitle('SLOT_4_LABEL'),
-            slotSelect('SLOT_5', 'Bottom right ↘', '9', BOTTOM_VALUES, BOTTOM_LABEL_OVERRIDES),
+            slotSelect('SLOT_5', 'Bottom right ↘', '9', BOTTOM_VALUES),
             slotTitle('SLOT_5_LABEL'),
           ],
   },
