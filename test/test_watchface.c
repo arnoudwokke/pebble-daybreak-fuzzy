@@ -4,6 +4,7 @@
 // Include the implementation file directly so we can test its static functions
 #include "../src/c/data.c"
 #include "../src/c/ring.c"
+#include "../src/c/digits.c"
 #include "../src/c/complication.c"
 #include "../src/c/theme.c"
 #include "../src/c/status.c"
@@ -1961,6 +1962,50 @@ void test_update_health_info_should_land_each_metric_on_its_own_target(void) {
   TEST_ASSERT_EQUAL_INT(72, s_heart_rate);
 }
 
+// --- Clock digits (digits.c) -------------------------------------------------
+
+void test_digits_should_space_like_the_mockups_clock(void) {
+  // Widths the mockups' scaled LECO gives (devenv/state/nc_mockup/leco_app).
+  TEST_ASSERT_EQUAL_INT(133, digits_width("14:20"));
+  TEST_ASSERT_EQUAL_INT(137, digits_width("22:47"));
+  // 6px at 60 after a 1 and before a 7, so both together close to 4.
+  TEST_ASSERT_EQUAL_INT(22 + 4 + 26, digits_width("17"));
+  TEST_ASSERT_EQUAL_INT(26 + 7 + 26, digits_width("00"));
+  TEST_ASSERT_EQUAL_INT(0, digits_width(""));
+  // Anything but digits and the colon takes no room.
+  TEST_ASSERT_EQUAL_INT(digits_width("1:00"), digits_width(" 1:00 "));
+}
+
+void test_digit_glyphs_should_stay_in_their_cell_without_overlap(void) {
+  for (unsigned g = 0; g < sizeof(s_glyphs) / sizeof(s_glyphs[0]); g++) {
+    const DigitGlyph* glyph = &s_glyphs[g];
+    for (int i = 0; i < glyph->count; i++) {
+      const DigitRect* a = &glyph->rects[i];
+      TEST_ASSERT_TRUE(a->w > 0 && a->h > 0);
+      TEST_ASSERT_TRUE(a->x + a->w <= glyph->width);
+      TEST_ASSERT_TRUE(a->y + a->h <= DIGITS_H);
+      for (int j = i + 1; j < glyph->count; j++) {
+        const DigitRect* b = &glyph->rects[j];
+        bool overlap =
+            a->x < b->x + b->w && b->x < a->x + a->w && a->y < b->y + b->h && b->y < a->y + a->h;
+        TEST_ASSERT_FALSE(overlap);
+      }
+    }
+  }
+}
+
+void test_digits_draw_should_fill_each_glyph_from_the_origin(void) {
+  mock_fill_rect_reset();
+  digits_draw(NULL, GPoint(10, 20), "1:7");
+  // 1 (4 rects), the colon (2), then 7 (3) after 22 + 5 and 7 + 5.
+  TEST_ASSERT_EQUAL_INT(9, mock_fill_rect_count);
+  TEST_ASSERT_EQUAL_INT(10, mock_fill_rects[0].origin.x);
+  TEST_ASSERT_EQUAL_INT(20, mock_fill_rects[0].origin.y);
+  TEST_ASSERT_EQUAL_INT(10 + 22 + 5, mock_fill_rects[4].origin.x);
+  TEST_ASSERT_EQUAL_INT(20 + 8, mock_fill_rects[4].origin.y);
+  TEST_ASSERT_EQUAL_INT(10 + 22 + 5 + 7 + 5, mock_fill_rects[6].origin.x);
+}
+
 // --- Ring geometry (ring.c) ---------------------------------------------------
 
 // mockup.py's check_sun.py: at every whole hour the sun sits on its tick, or
@@ -2919,5 +2964,8 @@ int main(void) {
   RUN_TEST(test_ring_pixels_should_straddle_each_tick);
   RUN_TEST(test_ring_corners_should_split_along_the_diagonal);
   RUN_TEST(test_ring_markers_should_span_the_ring_and_stay_on_screen);
+  RUN_TEST(test_digits_should_space_like_the_mockups_clock);
+  RUN_TEST(test_digit_glyphs_should_stay_in_their_cell_without_overlap);
+  RUN_TEST(test_digits_draw_should_fill_each_glyph_from_the_origin);
   return UNITY_END();
 }
