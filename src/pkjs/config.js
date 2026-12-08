@@ -72,17 +72,6 @@ function slider(messageKey, label, defaultValue, description) {
   return item;
 }
 
-function toggle(messageKey, label, description) {
-  var item = {
-    type: 'toggle',
-    messageKey: messageKey,
-    label: label,
-    defaultValue: false,
-  };
-  if (description) item.description = description;
-  return item;
-}
-
 function labeledOptions(pairs) {
   return pairs.map(function(pair) { return {value: pair[0], label: pair[1]}; });
 }
@@ -142,18 +131,8 @@ module.exports = [
           [
             {
               type : 'heading',
-              defaultValue : 'Effects',
+              defaultValue : 'Sound',
             },
-            toggle(
-                'SETTINGS_CRT_ABERRATION', 'Chromatic aberration',
-                'Splits the colours toward the edges'),
-            toggle(
-                'SETTINGS_CRT_CURVATURE', 'Screen curvature',
-                'Bends the picture, darkens the corners'),
-            toggle(
-                'SETTINGS_CRT_DEGAUSS', 'Degauss on wake',
-                'Shakes the picture when the backlight turns on'),
-            slider('SETTINGS_DEGAUSS_VOLUME', 'Degauss volume', 10),
             slider('SETTINGS_CHIME_VOLUME', 'Hourly chime', 0, 'A POST beep on the hour'),
             // The test button's flag. Keyed so Clay serializes it (the input
             // manipulator is .val); hidden on the page by index.js's customFn.

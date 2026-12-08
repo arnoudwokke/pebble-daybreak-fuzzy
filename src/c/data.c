@@ -40,10 +40,6 @@ int s_settings_night_theme = 0;        // 0 = off: the day theme all day
 int s_settings_date_format = 0;        // DateFormat: 0 = ISO, 1 = DOS, 2 = Text, 3 = Short
 int s_settings_short_date_format = 0;  // 0 = Month-Day, 1 = Day-Month
 int s_settings_dow_position = 0;       // 0 = Before, 1 = After, 2 = Hidden
-int s_settings_crt_aberration = 0;     // 1 = RGB fringing on (default off)
-int s_settings_crt_curvature = 0;      // 1 = bent picture and dark corners on (default off)
-int s_settings_crt_degauss = 0;        // 1 = degauss strike at backlight-on (default off)
-int s_settings_degauss_volume = 10;    // 0-100, 0 = silent strike (default 10)
 int s_settings_chime_volume = 0;       // 0-100, 0 = no POST beep on the hour
 
 ComplicationSlot s_complication_slots[NUM_SLOTS] = {

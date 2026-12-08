@@ -8,7 +8,6 @@
 #include "../src/c/status.c"
 #include "../src/c/drawing.c"
 #include "../src/c/messaging.c"
-#include "../src/c/crt.c"
 #include "../src/c/chime.c"
 #include "../src/c/main.c"
 
@@ -45,10 +44,6 @@ static void reset_all_state(void) {
   s_settings_date_format = 0;
   s_settings_short_date_format = 0;
   s_settings_dow_position = 0;
-  s_settings_crt_aberration = 0;
-  s_settings_crt_curvature = 0;
-  s_settings_crt_degauss = 0;
-  s_settings_degauss_volume = 10;
   s_settings_chime_volume = 0;
 
   s_battery_level = 100;
@@ -87,24 +82,8 @@ static void reset_all_state(void) {
 
   s_time_text[0] = '\0';
   s_scene_cache_valid = false;
-  s_scene_cache_baked = false;
   free(s_scene_cache);
   s_scene_cache = NULL;
-  s_flash_phase = CRT_FLASH_IDLE;
-  s_flash_timer = NULL;
-  s_cover_suppresses_strike = false;
-  s_cover_grace_timer = NULL;
-  s_button_wake_timer = NULL;
-  s_shake_wake = false;
-  s_shake_wake_timer = NULL;
-  s_strike_pending = false;
-  s_app_in_focus = false;
-  free(s_pane_table);
-  s_pane_table = NULL;
-  s_pane_table_n = 0;
-  s_pane_table_lut = NULL;
-  memset(s_pane_span, 0, sizeof(s_pane_span));
-  s_crt_layer = NULL;
   s_canvas_layer = NULL;
   s_main_window = NULL;
   s_vga_16 = NULL;
@@ -863,15 +842,6 @@ void test_amber_should_keep_its_tiers_on_its_glowing_ground(void) {
   TEST_ASSERT_EQUAL_HEX(GColorBlack, t->status_ink);
 }
 
-void test_theme_ground_level_should_give_level_1_tinted_field(void) {
-  TEST_ASSERT_EQUAL_UINT8(2, theme_ground_level(&s_theme_dialog));
-  TEST_ASSERT_EQUAL_UINT8(1, theme_ground_level(&s_theme_navigator));
-  TEST_ASSERT_EQUAL_UINT8(1, theme_ground_level(&s_theme_amber));
-  // Not every dark ground with one lit channel: Norton's blue is (0,0,2).
-  TEST_ASSERT_EQUAL_UINT8(0, theme_ground_level(&s_theme_panel));
-  TEST_ASSERT_EQUAL_UINT8(0, theme_ground_level(&s_theme_shadow));
-}
-
 void test_compute_beats_should_map_the_bmt_day_to_0_999(void) {
   // BMT is UTC+1, so the beat day rolls over at 23:00 UTC.
   TEST_ASSERT_EQUAL_INT(0, compute_beats(82800));         // 23:00:00 UTC = @000
@@ -1361,16 +1331,9 @@ void test_persist_keys_should_be_unique(void) {
       PERSIST_KEY_SETTINGS_SHORT_DATE,
       PERSIST_KEY_SLOT_6,
       PERSIST_KEY_SETTINGS_DOW,
-      PERSIST_KEY_LEGACY_CRT,
-      PERSIST_KEY_LEGACY_CRT_SOUND,
-      PERSIST_KEY_LEGACY_HOURLY_CHIME,
       PERSIST_KEY_SETTINGS_CHIME_VOLUME,
       PERSIST_KEY_LONGITUDE,
       PERSIST_KEY_LATITUDE,
-      PERSIST_KEY_SETTINGS_CRT_ABERRATION,
-      PERSIST_KEY_SETTINGS_CRT_CURVATURE,
-      PERSIST_KEY_SETTINGS_CRT_DEGAUSS,
-      PERSIST_KEY_SETTINGS_DEGAUSS_VOLUME,
       PERSIST_KEY_SETTINGS_NIGHT_THEME,
   };
   const unsigned count = sizeof(kKeys) / sizeof(kKeys[0]);
@@ -1667,116 +1630,6 @@ void test_inbox_should_parse_the_newer_settings_and_centre_slot(void) {
   TEST_ASSERT_EQUAL_INT(DATA_SOURCE_WEEK_NUMBER, s_complication_slots[5].source);
 }
 
-void test_inbox_should_parse_and_persist_the_crt_effect_settings(void) {
-  mock_persist_reset();
-  mock_dict_reset();
-  mock_dict_add_cstring(MESSAGE_KEY_SETTINGS_CRT_ABERRATION, "1");  // Clay sends strings
-  mock_dict_add_cstring(MESSAGE_KEY_SETTINGS_CRT_CURVATURE, "1");
-  mock_dict_add_cstring(MESSAGE_KEY_SETTINGS_CRT_DEGAUSS, "1");
-  mock_dict_add_cstring(MESSAGE_KEY_SETTINGS_DEGAUSS_VOLUME, "25");
-  inbox_received_callback(NULL, NULL);
-  TEST_ASSERT_EQUAL_INT(1, s_settings_crt_aberration);
-  TEST_ASSERT_EQUAL_INT(1, s_settings_crt_curvature);
-  TEST_ASSERT_EQUAL_INT(1, s_settings_crt_degauss);
-  TEST_ASSERT_EQUAL_INT(25, s_settings_degauss_volume);
-  TEST_ASSERT_EQUAL_INT(1, persist_read_int(PERSIST_KEY_SETTINGS_CRT_ABERRATION));
-  TEST_ASSERT_EQUAL_INT(1, persist_read_int(PERSIST_KEY_SETTINGS_CRT_CURVATURE));
-  TEST_ASSERT_EQUAL_INT(1, persist_read_int(PERSIST_KEY_SETTINGS_CRT_DEGAUSS));
-  TEST_ASSERT_EQUAL_INT(25, persist_read_int(PERSIST_KEY_SETTINGS_DEGAUSS_VOLUME));
-
-  mock_dict_reset();
-  mock_dict_add_int(MESSAGE_KEY_SETTINGS_DEGAUSS_VOLUME, 3);  // a slider sends ints
-  inbox_received_callback(NULL, NULL);
-  TEST_ASSERT_EQUAL_INT(3, s_settings_degauss_volume);
-  TEST_ASSERT_EQUAL_INT(3, persist_read_int(PERSIST_KEY_SETTINGS_DEGAUSS_VOLUME));
-  s_settings_degauss_volume = 25;
-  persist_write_int(PERSIST_KEY_SETTINGS_DEGAUSS_VOLUME, 25);
-
-  s_settings_crt_aberration = 0;
-  s_settings_crt_curvature = 0;
-  s_settings_crt_degauss = 0;
-  s_settings_degauss_volume = 0;
-  load_settings();
-  TEST_ASSERT_EQUAL_INT(1, s_settings_crt_aberration);
-  TEST_ASSERT_EQUAL_INT(1, s_settings_crt_curvature);
-  TEST_ASSERT_EQUAL_INT(1, s_settings_crt_degauss);
-  TEST_ASSERT_EQUAL_INT(25, s_settings_degauss_volume);
-}
-
-void test_load_settings_should_migrate_the_old_crt_switch_to_all_three_effects(void) {
-  mock_persist_reset();
-  persist_write_int(PERSIST_KEY_LEGACY_CRT, 1);
-  load_settings();
-  TEST_ASSERT_EQUAL_INT(1, s_settings_crt_aberration);
-  TEST_ASSERT_EQUAL_INT(1, s_settings_crt_curvature);
-  TEST_ASSERT_EQUAL_INT(1, s_settings_crt_degauss);
-  TEST_ASSERT_EQUAL_INT(1, persist_read_int(PERSIST_KEY_SETTINGS_CRT_DEGAUSS));
-  TEST_ASSERT_FALSE(persist_exists(PERSIST_KEY_LEGACY_CRT));
-
-  // One-shot: a later launch finds nothing left to migrate.
-  s_settings_crt_aberration = 0;
-  load_settings();
-  TEST_ASSERT_EQUAL_INT(1, s_settings_crt_aberration);
-}
-
-void test_load_settings_should_migrate_an_off_crt_switch_as_all_off(void) {
-  mock_persist_reset();
-  persist_write_int(PERSIST_KEY_LEGACY_CRT, 0);
-  load_settings();
-  TEST_ASSERT_EQUAL_INT(0, s_settings_crt_aberration);
-  TEST_ASSERT_EQUAL_INT(0, s_settings_crt_curvature);
-  TEST_ASSERT_EQUAL_INT(0, s_settings_crt_degauss);
-  TEST_ASSERT_FALSE(persist_exists(PERSIST_KEY_LEGACY_CRT));
-}
-
-void test_load_settings_migration_should_not_override_the_new_effect_keys(void) {
-  mock_persist_reset();
-  persist_write_int(PERSIST_KEY_LEGACY_CRT, 1);
-  persist_write_int(PERSIST_KEY_SETTINGS_CRT_CURVATURE, 0);
-  persist_write_int(PERSIST_KEY_SETTINGS_DEGAUSS_VOLUME, 10);
-  persist_write_int(PERSIST_KEY_LEGACY_CRT_SOUND, 1);
-  load_settings();
-  TEST_ASSERT_EQUAL_INT(0, s_settings_crt_aberration);
-  TEST_ASSERT_EQUAL_INT(0, s_settings_crt_curvature);
-  TEST_ASSERT_EQUAL_INT(0, s_settings_crt_degauss);
-  TEST_ASSERT_EQUAL_INT(10, s_settings_degauss_volume);
-  TEST_ASSERT_FALSE(persist_exists(PERSIST_KEY_LEGACY_CRT));
-  TEST_ASSERT_FALSE(persist_exists(PERSIST_KEY_LEGACY_CRT_SOUND));
-}
-
-void test_load_settings_should_migrate_the_old_degauss_sound_to_a_volume(void) {
-  mock_persist_reset();
-  persist_write_int(PERSIST_KEY_LEGACY_CRT_SOUND, 1);
-  load_settings();
-  TEST_ASSERT_EQUAL_INT(10, s_settings_degauss_volume);
-  TEST_ASSERT_EQUAL_INT(10, persist_read_int(PERSIST_KEY_SETTINGS_DEGAUSS_VOLUME));
-  TEST_ASSERT_FALSE(persist_exists(PERSIST_KEY_LEGACY_CRT_SOUND));
-
-  mock_persist_reset();
-  s_settings_degauss_volume = 50;
-  persist_write_int(PERSIST_KEY_LEGACY_CRT_SOUND, 0);
-  load_settings();
-  TEST_ASSERT_EQUAL_INT(0, s_settings_degauss_volume);
-  TEST_ASSERT_FALSE(persist_exists(PERSIST_KEY_LEGACY_CRT_SOUND));
-}
-
-void test_load_settings_should_migrate_the_old_chime_switch_into_the_volume(void) {
-  mock_persist_reset();
-  persist_write_int(PERSIST_KEY_LEGACY_HOURLY_CHIME, 0);
-  persist_write_int(PERSIST_KEY_SETTINGS_CHIME_VOLUME, 25);
-  load_settings();
-  TEST_ASSERT_EQUAL_INT(0, s_settings_chime_volume);
-  TEST_ASSERT_EQUAL_INT(0, persist_read_int(PERSIST_KEY_SETTINGS_CHIME_VOLUME));
-  TEST_ASSERT_FALSE(persist_exists(PERSIST_KEY_LEGACY_HOURLY_CHIME));
-
-  mock_persist_reset();
-  persist_write_int(PERSIST_KEY_LEGACY_HOURLY_CHIME, 1);
-  persist_write_int(PERSIST_KEY_SETTINGS_CHIME_VOLUME, 25);
-  load_settings();
-  TEST_ASSERT_EQUAL_INT(25, s_settings_chime_volume);
-  TEST_ASSERT_FALSE(persist_exists(PERSIST_KEY_LEGACY_HOURLY_CHIME));
-}
-
 void test_inbox_should_parse_and_persist_chime_volume_setting(void) {
   mock_persist_reset();
   mock_dict_reset();
@@ -1992,28 +1845,6 @@ void test_init_should_subscribe_only_what_the_default_layout_uses(void) {
   TEST_ASSERT_EQUAL_INT(1, mock_connection_subscribe_count);
   TEST_ASSERT_EQUAL_INT(1, mock_health_subscribe_count);
   TEST_ASSERT_EQUAL_INT(0, mock_battery_subscribe_count);
-  TEST_ASSERT_EQUAL_INT(0, mock_backlight_subscribe_count);
-  TEST_ASSERT_NULL(mock_app_focus_handlers.did_focus);
-}
-
-void test_init_should_subscribe_the_crt_services_when_degauss_is_on(void) {
-  s_settings_crt_degauss = 1;
-  init();
-  TEST_ASSERT_EQUAL_INT(1, mock_backlight_subscribe_count);
-  TEST_ASSERT_EQUAL_INT(1, mock_accel_tap_subscribe_count);
-  TEST_ASSERT_NOT_NULL(mock_app_focus_handlers.did_focus);
-  TEST_ASSERT_NOT_NULL(mock_app_focus_handlers.will_focus);
-  // Launch focus still arrives through did_focus.
-  TEST_ASSERT_FALSE(s_app_in_focus);
-}
-
-void test_init_should_not_subscribe_the_crt_services_for_effects_without_a_strike(void) {
-  s_settings_crt_aberration = 1;
-  s_settings_crt_curvature = 1;
-  init();
-  TEST_ASSERT_EQUAL_INT(0, mock_backlight_subscribe_count);
-  TEST_ASSERT_EQUAL_INT(0, mock_accel_tap_subscribe_count);
-  TEST_ASSERT_NULL(mock_app_focus_handlers.did_focus);
 }
 
 void test_init_should_subscribe_the_battery_when_a_slot_shows_it(void) {
@@ -2022,47 +1853,6 @@ void test_init_should_subscribe_the_battery_when_a_slot_shows_it(void) {
   init();
   TEST_ASSERT_EQUAL_INT(1, mock_battery_subscribe_count);
   TEST_ASSERT_EQUAL_INT(37, s_battery_level);
-}
-
-void test_turning_the_crt_on_mid_run_should_subscribe_and_let_the_next_wake_strike(void) {
-  init();
-  TEST_ASSERT_EQUAL_INT(0, mock_backlight_subscribe_count);
-
-  mock_dict_reset();
-  mock_dict_add_cstring(MESSAGE_KEY_SETTINGS_CRT_DEGAUSS, "1");
-  inbox_received_callback(NULL, NULL);
-  TEST_ASSERT_EQUAL_INT(1, mock_backlight_subscribe_count);
-  TEST_ASSERT_NOT_NULL(mock_backlight_handler);
-  TEST_ASSERT_NOT_NULL(mock_app_focus_handlers.did_focus);
-
-  mock_accel_tap_handler(ACCEL_AXIS_X, 1);
-  mock_backlight_handler(true);
-  TEST_ASSERT_TRUE(s_strike_pending);
-
-  // Unrelated pushes leave the subscription alone.
-  mock_dict_reset();
-  mock_dict_add_cstring(MESSAGE_KEY_SETTINGS_THEME, "1");
-  inbox_received_callback(NULL, NULL);
-  TEST_ASSERT_EQUAL_INT(1, mock_backlight_subscribe_count);
-  TEST_ASSERT_EQUAL_INT(0, mock_backlight_unsubscribe_count);
-}
-
-void test_turning_the_crt_off_should_unsubscribe_and_drop_a_pending_strike(void) {
-  s_settings_crt_degauss = 1;
-  init();
-  mock_app_focus_handlers.did_focus(true);
-  mock_accel_tap_handler(ACCEL_AXIS_X, 1);
-  mock_backlight_handler(true);
-  TEST_ASSERT_TRUE(s_strike_pending);
-
-  mock_dict_reset();
-  mock_dict_add_cstring(MESSAGE_KEY_SETTINGS_CRT_DEGAUSS, "0");
-  inbox_received_callback(NULL, NULL);
-  TEST_ASSERT_FALSE(s_strike_pending);
-  TEST_ASSERT_EQUAL_INT(1, mock_backlight_unsubscribe_count);
-  TEST_ASSERT_EQUAL_INT(1, mock_accel_tap_unsubscribe_count);
-  TEST_ASSERT_EQUAL_INT(1, mock_app_focus_unsubscribe_count);
-  TEST_ASSERT_NULL(mock_backlight_handler);
 }
 
 void test_removing_every_health_slot_should_unsubscribe_health(void) {
@@ -2105,20 +1895,17 @@ void test_adding_a_battery_slot_should_subscribe_and_show_the_current_level(void
   TEST_ASSERT_EQUAL_INT(1, mock_battery_unsubscribe_count);
 }
 
-void test_wanted_subscriptions_should_follow_slots_and_settings(void) {
+void test_wanted_subscriptions_should_follow_the_slots(void) {
   set_slots(kSlotsNoHealth);
   SubscriptionSet want = wanted_subscriptions();
   TEST_ASSERT_FALSE(want.battery);
   TEST_ASSERT_FALSE(want.health);
-  TEST_ASSERT_FALSE(want.crt);
 
   set_slots(kSlotsAllHealth);
-  s_settings_crt_degauss = 1;
   s_complication_slots[4].source = DATA_SOURCE_BATTERY;
   want = wanted_subscriptions();
   TEST_ASSERT_TRUE(want.battery);
   TEST_ASSERT_TRUE(want.health);
-  TEST_ASSERT_TRUE(want.crt);
 }
 
 void test_init_should_register_appmessage_handlers(void) {
@@ -2293,7 +2080,7 @@ void test_update_health_info_should_land_each_metric_on_its_own_target(void) {
   TEST_ASSERT_EQUAL_INT(72, s_heart_rate);
 }
 
-// --- CRT shader (crt.c) ------------------------------------------------------
+// --- Scene cache (drawing.c) -------------------------------------------------
 
 // The mock GContext is opaque by design; the capture mock ignores it, so the
 // tests pass any stable pointer.
@@ -2301,692 +2088,11 @@ static char s_fake_ctx_storage;
 static GContext* s_fake_ctx = (GContext*)&s_fake_ctx_storage;
 
 // The face as the canvas drew it: the frame staged in the framebuffer becomes
-// the scene cache, unbaked, as a live draw leaves it.
+// the scene cache, as a live draw leaves it.
 static void stage_scene(void) {
   canvas_invalidate_cache();
   canvas_update_proc(NULL, s_fake_ctx);
   TEST_ASSERT_TRUE(s_scene_cache_valid);
-}
-
-void test_crt_should_not_capture_the_framebuffer_while_disabled(void) {
-  s_settings_crt_degauss = 0;
-  memset(mock_framebuffer, 0xFF, sizeof(mock_framebuffer));
-  crt_update_proc(NULL, s_fake_ctx);
-  TEST_ASSERT_EQUAL_INT(0, mock_fb_capture_count);
-  TEST_ASSERT_EQUAL_HEX8(0xFF, mock_framebuffer[0]);  // untouched
-}
-
-// Quick View hides the bottom slot row; nothing reflows and the framebuffer
-// keeps its size, so the table (built from the layout alone) stays put.
-void test_crt_text_boxes_should_not_move_with_quick_view(void) {
-  const CrtTextBox* boxes;
-  crt_text_boxes(&boxes);
-  CrtTextBox before[CRT_TEXT_BOXES];
-  memcpy(before, boxes, sizeof(before));
-
-  s_quick_view_active = true;
-  s_settings_crt_degauss = 1;
-  s_active_theme = &s_theme_shadow;
-  memset(mock_framebuffer, 0xC0, sizeof(mock_framebuffer));
-  crt_update_proc(NULL, s_fake_ctx);
-
-  crt_text_boxes(&boxes);
-  for (int i = 0; i < CRT_TEXT_BOXES; i++) {
-    TEST_ASSERT_EQUAL_INT(before[i].x0, boxes[i].x0);
-    TEST_ASSERT_EQUAL_INT(before[i].x1, boxes[i].x1);
-    TEST_ASSERT_EQUAL_INT(before[i].y0, boxes[i].y0);
-    TEST_ASSERT_EQUAL_INT(before[i].y1, boxes[i].y1);
-    TEST_ASSERT_EQUAL_INT(before[i].sh, boxes[i].sh);
-    TEST_ASSERT_EQUAL_INT(before[i].sv, boxes[i].sv);
-  }
-}
-
-// A wrist shake and the backlight-on it causes: the look that strikes at once.
-static void crt_wake_by_shake(void) {
-  crt_tap_handler(ACCEL_AXIS_X, 1);
-  crt_backlight_handler(true);
-}
-
-void test_crt_sound_should_play_only_when_enabled_and_unmuted(void) {
-  s_settings_crt_degauss = 1;
-  s_settings_degauss_volume = 0;
-  crt_app_focus_did_handler(true);
-
-  crt_wake_by_shake();  // volume Off: nothing
-  crt_update_proc(NULL, s_fake_ctx);
-  TEST_ASSERT_EQUAL_INT(0, mock_speaker_play_tracks_count);
-
-  s_settings_degauss_volume = 90;
-  mock_speaker_muted = true;  // system mute wins
-  crt_wake_by_shake();
-  crt_update_proc(NULL, s_fake_ctx);
-  TEST_ASSERT_EQUAL_INT(0, mock_speaker_play_tracks_count);
-
-  mock_speaker_muted = false;
-  crt_wake_by_shake();
-  crt_update_proc(NULL, s_fake_ctx);
-  TEST_ASSERT_EQUAL_INT(1, mock_speaker_play_tracks_count);
-  TEST_ASSERT_EQUAL_UINT32(1, mock_speaker_last_num_tracks);
-  TEST_ASSERT_EQUAL_UINT8(90, mock_speaker_last_volume);
-}
-
-void test_crt_strike_should_not_prime_before_the_first_did_focus(void) {
-  s_settings_crt_degauss = 1;
-  s_settings_degauss_volume = 90;
-
-  crt_backlight_handler(true);
-  TEST_ASSERT_FALSE(s_strike_pending);
-
-  crt_update_proc(NULL, s_fake_ctx);
-  TEST_ASSERT_EQUAL_INT(CRT_FLASH_IDLE, s_flash_phase);
-  TEST_ASSERT_EQUAL_INT(0, mock_timer_register_count);
-  TEST_ASSERT_EQUAL_INT(0, mock_speaker_play_tracks_count);
-}
-
-void test_crt_strike_should_prime_after_the_first_did_focus(void) {
-  s_settings_crt_degauss = 1;
-  s_settings_degauss_volume = 90;
-
-  crt_app_focus_did_handler(true);
-  crt_wake_by_shake();
-  TEST_ASSERT_TRUE(s_strike_pending);
-
-  crt_update_proc(NULL, s_fake_ctx);
-  TEST_ASSERT_EQUAL_INT(0, s_flash_phase);
-  TEST_ASSERT_EQUAL_INT(1, mock_speaker_play_tracks_count);
-}
-
-void test_crt_strike_should_ignore_backlight_while_the_face_is_covered(void) {
-  s_settings_crt_degauss = 1;
-  s_settings_degauss_volume = 90;
-
-  // A notification covering the face fires will_focus(false); the cover's
-  // backlight flash belongs to the cover: never primed, never started, and
-  // silent.
-  crt_app_focus_will_handler(false);
-  crt_backlight_handler(true);
-  TEST_ASSERT_FALSE(s_strike_pending);
-  TEST_ASSERT_EQUAL_INT(CRT_FLASH_IDLE, s_flash_phase);
-  TEST_ASSERT_EQUAL_INT(0, mock_timer_register_count);
-
-  crt_update_proc(NULL, s_fake_ctx);
-  TEST_ASSERT_EQUAL_INT(CRT_FLASH_IDLE, s_flash_phase);
-  TEST_ASSERT_EQUAL_INT(0, mock_timer_register_count);
-  TEST_ASSERT_EQUAL_INT(0, mock_speaker_play_tracks_count);
-}
-
-void test_crt_strike_should_eat_the_dismissals_backlight(void) {
-  s_settings_crt_degauss = 1;
-  s_settings_degauss_volume = 90;
-
-  // Focus-first dismissal order: did_focus(true) lands before the cover's
-  // closing backlight-on. That flash belongs to the cover — the one-shot the
-  // cover armed eats it: consumed, never primed, never started, and silent.
-  crt_app_focus_will_handler(false);
-  crt_app_focus_did_handler(true);
-  TEST_ASSERT_TRUE(s_app_in_focus);
-  TEST_ASSERT_TRUE(s_cover_suppresses_strike);
-  TEST_ASSERT_NOT_NULL(s_cover_grace_timer);
-
-  // Consuming the one-shot retires its grace timer; only that one was armed.
-  crt_backlight_handler(true);
-  TEST_ASSERT_FALSE(s_cover_suppresses_strike);
-  TEST_ASSERT_NULL(s_cover_grace_timer);
-  TEST_ASSERT_EQUAL_INT(1, mock_timer_cancel_count);
-  TEST_ASSERT_FALSE(s_strike_pending);
-  TEST_ASSERT_EQUAL_INT(CRT_FLASH_IDLE, s_flash_phase);
-
-  crt_update_proc(NULL, s_fake_ctx);
-  TEST_ASSERT_EQUAL_INT(CRT_FLASH_IDLE, s_flash_phase);
-  TEST_ASSERT_EQUAL_INT(1, mock_timer_register_count);
-  TEST_ASSERT_EQUAL_INT(0, mock_speaker_play_tracks_count);
-}
-
-// Fires the zero-delay timer the wake frame armed: phase 0 gets its repaint
-// and the tick chain is armed behind it.
-static void crt_fire_strike_start(void) {
-  TEST_ASSERT_EQUAL_INT(0, s_flash_phase);
-  TEST_ASSERT_EQUAL_UINT32(0, mock_timer_last_ms);
-  TEST_ASSERT_EQUAL_PTR(crt_flash_start, mock_timer_callback);
-  int dirty = mock_mark_dirty_count;
-  mock_timer_callback(NULL);
-  TEST_ASSERT_EQUAL_INT(0, s_flash_phase);
-  TEST_ASSERT_EQUAL_INT(dirty + 1, mock_mark_dirty_count);
-  TEST_ASSERT_EQUAL_UINT32(CRT_FLASH_TICK_MS, mock_timer_last_ms);
-  TEST_ASSERT_EQUAL_PTR(crt_flash_tick, mock_timer_callback);
-}
-
-void test_crt_strike_should_fire_on_the_backlight_after_the_dismissal(void) {
-  s_settings_crt_degauss = 1;
-  s_settings_degauss_volume = 90;
-  s_crt_layer = layer_create(GRect(0, 0, 200, 228));
-
-  // Guard against the one-shot latching shut: with the dismissal's flash
-  // eaten, the next backlight-on primes and plays as always.
-  crt_app_focus_will_handler(false);
-  crt_app_focus_did_handler(true);
-  crt_backlight_handler(true);  // the dismissal's: eaten
-  TEST_ASSERT_FALSE(s_strike_pending);
-
-  crt_backlight_handler(false);
-  crt_wake_by_shake();
-  TEST_ASSERT_TRUE(s_strike_pending);
-  crt_update_proc(NULL, s_fake_ctx);
-  crt_fire_strike_start();
-  TEST_ASSERT_EQUAL_INT(1, mock_speaker_play_tracks_count);
-}
-
-void test_crt_strike_should_keep_the_one_shot_through_a_covered_backlight(void) {
-  s_settings_crt_degauss = 1;
-  s_settings_degauss_volume = 90;
-
-  // The cover's own edges land while the face is still covered — gated, and
-  // they must NOT consume the one-shot: the dismissal's backlight-on can still
-  // follow focus returning. It is eaten; the wake after it strikes.
-  crt_app_focus_will_handler(false);
-  crt_backlight_handler(true);
-  crt_backlight_handler(false);
-  TEST_ASSERT_TRUE(s_cover_suppresses_strike);
-  TEST_ASSERT_FALSE(s_strike_pending);
-
-  crt_app_focus_did_handler(true);
-  crt_backlight_handler(true);
-  TEST_ASSERT_FALSE(s_cover_suppresses_strike);
-  TEST_ASSERT_FALSE(s_strike_pending);
-
-  crt_backlight_handler(false);
-  crt_wake_by_shake();
-  TEST_ASSERT_TRUE(s_strike_pending);
-  crt_update_proc(NULL, s_fake_ctx);
-  TEST_ASSERT_EQUAL_INT(0, s_flash_phase);
-  TEST_ASSERT_EQUAL_INT(1, mock_speaker_play_tracks_count);
-}
-
-void test_crt_strike_should_drop_the_one_shot_once_the_backlight_goes_off_in_view(void) {
-  s_settings_crt_degauss = 1;
-  s_settings_degauss_volume = 90;
-
-  // Dismissed while the cover's light is still on: no on-edge follows, so
-  // nothing would consume the one-shot. Going off in view drops it, and the
-  // next wake strikes.
-  crt_app_focus_will_handler(false);
-  crt_backlight_handler(true);
-  crt_app_focus_did_handler(true);
-  TEST_ASSERT_TRUE(s_cover_suppresses_strike);
-
-  crt_backlight_handler(false);
-  TEST_ASSERT_FALSE(s_cover_suppresses_strike);
-
-  crt_wake_by_shake();
-  TEST_ASSERT_TRUE(s_strike_pending);
-  crt_update_proc(NULL, s_fake_ctx);
-  TEST_ASSERT_EQUAL_INT(0, s_flash_phase);
-  TEST_ASSERT_EQUAL_INT(1, mock_speaker_play_tracks_count);
-}
-
-void test_crt_strike_should_ignore_backlight_while_quick_view_is_up(void) {
-  s_settings_crt_degauss = 1;
-  s_settings_degauss_volume = 90;
-  crt_app_focus_did_handler(true);
-
-  // Quick View takes no focus, so Back's dismissal backlight-on arrives in
-  // focus while the peek is still up: it primes nothing and plays nothing.
-  s_quick_view_active = true;
-  crt_backlight_handler(true);
-  TEST_ASSERT_FALSE(s_strike_pending);
-  crt_update_proc(NULL, s_fake_ctx);
-  TEST_ASSERT_EQUAL_INT(CRT_FLASH_IDLE, s_flash_phase);
-  TEST_ASSERT_EQUAL_INT(0, mock_speaker_play_tracks_count);
-
-  s_quick_view_active = false;
-  crt_backlight_handler(false);
-  crt_wake_by_shake();
-  TEST_ASSERT_TRUE(s_strike_pending);
-  crt_update_proc(NULL, s_fake_ctx);
-  TEST_ASSERT_EQUAL_INT(1, mock_speaker_play_tracks_count);
-}
-
-void test_crt_strike_should_not_spend_the_one_shot_on_a_quick_view_backlight(void) {
-  s_settings_crt_degauss = 1;
-  crt_app_focus_will_handler(false);
-  crt_app_focus_did_handler(true);
-
-  s_quick_view_active = true;
-  crt_backlight_handler(true);
-  TEST_ASSERT_TRUE(s_cover_suppresses_strike);
-  s_quick_view_active = false;
-}
-
-void test_crt_strike_should_expire_the_one_shot_after_the_grace_window(void) {
-  s_settings_crt_degauss = 1;
-  s_settings_degauss_volume = 90;
-
-  // A cover that closes with no backlight edge never consumes the one-shot;
-  // the grace timer armed when focus returned expires it, so the next real
-  // wake strikes.
-  crt_app_focus_will_handler(false);
-  crt_app_focus_did_handler(true);
-  TEST_ASSERT_TRUE(s_cover_suppresses_strike);
-  TEST_ASSERT_EQUAL_INT(1, mock_timer_register_count);
-  TEST_ASSERT_EQUAL_UINT32(CRT_COVER_GRACE_MS, mock_timer_last_ms);
-  TEST_ASSERT_EQUAL_PTR(crt_cover_grace_expire, mock_timer_callback);
-
-  mock_timer_callback(NULL);
-  TEST_ASSERT_FALSE(s_cover_suppresses_strike);
-  TEST_ASSERT_NULL(s_cover_grace_timer);
-
-  crt_wake_by_shake();
-  TEST_ASSERT_TRUE(s_strike_pending);
-  crt_update_proc(NULL, s_fake_ctx);
-  TEST_ASSERT_EQUAL_INT(1, mock_speaker_play_tracks_count);
-}
-
-void test_crt_strike_should_cancel_a_pending_grace_when_a_new_cover_arrives(void) {
-  s_settings_crt_degauss = 1;
-  crt_app_focus_will_handler(false);
-  crt_app_focus_did_handler(true);
-  TEST_ASSERT_NOT_NULL(s_cover_grace_timer);
-
-  // The old cover's timer must not expire the new cover's one-shot.
-  int cancelled = mock_timer_cancel_count;
-  crt_app_focus_will_handler(false);
-  TEST_ASSERT_EQUAL_INT(cancelled + 1, mock_timer_cancel_count);
-  TEST_ASSERT_NULL(s_cover_grace_timer);
-  TEST_ASSERT_TRUE(s_cover_suppresses_strike);
-}
-
-void test_crt_deinit_should_cancel_the_strike_and_drop_the_layer(void) {
-  main_window_load(NULL);
-  s_settings_crt_degauss = 1;
-  crt_app_focus_did_handler(true);
-  crt_wake_by_shake();
-  crt_update_proc(NULL, s_fake_ctx);  // strike running: chain armed
-  int registered = mock_timer_register_count;
-  int cancelled = mock_timer_cancel_count;
-  TEST_ASSERT_NOT_NULL(s_flash_timer);
-  vignette_pane(mock_framebuffer, SCREEN_W, SCREEN_H, SCREEN_W);
-  TEST_ASSERT_NOT_NULL(s_pane_table);
-
-  crt_deinit();
-  TEST_ASSERT_NULL(s_pane_table);
-  TEST_ASSERT_NULL(s_pane_table_lut);
-  TEST_ASSERT_EQUAL_INT(cancelled + 1, mock_timer_cancel_count);
-  TEST_ASSERT_NULL(s_flash_timer);
-  TEST_ASSERT_NULL(s_crt_layer);
-  TEST_ASSERT_EQUAL_INT(CRT_FLASH_IDLE, s_flash_phase);
-  TEST_ASSERT_FALSE(s_strike_pending);
-
-  // A tick or backlight event arriving after unload touches no layer and
-  // re-arms nothing.
-  mock_mark_dirty_count = 0;
-  crt_flash_tick(NULL);
-  crt_backlight_handler(true);
-  TEST_ASSERT_EQUAL_INT(0, mock_mark_dirty_count);
-  TEST_ASSERT_EQUAL_INT(registered, mock_timer_register_count);
-}
-
-void test_crt_cover_should_not_eat_a_strike_while_the_effect_is_off(void) {
-  s_settings_crt_degauss = 0;
-  s_settings_degauss_volume = 90;
-
-  crt_app_focus_will_handler(false);
-  TEST_ASSERT_FALSE(s_cover_suppresses_strike);
-  crt_app_focus_did_handler(true);
-
-  // The effect comes on later; the first real wake strikes.
-  s_settings_crt_degauss = 1;
-  crt_wake_by_shake();
-  TEST_ASSERT_TRUE(s_strike_pending);
-  crt_update_proc(NULL, s_fake_ctx);
-  TEST_ASSERT_EQUAL_INT(1, mock_speaker_play_tracks_count);
-}
-
-// A button or touch wake: the delay timer is armed, nothing is primed yet.
-static void crt_wake_by_button(void) {
-  crt_backlight_handler(true);
-  TEST_ASSERT_FALSE(s_strike_pending);
-  TEST_ASSERT_NOT_NULL(s_button_wake_timer);
-  TEST_ASSERT_EQUAL_UINT32(CRT_BUTTON_WAKE_DELAY_MS, mock_timer_last_ms);
-  TEST_ASSERT_EQUAL_PTR(crt_button_wake_fire, mock_timer_callback);
-}
-
-void test_crt_shake_should_prime_the_backlight_wake_at_once(void) {
-  s_settings_crt_degauss = 1;
-  s_settings_degauss_volume = 90;
-  crt_app_focus_did_handler(true);
-
-  crt_tap_handler(ACCEL_AXIS_X, 1);
-  TEST_ASSERT_TRUE(s_shake_wake);
-  TEST_ASSERT_EQUAL_UINT32(CRT_SHAKE_WAKE_WINDOW_MS, mock_timer_last_ms);
-  TEST_ASSERT_EQUAL_PTR(crt_shake_wake_expire, mock_timer_callback);
-
-  crt_backlight_handler(true);
-  TEST_ASSERT_TRUE(s_strike_pending);
-  TEST_ASSERT_FALSE(s_shake_wake);
-  TEST_ASSERT_NULL(s_shake_wake_timer);
-  TEST_ASSERT_NULL(s_button_wake_timer);
-  crt_update_proc(NULL, s_fake_ctx);
-  TEST_ASSERT_EQUAL_INT(1, mock_speaker_play_tracks_count);
-}
-
-void test_crt_button_wake_should_strike_only_after_the_delay(void) {
-  s_settings_crt_degauss = 1;
-  s_settings_degauss_volume = 90;
-  s_crt_layer = layer_create(GRect(0, 0, 200, 228));
-  crt_app_focus_did_handler(true);
-
-  crt_wake_by_button();
-  crt_update_proc(NULL, s_fake_ctx);
-  TEST_ASSERT_EQUAL_INT(0, mock_speaker_play_tracks_count);
-
-  mock_timer_callback(NULL);
-  TEST_ASSERT_NULL(s_button_wake_timer);
-  TEST_ASSERT_TRUE(s_strike_pending);
-  crt_update_proc(NULL, s_fake_ctx);
-  TEST_ASSERT_EQUAL_INT(1, mock_speaker_play_tracks_count);
-  crt_fire_strike_start();
-}
-
-void test_crt_button_wake_should_die_with_the_face(void) {
-  s_settings_crt_degauss = 1;
-  crt_app_focus_did_handler(true);
-  crt_wake_by_button();
-
-  int cancelled = mock_timer_cancel_count;
-  crt_deinit();
-  TEST_ASSERT_EQUAL_INT(cancelled + 1, mock_timer_cancel_count);
-  TEST_ASSERT_NULL(s_button_wake_timer);
-  TEST_ASSERT_FALSE(s_strike_pending);
-}
-
-void test_crt_button_wake_should_not_strike_once_a_cover_arrives(void) {
-  s_settings_crt_degauss = 1;
-  crt_app_focus_did_handler(true);
-  crt_wake_by_button();
-  AppTimerCallback fire = mock_timer_callback;
-
-  int cancelled = mock_timer_cancel_count;
-  crt_app_focus_will_handler(false);
-  TEST_ASSERT_EQUAL_INT(cancelled + 1, mock_timer_cancel_count);
-  TEST_ASSERT_NULL(s_button_wake_timer);
-  fire(NULL);
-  TEST_ASSERT_FALSE(s_strike_pending);
-}
-
-void test_crt_button_wake_should_not_strike_once_quick_view_is_up(void) {
-  s_settings_crt_degauss = 1;
-  crt_app_focus_did_handler(true);
-  crt_wake_by_button();
-
-  s_quick_view_active = true;
-  mock_timer_callback(NULL);
-  TEST_ASSERT_NULL(s_button_wake_timer);
-  TEST_ASSERT_FALSE(s_strike_pending);
-  s_quick_view_active = false;
-}
-
-void test_crt_button_wake_should_not_strike_once_degauss_is_off(void) {
-  s_settings_crt_degauss = 1;
-  crt_app_focus_did_handler(true);
-  crt_wake_by_button();
-  AppTimerCallback fire = mock_timer_callback;
-
-  s_settings_crt_degauss = 0;
-  int cancelled = mock_timer_cancel_count;
-  crt_apply_setting_change();
-  TEST_ASSERT_EQUAL_INT(cancelled + 1, mock_timer_cancel_count);
-  TEST_ASSERT_NULL(s_button_wake_timer);
-  fire(NULL);
-  TEST_ASSERT_FALSE(s_strike_pending);
-}
-
-void test_crt_button_wake_should_end_with_the_backlight(void) {
-  s_settings_crt_degauss = 1;
-  crt_app_focus_did_handler(true);
-  crt_wake_by_button();
-
-  int cancelled = mock_timer_cancel_count;
-  crt_backlight_handler(false);
-  TEST_ASSERT_EQUAL_INT(cancelled + 1, mock_timer_cancel_count);
-  TEST_ASSERT_NULL(s_button_wake_timer);
-}
-
-void test_crt_button_wake_should_restart_its_delay_on_a_new_wake(void) {
-  s_settings_crt_degauss = 1;
-  crt_app_focus_did_handler(true);
-  crt_wake_by_button();
-
-  int cancelled = mock_timer_cancel_count;
-  crt_wake_by_button();
-  TEST_ASSERT_EQUAL_INT(cancelled + 1, mock_timer_cancel_count);
-
-  crt_wake_by_shake();
-  TEST_ASSERT_NULL(s_button_wake_timer);
-  TEST_ASSERT_TRUE(s_strike_pending);
-}
-
-void test_crt_shake_should_expire_so_a_later_button_wake_waits(void) {
-  s_settings_crt_degauss = 1;
-  crt_app_focus_did_handler(true);
-
-  crt_tap_handler(ACCEL_AXIS_X, 1);
-  mock_timer_callback(NULL);
-  TEST_ASSERT_FALSE(s_shake_wake);
-  TEST_ASSERT_NULL(s_shake_wake_timer);
-
-  crt_wake_by_button();
-}
-
-void test_crt_backlight_off_should_clear_the_shake(void) {
-  s_settings_crt_degauss = 1;
-  crt_app_focus_did_handler(true);
-
-  crt_tap_handler(ACCEL_AXIS_X, 1);
-  crt_backlight_handler(false);
-  TEST_ASSERT_FALSE(s_shake_wake);
-  TEST_ASSERT_NULL(s_shake_wake_timer);
-
-  crt_wake_by_button();
-}
-
-void test_crt_shake_should_rearm_its_expiry(void) {
-  s_settings_crt_degauss = 1;
-  crt_tap_handler(ACCEL_AXIS_X, 1);
-  int cancelled = mock_timer_cancel_count;
-  crt_tap_handler(ACCEL_AXIS_Y, -1);
-  TEST_ASSERT_EQUAL_INT(cancelled + 1, mock_timer_cancel_count);
-  TEST_ASSERT_TRUE(s_shake_wake);
-}
-
-void test_crt_deinit_should_clear_the_shake(void) {
-  crt_tap_handler(ACCEL_AXIS_X, 1);
-  crt_deinit();
-  TEST_ASSERT_FALSE(s_shake_wake);
-  TEST_ASSERT_NULL(s_shake_wake_timer);
-}
-
-void test_crt_setting_change_should_disarm_a_pending_cover_suppression(void) {
-  s_settings_crt_degauss = 1;
-  crt_app_focus_will_handler(false);
-  crt_app_focus_did_handler(true);
-  TEST_ASSERT_TRUE(s_cover_suppresses_strike);
-
-  s_settings_crt_degauss = 0;
-  crt_apply_setting_change();
-  TEST_ASSERT_FALSE(s_cover_suppresses_strike);
-  TEST_ASSERT_NULL(s_cover_grace_timer);
-}
-
-void test_crt_pass_should_follow_the_row_stride(void) {
-  enum { PAD = 8 };
-  static uint8_t packed[SCREEN_W * SCREEN_H];
-  static uint8_t padded[(SCREEN_W + PAD) * SCREEN_H];
-  uint32_t seed = 7;
-  for (int y = 0; y < SCREEN_H; y++) {
-    for (int x = 0; x < SCREEN_W; x++) {
-      seed = seed * 1664525u + 1013904223u;
-      packed[y * SCREEN_W + x] = padded[y * (SCREEN_W + PAD) + x] = 0xC0 | ((seed >> 16) & 0x3F);
-    }
-    memset(&padded[y * (SCREEN_W + PAD) + SCREEN_W], 0x5A, PAD);
-  }
-
-  crt_apply_framebuffer(packed, SCREEN_W, SCREEN_H, SCREEN_W, 3);
-  crt_apply_framebuffer(padded, SCREEN_W, SCREEN_H, SCREEN_W + PAD, 3);
-  for (int y = 0; y < SCREEN_H; y++) {
-    TEST_ASSERT_EQUAL_MEMORY(&packed[y * SCREEN_W], &padded[y * (SCREEN_W + PAD)], SCREEN_W);
-    for (int x = SCREEN_W; x < SCREEN_W + PAD; x++) {
-      TEST_ASSERT_EQUAL_HEX8(0x5A, padded[y * (SCREEN_W + PAD) + x]);
-    }
-  }
-}
-
-void test_crt_flash_should_need_backlight_on_and_the_toggle(void) {
-  mock_mark_dirty_count = 0;
-
-  crt_backlight_handler(false);  // backlight turning off starts nothing
-  TEST_ASSERT_EQUAL_INT(0, mock_timer_register_count);
-  TEST_ASSERT_EQUAL_INT(CRT_FLASH_IDLE, s_flash_phase);
-
-  crt_backlight_handler(true);  // toggle off starts nothing
-  TEST_ASSERT_EQUAL_INT(0, mock_timer_register_count);
-
-  s_settings_crt_degauss = 1;
-  crt_app_focus_did_handler(true);
-  s_crt_layer = layer_create(GRect(0, 0, 200, 228));
-  crt_wake_by_shake();
-  int armed = mock_timer_register_count;  // the shake's expiry
-  // Deferred strike: the handler primes only; the wake frame's proc starts it.
-  TEST_ASSERT_EQUAL_INT(CRT_FLASH_IDLE, s_flash_phase);
-  TEST_ASSERT_TRUE(mock_mark_dirty_count > 0);
-  crt_update_proc(NULL, s_fake_ctx);
-  TEST_ASSERT_EQUAL_INT(armed + 1, mock_timer_register_count);
-  crt_fire_strike_start();
-  TEST_ASSERT_EQUAL_INT(armed + 2, mock_timer_register_count);
-  TEST_ASSERT_NOT_NULL(mock_timer_callback);
-
-  // Drive the re-arming tick chain to completion; the chain must stop.
-  int frames = 0;
-  while (s_flash_phase != CRT_FLASH_IDLE) {
-    mock_timer_callback(NULL);
-    frames++;
-    TEST_ASSERT_TRUE(frames <= CRT_FLASH_PHASES);  // no lost idle edge
-  }
-  TEST_ASSERT_EQUAL_INT(CRT_FLASH_PHASES, frames);
-  TEST_ASSERT_EQUAL_INT(armed + CRT_FLASH_PHASES + 1, mock_timer_register_count);
-}
-
-void test_crt_strike_should_draw_phase_zero_after_the_wake_frame(void) {
-  static uint8_t idle_frame[SCREEN_W * SCREEN_H];
-  s_settings_crt_degauss = 1;
-  s_active_theme = &s_theme_shadow;
-  crt_app_focus_did_handler(true);
-  s_crt_layer = layer_create(GRect(0, 0, 200, 228));
-
-  memset(mock_framebuffer, 0xC0, sizeof(mock_framebuffer));
-  for (int y = 0; y < SCREEN_H; y++) mock_framebuffer[y * SCREEN_W + 106] = 0xFF;
-  memcpy(idle_frame, mock_framebuffer, sizeof(idle_frame));
-  stage_scene();
-  crt_update_proc(NULL, s_fake_ctx);  // idle, degauss only: the frame is left as it is
-  TEST_ASSERT_EQUAL_MEMORY(idle_frame, mock_framebuffer, sizeof(idle_frame));
-
-  crt_wake_by_shake();
-  crt_update_proc(NULL, s_fake_ctx);  // wake frame: strike starts, not yet drawn
-  TEST_ASSERT_EQUAL_MEMORY(idle_frame, mock_framebuffer, sizeof(idle_frame));
-  crt_fire_strike_start();
-
-  crt_update_proc(NULL, s_fake_ctx);
-  TEST_ASSERT_EQUAL_INT(0, s_flash_phase);
-  TEST_ASSERT_TRUE(memcmp(idle_frame, mock_framebuffer, sizeof(idle_frame)) != 0);
-}
-
-// The gather alone: the frame as staged is the scene, and the framebuffer is
-// overwritten from it, with no vignette after. Returns the scene, valid until
-// the next call.
-static const uint8_t* strike_gather(int phase) {
-  static uint8_t scene[SCREEN_W * SCREEN_H];
-  memcpy(scene, mock_framebuffer, sizeof(scene));
-  crt_strike_gather(mock_framebuffer, scene, SCREEN_W, SCREEN_H, SCREEN_W, phase);
-  return scene;
-}
-
-// White as the strike leaves it at (x, y): tinted by that pixel's band.
-static uint8_t strike_white(int x, int y) {
-  return s_strike_grey_tint[3][crt_strike_band(x, y, 0)];
-}
-
-void test_crt_strike_should_be_black_beyond_the_raster(void) {
-  memset(mock_framebuffer, 0xFF, sizeof(mock_framebuffer));
-  strike_gather(0);
-  TEST_ASSERT_EQUAL_HEX8(0xC0, mock_framebuffer[0]);                    // source left of the frame
-  TEST_ASSERT_EQUAL_HEX8(0xC0, mock_framebuffer[99]);                   // source above it
-  TEST_ASSERT_EQUAL_HEX8(0xC0, mock_framebuffer[227 * SCREEN_W + 99]);  // source below it
-  TEST_ASSERT_EQUAL_HEX8(strike_white(100, 113),
-                         mock_framebuffer[113 * SCREEN_W + 100]);  // the picture stays
-  TEST_ASSERT_EQUAL_HEX8(strike_white(60, 113), mock_framebuffer[113 * SCREEN_W + 60]);
-}
-
-void test_crt_strike_should_leave_the_frame_alone_at_zero_amplitude(void) {
-  static uint8_t idle_frame[SCREEN_W * SCREEN_H];
-  uint32_t seed = 11;
-  for (int i = 0; i < SCREEN_W * SCREEN_H; i++) {
-    seed = seed * 1664525u + 1013904223u;
-    mock_framebuffer[i] = 0xC0 | ((seed >> 16) & 0x3F);
-  }
-  memcpy(idle_frame, mock_framebuffer, sizeof(idle_frame));
-  crt_apply_framebuffer_passes(idle_frame, SCREEN_W, SCREEN_H, SCREEN_W, CRT_FLASH_IDLE, true,
-                               false);
-  crt_apply_framebuffer_passes(mock_framebuffer, SCREEN_W, SCREEN_H, SCREEN_W, 14, true, false);
-  TEST_ASSERT_EQUAL_MEMORY(idle_frame, mock_framebuffer, sizeof(idle_frame));
-}
-
-void test_crt_strike_start_should_do_nothing_once_the_chain_is_killed(void) {
-  s_settings_crt_degauss = 1;
-  crt_app_focus_did_handler(true);
-  s_crt_layer = layer_create(GRect(0, 0, 200, 228));
-
-  // Setting off between the wake frame and the start timer.
-  crt_wake_by_shake();
-  crt_update_proc(NULL, s_fake_ctx);
-  AppTimerCallback start = mock_timer_callback;
-  s_settings_crt_degauss = 0;
-  crt_apply_setting_change();
-  int registered = mock_timer_register_count;
-  mock_mark_dirty_count = 0;
-  start(NULL);
-  TEST_ASSERT_EQUAL_INT(CRT_FLASH_IDLE, s_flash_phase);
-  TEST_ASSERT_EQUAL_INT(0, mock_mark_dirty_count);
-  TEST_ASSERT_EQUAL_INT(registered, mock_timer_register_count);
-
-  // A re-prime between the wake frame and the start timer.
-  s_settings_crt_degauss = 1;
-  crt_wake_by_shake();
-  crt_update_proc(NULL, s_fake_ctx);
-  start = mock_timer_callback;
-  crt_wake_by_shake();
-  registered = mock_timer_register_count;
-  mock_mark_dirty_count = 0;
-  start(NULL);
-  TEST_ASSERT_EQUAL_INT(CRT_FLASH_IDLE, s_flash_phase);
-  TEST_ASSERT_EQUAL_INT(0, mock_mark_dirty_count);
-  TEST_ASSERT_EQUAL_INT(registered, mock_timer_register_count);
-}
-
-// A strike on a face whose canvas has drawn, so a scene cache exists; leaves
-// phase 0 pending its repaint.
-static void crt_strike_begin(void) {
-  s_settings_crt_degauss = 1;
-  s_active_theme = &s_theme_shadow;
-  crt_app_focus_did_handler(true);
-  s_crt_layer = layer_create(GRect(0, 0, 200, 228));
-  canvas_update_proc(NULL, s_fake_ctx);
-  TEST_ASSERT_NOT_NULL(s_scene_cache);
-  crt_wake_by_shake();
-  crt_update_proc(NULL, s_fake_ctx);
-  crt_fire_strike_start();
-}
-
-static void crt_strike_advance_to(int phase) {
-  while (s_flash_phase < phase) mock_timer_callback(NULL);
 }
 
 static void fill_test_frame(uint32_t seed) {
@@ -2996,423 +2102,18 @@ static void fill_test_frame(uint32_t seed) {
   }
 }
 
-// Stage 2, the curvature warp, over a whole frame, one row helper call each.
-static void curve_reference(uint8_t* dst, const uint8_t* raw) {
-  const uint16_t* xq = crt_tables(SCREEN_W)->ca_xq;
-  for (int y = 0; y < SCREEN_H; y++) {
-    int dy = 2 * y - (SCREEN_H - 1);
-    const uint8_t* r = raw + (size_t)y * SCREEN_W;
-    int nrz;
-    const CrtRigidZone* rz = rigid_zones(SCREEN_W, SCREEN_H, y, &nrz);
-    crt_curve_row(dst + (size_t)y * SCREEN_W, r, r, SCREEN_W,
-                  dy * dy * 256 / ((SCREEN_H - 1) * (SCREEN_H - 1)), xq, rz, nrz);
-  }
-}
-
-// Zones never overlap, lie in the raster and fit the table.
-void test_crt_rigid_zones_should_be_ordered_and_bounded(void) {
-  int total = 0;
-  for (int y = 0; y < SCREEN_H; y++) {
-    int nrz;
-    const CrtRigidZone* rz = rigid_zones(SCREEN_W, SCREEN_H, y, &nrz);
-    total += nrz;
-    for (int k = 0; k < nrz; k++) {
-      TEST_ASSERT_TRUE(rz[k].xa <= rz[k].xb);
-      TEST_ASSERT_TRUE(rz[k].xb < SCREEN_W);
-      if (k) TEST_ASSERT_TRUE(rz[k - 1].xb < rz[k].xa);
-    }
-  }
-  TEST_ASSERT_TRUE(total > 0 && total < CRT_RIGID_ZONES);
-  int n;
-  rigid_zones(SCREEN_W + 1, SCREEN_H, 0, &n);
-  TEST_ASSERT_EQUAL_INT(0, n);
-}
-
-void test_crt_strike_should_write_every_pixel_from_the_scene(void) {
-  crt_strike_begin();
-  memset(mock_framebuffer, 0xC3, sizeof(mock_framebuffer));  // blue everywhere
-  stage_scene();
-  // Nothing of the live frame may survive: a stale 0x5A byte would be read as
-  // content were any pixel skipped.
-  memset(mock_framebuffer, 0x5A, sizeof(mock_framebuffer));
-  crt_strike_advance_to(14);
-  crt_update_proc(NULL, s_fake_ctx);
-  for (int y = 0; y < SCREEN_H; y++) {
-    for (int x = 0; x < SCREEN_W; x++) {
-      TEST_ASSERT_EQUAL_HEX8(0xC3, mock_framebuffer[y * SCREEN_W + x]);
-    }
-  }
-}
-
-void test_crt_strike_should_not_vignette_without_curvature(void) {
-  s_settings_crt_curvature = 0;
-  crt_strike_begin();
-  memset(mock_framebuffer, 0xFF, sizeof(mock_framebuffer));
-  stage_scene();
-  crt_strike_advance_to(14);
-  crt_update_proc(NULL, s_fake_ctx);
-  TEST_ASSERT_EQUAL_HEX8(0xFF, mock_framebuffer[113 * SCREEN_W + 4]);
-  TEST_ASSERT_EQUAL_HEX8(0xFF, mock_framebuffer[4 * SCREEN_W + 100]);
-}
-
-// The pane with the table against the pane computed per pixel, on one frame.
-static void pane_table_vs_computed(const WatchTheme* theme, uint32_t seed) {
-  static uint8_t computed[SCREEN_W * SCREEN_H];
-  s_active_theme = theme;
-  fill_test_frame(seed);
-  memcpy(computed, mock_framebuffer, sizeof(computed));
-  vignette_pane_computed(computed, SCREEN_W, SCREEN_H, SCREEN_W,
-                         vignette_lut(theme_ground_level(theme)));
-  vignette_pane(mock_framebuffer, SCREEN_W, SCREEN_H, SCREEN_W);
-  TEST_ASSERT_NOT_NULL(s_pane_table);
-  TEST_ASSERT_EQUAL_MEMORY(computed, mock_framebuffer, sizeof(computed));
-}
-
-void test_crt_pane_tabled_should_match_the_computed_pane_byte_for_byte(void) {
-  static uint8_t computed[SCREEN_W * SCREEN_H];
-  const WatchTheme* themes[] = {&s_theme_shadow, &s_theme_dialog};
-  for (size_t i = 0; i < 2; i++) {
-    s_active_theme = themes[i];
-    const uint16_t* lut = vignette_lut(theme_ground_level(s_active_theme));
-    fill_test_frame(51 + i);
-    vignette_pane(mock_framebuffer, SCREEN_W, SCREEN_H, SCREEN_W);  // builds the table
-    TEST_ASSERT_NOT_NULL(s_pane_table);
-    TEST_ASSERT_TRUE(s_pane_table_lut == lut);
-    fill_test_frame(61 + i);
-    memcpy(computed, mock_framebuffer, sizeof(computed));
-    vignette_pane_computed(computed, SCREEN_W, SCREEN_H, SCREEN_W, lut);
-    vignette_pane_tabled(mock_framebuffer, SCREEN_W);
-    TEST_ASSERT_EQUAL_MEMORY(computed, mock_framebuffer, sizeof(computed));
-  }
-}
-
-void test_crt_pane_table_should_rebuild_on_a_theme_curve_change(void) {
-  pane_table_vs_computed(&s_theme_shadow, 44);
-  const uint16_t* dark = s_pane_table_lut;
-  pane_table_vs_computed(&s_theme_dialog, 45);
-  TEST_ASSERT_TRUE(s_pane_table_lut != dark);
-  pane_table_vs_computed(&s_theme_shadow, 46);
-  TEST_ASSERT_TRUE(s_pane_table_lut == dark);
-}
-
-void test_crt_pane_should_follow_the_row_stride(void) {
-  enum { PAD = 8 };
-  static uint8_t packed[SCREEN_W * SCREEN_H];
-  static uint8_t padded[(SCREEN_W + PAD) * SCREEN_H];
-  s_active_theme = &s_theme_dialog;
-  fill_test_frame(8);
-  memcpy(packed, mock_framebuffer, sizeof(packed));
-  for (int y = 0; y < SCREEN_H; y++) {
-    memcpy(&padded[y * (SCREEN_W + PAD)], &packed[y * SCREEN_W], SCREEN_W);
-    memset(&padded[y * (SCREEN_W + PAD) + SCREEN_W], 0x5A, PAD);
-  }
-  vignette_pane(packed, SCREEN_W, SCREEN_H, SCREEN_W);
-  vignette_pane(padded, SCREEN_W, SCREEN_H, SCREEN_W + PAD);
-  for (int y = 0; y < SCREEN_H; y++) {
-    TEST_ASSERT_EQUAL_MEMORY(&packed[y * SCREEN_W], &padded[y * (SCREEN_W + PAD)], SCREEN_W);
-  }
-}
-
-void test_crt_strike_last_frame_should_equal_the_next_normal_frame(void) {
-  // At zero amplitude nothing displaces, fringes or stripes a pixel, so the
-  // strike's last frame is the idle frame over the whole raster.
-  static uint8_t normal[SCREEN_W * SCREEN_H];
-  s_active_theme = &s_theme_shadow;
-  fill_test_frame(17);
-  memcpy(normal, mock_framebuffer, sizeof(normal));
-  crt_apply_framebuffer_passes(normal, SCREEN_W, SCREEN_H, SCREEN_W, CRT_FLASH_IDLE, true, true);
-  crt_apply_framebuffer_passes(mock_framebuffer, SCREEN_W, SCREEN_H, SCREEN_W, CRT_FLASH_PHASES - 1,
-                               true, true);
-  TEST_ASSERT_EQUAL_MEMORY(normal, mock_framebuffer, sizeof(normal));
-}
-
-void test_crt_pane_should_not_darken_without_curvature(void) {
-  s_settings_crt_curvature = 0;
-  memset(mock_framebuffer, 0xFF, sizeof(mock_framebuffer));
-  crt_apply_framebuffer_passes(mock_framebuffer, SCREEN_W, SCREEN_H, SCREEN_W, CRT_FLASH_IDLE, true,
-                               false);
-  TEST_ASSERT_EQUAL_HEX8(0xFF, mock_framebuffer[113 * SCREEN_W + 4]);
-  TEST_ASSERT_EQUAL_HEX8(0xFF, mock_framebuffer[4 * SCREEN_W + 100]);
-}
-
-void test_canvas_should_leave_the_framebuffer_to_the_crt_while_it_paints(void) {
-  s_settings_crt_curvature = 1;
+void test_canvas_should_blit_the_cached_scene(void) {
+  static uint8_t staged[SCREEN_W * SCREEN_H];
   fill_test_frame(5);
+  memcpy(staged, mock_framebuffer, sizeof(staged));
   stage_scene();
   memset(mock_framebuffer, 0x5A, sizeof(mock_framebuffer));
   int fills = mock_fill_rect_count;
   int captures = mock_fb_capture_count;
   canvas_update_proc(NULL, s_fake_ctx);
   TEST_ASSERT_EQUAL_INT(fills, mock_fill_rect_count);
-  TEST_ASSERT_EQUAL_INT(captures, mock_fb_capture_count);
-  TEST_ASSERT_EQUAL_HEX8(0x5A, mock_framebuffer[0]);
-
-  // A strike alone makes the layer paint, too.
-  s_settings_crt_curvature = 0;
-  s_settings_crt_degauss = 1;
-  s_flash_phase = 3;
-  canvas_update_proc(NULL, s_fake_ctx);
-  TEST_ASSERT_EQUAL_INT(captures, mock_fb_capture_count);
-  TEST_ASSERT_EQUAL_HEX8(0x5A, mock_framebuffer[0]);
-}
-
-void test_canvas_should_blit_the_scene_when_the_crt_does_not_paint(void) {
-  static uint8_t staged[SCREEN_W * SCREEN_H];
-  // CRT off, then a degauss-only face between strikes.
-  for (int degauss = 0; degauss < 2; degauss++) {
-    s_settings_crt_degauss = degauss;
-    fill_test_frame(5);
-    memcpy(staged, mock_framebuffer, sizeof(staged));
-    stage_scene();
-    memset(mock_framebuffer, 0x5A, sizeof(mock_framebuffer));
-    int fills = mock_fill_rect_count;
-    int captures = mock_fb_capture_count;
-    canvas_update_proc(NULL, s_fake_ctx);
-    TEST_ASSERT_EQUAL_INT(fills, mock_fill_rect_count);
-    TEST_ASSERT_EQUAL_INT(captures + 1, mock_fb_capture_count);
-    TEST_ASSERT_EQUAL_MEMORY(staged, mock_framebuffer, sizeof(staged));
-  }
-}
-
-void test_crt_should_bake_the_scene_once_and_write_every_frame_from_it(void) {
-  static uint8_t raw[SCREEN_W * SCREEN_H];
-  static uint8_t expected[SCREEN_W * SCREEN_H];
-  static uint8_t baked[SCREEN_W * SCREEN_H];
-  s_active_theme = &s_theme_shadow;
-  s_settings_crt_aberration = 1;
-  s_settings_crt_curvature = 1;
-  fill_test_frame(3);
-  memcpy(raw, mock_framebuffer, sizeof(raw));
-  memcpy(expected, raw, sizeof(expected));
-  crt_apply_framebuffer_passes(expected, SCREEN_W, SCREEN_H, SCREEN_W, CRT_FLASH_IDLE, true, true);
-  stage_scene();
-  TEST_ASSERT_FALSE(canvas_scene_baked());
-  TEST_ASSERT_EQUAL_PTR(s_scene_cache, canvas_scene());
-
-  crt_update_proc(NULL, s_fake_ctx);
-  TEST_ASSERT_TRUE(canvas_scene_baked());
-  TEST_ASSERT_TRUE(memcmp(raw, s_scene_cache, sizeof(raw)) != 0);
-  TEST_ASSERT_EQUAL_MEMORY(expected, mock_framebuffer, sizeof(expected));
-
-  // The next frame reads the cache as it is and leaves it alone.
-  memcpy(baked, s_scene_cache, sizeof(baked));
-  memset(mock_framebuffer, 0x5A, sizeof(mock_framebuffer));
-  crt_update_proc(NULL, s_fake_ctx);
-  TEST_ASSERT_EQUAL_MEMORY(baked, s_scene_cache, sizeof(baked));
-  TEST_ASSERT_EQUAL_MEMORY(expected, mock_framebuffer, sizeof(expected));
-}
-
-void test_crt_should_leave_the_frame_raw_without_a_scene_cache(void) {
-  static uint8_t raw[SCREEN_W * SCREEN_H];
-  s_settings_crt_curvature = 1;
-  fill_test_frame(3);
-  memcpy(raw, mock_framebuffer, sizeof(raw));
-  TEST_ASSERT_NULL(canvas_scene());
-  crt_update_proc(NULL, s_fake_ctx);
-  TEST_ASSERT_EQUAL_MEMORY(raw, mock_framebuffer, sizeof(raw));
-  TEST_ASSERT_EQUAL_INT(mock_fb_capture_count, mock_fb_release_count);
-}
-
-void test_crt_setting_change_should_drop_the_baked_scene_and_repaint_the_canvas(void) {
-  s_settings_crt_curvature = 1;
-  s_canvas_layer = layer_create(GRect(0, 0, 200, 228));
-  fill_test_frame(3);
-  stage_scene();
-  crt_update_proc(NULL, s_fake_ctx);
-  TEST_ASSERT_TRUE(canvas_scene_baked());
-
-  s_settings_crt_curvature = 0;
-  mock_mark_dirty_count = 0;
-  crt_apply_setting_change();
-  TEST_ASSERT_FALSE(s_scene_cache_valid);
-  TEST_ASSERT_FALSE(canvas_scene_baked());
-  TEST_ASSERT_NULL(canvas_scene());
-  TEST_ASSERT_TRUE(mock_mark_dirty_count > 0);
-
-  // Nothing paints over the canvas now, which draws the scene afresh rather
-  // than blitting what the bake left.
-  int fills = mock_fill_rect_count;
-  canvas_update_proc(NULL, s_fake_ctx);
-  TEST_ASSERT_TRUE(mock_fill_rect_count > fills);
-}
-
-void test_crt_snapshot_change_mid_strike_should_bake_the_new_scene_and_continue(void) {
-  static uint8_t second[SCREEN_W * SCREEN_H];
-  static uint8_t curved[SCREEN_W * SCREEN_H];
-  s_settings_crt_curvature = 1;
-  crt_strike_begin();
-  request_ui_redraw();  // the face as it stands is what the gate has shown
-  fill_test_frame(1);
-  stage_scene();
-  crt_update_proc(NULL, s_fake_ctx);
-  crt_strike_advance_to(4);
-  TEST_ASSERT_TRUE(canvas_scene_baked());
-
-  strcpy(s_time_text, "12:34");
-  request_ui_redraw();
-  TEST_ASSERT_FALSE(s_scene_cache_valid);
-  fill_test_frame(2);
-  memcpy(second, mock_framebuffer, sizeof(second));
-  curve_reference(curved, second);
-  canvas_update_proc(NULL, s_fake_ctx);  // the new scene, drawn live
-  crt_update_proc(NULL, s_fake_ctx);
-  TEST_ASSERT_EQUAL_INT(4, s_flash_phase);
-  TEST_ASSERT_TRUE(canvas_scene_baked());
-  TEST_ASSERT_EQUAL_MEMORY(curved, s_scene_cache, sizeof(curved));
-  // The frame is phase 4 gathered from the new scene, not from the old one.
-  static uint8_t expect[SCREEN_W * SCREEN_H];
-  crt_render_frame(expect, SCREEN_W, SCREEN_H, SCREEN_W, curved, 4, true);
-  TEST_ASSERT_EQUAL_MEMORY(expect, mock_framebuffer, sizeof(expect));
-
-  mock_timer_callback(NULL);
-  crt_update_proc(NULL, s_fake_ctx);
-  TEST_ASSERT_EQUAL_INT(5, s_flash_phase);
-  TEST_ASSERT_EQUAL_MEMORY(curved, s_scene_cache, sizeof(curved));
-}
-
-void test_crt_setting_push_should_redraw_the_overlay(void) {
-  s_crt_layer = layer_create(GRect(0, 0, 200, 228));
-  mock_dict_reset();
-  mock_dict_add_int(MESSAGE_KEY_SETTINGS_CRT_DEGAUSS, 1);
-  mock_mark_dirty_count = 0;
-
-  inbox_received_callback(NULL, NULL);
-
-  TEST_ASSERT_EQUAL_INT(1, s_settings_crt_degauss);
-  TEST_ASSERT_EQUAL_INT(1, persist_read_int(PERSIST_KEY_SETTINGS_CRT_DEGAUSS));
-  TEST_ASSERT_TRUE(mock_mark_dirty_count > 0);
-
-  // A repeat push with the same value keeps the overlay paint budget flat.
-  mock_mark_dirty_count = 0;
-  inbox_received_callback(NULL, NULL);
-  TEST_ASSERT_EQUAL_INT(0, mock_mark_dirty_count);
-}
-
-void test_crt_sound_should_play_at_the_configured_volume_and_stay_silent_at_zero(void) {
-  s_settings_crt_degauss = 1;
-  crt_app_focus_did_handler(true);
-
-  s_settings_degauss_volume = 25;
-  crt_play_strike_sound();
-  TEST_ASSERT_EQUAL_INT(1, mock_speaker_play_tracks_count);
-  TEST_ASSERT_EQUAL_UINT8(25, mock_speaker_last_volume);
-
-  s_settings_degauss_volume = 250;  // settings write arbitrary ints
-  crt_play_strike_sound();
-  TEST_ASSERT_EQUAL_UINT8(100, mock_speaker_last_volume);
-
-  s_settings_degauss_volume = 0;
-  crt_play_strike_sound();
-  TEST_ASSERT_EQUAL_INT(2, mock_speaker_play_tracks_count);
-
-  s_settings_degauss_volume = 50;
-  s_settings_crt_degauss = 0;  // the volume is moot without the strike
-  crt_play_strike_sound();
-  TEST_ASSERT_EQUAL_INT(2, mock_speaker_play_tracks_count);
-}
-
-void test_crt_degauss_off_should_end_a_strike_but_keep_the_other_effects(void) {
-  s_settings_crt_curvature = 1;
-  s_settings_crt_degauss = 1;
-  crt_app_focus_did_handler(true);
-  s_crt_layer = layer_create(GRect(0, 0, 200, 228));
-  crt_wake_by_shake();
-  crt_update_proc(NULL, s_fake_ctx);
-  TEST_ASSERT_NOT_EQUAL(CRT_FLASH_IDLE, s_flash_phase);
-
-  s_settings_crt_degauss = 0;
-  static char fake_window;
-  s_main_window = (Window*)&fake_window;
-  mock_window_set_bg_count = 0;
-  crt_apply_setting_change();
-  TEST_ASSERT_EQUAL_INT(CRT_FLASH_IDLE, s_flash_phase);
-  TEST_ASSERT_NULL(s_flash_timer);
-  TEST_ASSERT_EQUAL_INT(0, mock_window_set_bg_count);  // curvature still paints
-
-  s_settings_crt_curvature = 0;
-  crt_apply_setting_change();
-  TEST_ASSERT_TRUE(mock_window_set_bg_count > 0);  // the last effect off erases
-}
-
-void test_crt_overlay_should_capture_only_while_something_paints(void) {
-  s_active_theme = &s_theme_shadow;
-  crt_app_focus_did_handler(true);
-
-  s_settings_crt_degauss = 1;  // between strikes a degauss-only face is left alone
-  crt_update_proc(NULL, s_fake_ctx);
-  TEST_ASSERT_EQUAL_INT(0, mock_fb_capture_count);
-
-  crt_wake_by_shake();  // the strike starts after the wake frame...
-  crt_update_proc(NULL, s_fake_ctx);
-  TEST_ASSERT_EQUAL_INT(0, mock_fb_capture_count);
-  TEST_ASSERT_EQUAL_INT(0, s_flash_phase);
-  crt_update_proc(NULL, s_fake_ctx);  // ...and every frame of it paints
-  TEST_ASSERT_EQUAL_INT(1, mock_fb_capture_count);
-
-  s_settings_crt_degauss = 0;
-  crt_apply_setting_change();
-  s_settings_crt_aberration = 1;
-  crt_update_proc(NULL, s_fake_ctx);
-  TEST_ASSERT_EQUAL_INT(2, mock_fb_capture_count);
-
-  s_settings_crt_aberration = 0;
-  s_settings_crt_curvature = 1;
-  crt_update_proc(NULL, s_fake_ctx);
-  TEST_ASSERT_EQUAL_INT(3, mock_fb_capture_count);
-}
-
-void test_crt_backlight_should_strike_only_with_the_degauss_effect(void) {
-  s_settings_crt_aberration = 1;
-  s_settings_crt_curvature = 1;
-  crt_app_focus_did_handler(true);
-  crt_wake_by_shake();
-  TEST_ASSERT_FALSE(s_strike_pending);
-
-  s_settings_crt_degauss = 1;
-  crt_wake_by_shake();
-  TEST_ASSERT_TRUE(s_strike_pending);
-}
-
-void test_crt_toggle_off_should_force_a_full_repaint(void) {
-  // The shader's pixels live in the shared framebuffer; marking only the
-  // overlay dirty would leave them standing until the next minute render.
-  // Toggling off re-applies the window background, dirtying the whole tree.
-  // The mock's window_create returns NULL; the branch under test needs a
-  // non-null window.
-  static char fake_window;
-  s_main_window = (Window*)&fake_window;
-  s_settings_crt_degauss = 1;
-  mock_window_set_bg_count = 0;
-  crt_apply_setting_change();
-  TEST_ASSERT_EQUAL_INT(0, mock_window_set_bg_count);  // on: overlay mark only
-
-  mock_dict_reset();
-  mock_dict_add_int(MESSAGE_KEY_SETTINGS_CRT_DEGAUSS, 0);
-  inbox_received_callback(NULL, NULL);
-  TEST_ASSERT_EQUAL_INT(0, s_settings_crt_degauss);
-  TEST_ASSERT_EQUAL_INT(CRT_FLASH_IDLE, s_flash_phase);
-  TEST_ASSERT_TRUE(mock_window_set_bg_count > 0);
-}
-
-void test_crt_toggle_off_mid_strike_should_cancel_the_chain(void) {
-  // Toggle off mid-strike: the pending tick must be cancelled — otherwise the
-  // chain re-arms from IDLE (phase −1 → 0) and runs a full strike
-  // nobody triggered, dirtying the layer each frame.
-  s_settings_crt_degauss = 1;
-  crt_app_focus_did_handler(true);
-  s_crt_layer = layer_create(GRect(0, 0, 200, 228));
-  crt_wake_by_shake();                // primes the strike
-  crt_update_proc(NULL, s_fake_ctx);  // wake frame lands → chain armed
-  crt_fire_strike_start();
-  mock_timer_callback(NULL);  // advance one tick for realism
-  int cancel_before = mock_timer_cancel_count;
-
-  s_settings_crt_degauss = 0;
-  crt_apply_setting_change();
-
-  TEST_ASSERT_EQUAL_INT(CRT_FLASH_IDLE, s_flash_phase);
-  TEST_ASSERT_EQUAL_INT(cancel_before + 1, mock_timer_cancel_count);
-  TEST_ASSERT_NULL(s_flash_timer);
+  TEST_ASSERT_EQUAL_INT(captures + 1, mock_fb_capture_count);
+  TEST_ASSERT_EQUAL_MEMORY(staged, mock_framebuffer, sizeof(staged));
 }
 
 // -----------------------------------------------------------------------------
@@ -3624,33 +2325,23 @@ void test_refresh_state_should_format_the_clock_after_window_unload(void) {
 void test_window_unload_should_drop_the_layer_handles_and_the_unobstructed_subscription(void) {
   main_window_load(NULL);
   TEST_ASSERT_NOT_NULL(s_canvas_layer);
-  TEST_ASSERT_NOT_NULL(s_crt_layer);
   Layer* canvas_layer = s_canvas_layer;
-  Layer* crt_layer = s_crt_layer;
   main_window_unload(NULL);
-  TEST_ASSERT_EQUAL_INT(2, mock_layer_destroy_count);
-  TEST_ASSERT_EQUAL_PTR(crt_layer, mock_layer_destroyed[0]);
-  TEST_ASSERT_EQUAL_PTR(canvas_layer, mock_layer_destroyed[1]);
+  TEST_ASSERT_EQUAL_INT(1, mock_layer_destroy_count);
+  TEST_ASSERT_EQUAL_PTR(canvas_layer, mock_layer_destroyed[0]);
   TEST_ASSERT_NULL(s_canvas_layer);
-  TEST_ASSERT_NULL(s_crt_layer);
   TEST_ASSERT_EQUAL_INT(1, mock_unobstructed_unsubscribe_count);
 }
 
 void test_deinit_should_release_every_service_init_subscribed(void) {
-  s_settings_crt_degauss = 1;
   s_complication_slots[1].source = DATA_SOURCE_BATTERY;
   init();
   TEST_ASSERT_EQUAL_INT(1, mock_battery_subscribe_count);
-  TEST_ASSERT_EQUAL_INT(1, mock_backlight_subscribe_count);
-  TEST_ASSERT_EQUAL_INT(1, mock_accel_tap_subscribe_count);
   deinit();
   TEST_ASSERT_EQUAL_INT(mock_tick_subscribe_count, mock_tick_unsubscribe_count);
   TEST_ASSERT_EQUAL_INT(mock_battery_subscribe_count, mock_battery_unsubscribe_count);
   TEST_ASSERT_EQUAL_INT(mock_connection_subscribe_count, mock_connection_unsubscribe_count);
   TEST_ASSERT_EQUAL_INT(mock_health_subscribe_count, mock_health_unsubscribe_count);
-  TEST_ASSERT_EQUAL_INT(mock_backlight_subscribe_count, mock_backlight_unsubscribe_count);
-  TEST_ASSERT_EQUAL_INT(mock_accel_tap_subscribe_count, mock_accel_tap_unsubscribe_count);
-  TEST_ASSERT_EQUAL_INT(1, mock_app_focus_unsubscribe_count);
 }
 
 void test_steps_should_switch_to_the_k_form_at_ten_thousand(void) {
@@ -4227,7 +2918,6 @@ int main(void) {
   RUN_TEST(test_every_theme_should_only_use_dos_palette_colors);
   RUN_TEST(test_navigator_should_take_dos_navigators_header_and_info_colors);
   RUN_TEST(test_amber_should_keep_its_tiers_on_its_glowing_ground);
-  RUN_TEST(test_theme_ground_level_should_give_level_1_tinted_field);
   RUN_TEST(test_format_date_string_should_render_every_body);
   RUN_TEST(test_every_date_combination_should_fit_its_window);
   RUN_TEST(test_date_strip_dow_should_drop_the_weekday_and_its_space);
@@ -4255,12 +2945,6 @@ int main(void) {
   RUN_TEST(test_undisplayed_health_metrics_should_read_as_no_data);
   RUN_TEST(test_inbox_should_parse_slot_assignments);
   RUN_TEST(test_inbox_should_parse_the_newer_settings_and_centre_slot);
-  RUN_TEST(test_inbox_should_parse_and_persist_the_crt_effect_settings);
-  RUN_TEST(test_load_settings_should_migrate_the_old_crt_switch_to_all_three_effects);
-  RUN_TEST(test_load_settings_should_migrate_an_off_crt_switch_as_all_off);
-  RUN_TEST(test_load_settings_migration_should_not_override_the_new_effect_keys);
-  RUN_TEST(test_load_settings_should_migrate_the_old_degauss_sound_to_a_volume);
-  RUN_TEST(test_load_settings_should_migrate_the_old_chime_switch_into_the_volume);
   RUN_TEST(test_inbox_should_parse_and_persist_chime_volume_setting);
   RUN_TEST(test_refresh_state_should_reformat_the_date_when_settings_change);
   RUN_TEST(test_refresh_state_should_keep_date_output_when_nothing_changes);
@@ -4279,14 +2963,10 @@ int main(void) {
   RUN_TEST(test_settings_message_should_not_rewrite_unchanged_keys);
   RUN_TEST(test_init_should_send_nothing_to_the_phone);
   RUN_TEST(test_init_should_subscribe_only_what_the_default_layout_uses);
-  RUN_TEST(test_init_should_subscribe_the_crt_services_when_degauss_is_on);
-  RUN_TEST(test_init_should_not_subscribe_the_crt_services_for_effects_without_a_strike);
   RUN_TEST(test_init_should_subscribe_the_battery_when_a_slot_shows_it);
-  RUN_TEST(test_turning_the_crt_on_mid_run_should_subscribe_and_let_the_next_wake_strike);
-  RUN_TEST(test_turning_the_crt_off_should_unsubscribe_and_drop_a_pending_strike);
   RUN_TEST(test_removing_every_health_slot_should_unsubscribe_health);
   RUN_TEST(test_adding_a_battery_slot_should_subscribe_and_show_the_current_level);
-  RUN_TEST(test_wanted_subscriptions_should_follow_slots_and_settings);
+  RUN_TEST(test_wanted_subscriptions_should_follow_the_slots);
   RUN_TEST(test_init_should_register_appmessage_handlers);
   RUN_TEST(test_window_load_should_subscribe_unobstructed_area);
   RUN_TEST(test_tuple_get_int_should_parse_every_wire_width);
@@ -4312,62 +2992,7 @@ int main(void) {
   RUN_TEST(test_plugin_window_should_accent_its_unit_like_the_built_in_windows);
   RUN_TEST(test_plugin_window_should_draw_a_bar_only_where_it_has_room);
   RUN_TEST(test_plugin_entry_change_should_pass_the_redraw_gate);
-  RUN_TEST(test_crt_should_not_capture_the_framebuffer_while_disabled);
-  RUN_TEST(test_crt_text_boxes_should_not_move_with_quick_view);
-  RUN_TEST(test_crt_sound_should_play_only_when_enabled_and_unmuted);
-  RUN_TEST(test_crt_strike_should_not_prime_before_the_first_did_focus);
-  RUN_TEST(test_crt_strike_should_prime_after_the_first_did_focus);
-  RUN_TEST(test_crt_strike_should_ignore_backlight_while_the_face_is_covered);
-  RUN_TEST(test_crt_strike_should_eat_the_dismissals_backlight);
-  RUN_TEST(test_crt_strike_should_fire_on_the_backlight_after_the_dismissal);
-  RUN_TEST(test_crt_strike_should_keep_the_one_shot_through_a_covered_backlight);
-  RUN_TEST(test_crt_strike_should_drop_the_one_shot_once_the_backlight_goes_off_in_view);
-  RUN_TEST(test_crt_strike_should_ignore_backlight_while_quick_view_is_up);
-  RUN_TEST(test_crt_strike_should_not_spend_the_one_shot_on_a_quick_view_backlight);
-  RUN_TEST(test_crt_strike_should_expire_the_one_shot_after_the_grace_window);
-  RUN_TEST(test_crt_strike_should_cancel_a_pending_grace_when_a_new_cover_arrives);
-  RUN_TEST(test_crt_deinit_should_cancel_the_strike_and_drop_the_layer);
-  RUN_TEST(test_crt_cover_should_not_eat_a_strike_while_the_effect_is_off);
-  RUN_TEST(test_crt_shake_should_prime_the_backlight_wake_at_once);
-  RUN_TEST(test_crt_button_wake_should_strike_only_after_the_delay);
-  RUN_TEST(test_crt_button_wake_should_die_with_the_face);
-  RUN_TEST(test_crt_button_wake_should_not_strike_once_a_cover_arrives);
-  RUN_TEST(test_crt_button_wake_should_not_strike_once_quick_view_is_up);
-  RUN_TEST(test_crt_button_wake_should_not_strike_once_degauss_is_off);
-  RUN_TEST(test_crt_button_wake_should_end_with_the_backlight);
-  RUN_TEST(test_crt_button_wake_should_restart_its_delay_on_a_new_wake);
-  RUN_TEST(test_crt_shake_should_expire_so_a_later_button_wake_waits);
-  RUN_TEST(test_crt_backlight_off_should_clear_the_shake);
-  RUN_TEST(test_crt_shake_should_rearm_its_expiry);
-  RUN_TEST(test_crt_deinit_should_clear_the_shake);
-  RUN_TEST(test_crt_setting_change_should_disarm_a_pending_cover_suppression);
-  RUN_TEST(test_crt_pass_should_follow_the_row_stride);
-  RUN_TEST(test_crt_flash_should_need_backlight_on_and_the_toggle);
-  RUN_TEST(test_crt_setting_push_should_redraw_the_overlay);
-  RUN_TEST(test_crt_sound_should_play_at_the_configured_volume_and_stay_silent_at_zero);
-  RUN_TEST(test_crt_degauss_off_should_end_a_strike_but_keep_the_other_effects);
-  RUN_TEST(test_crt_overlay_should_capture_only_while_something_paints);
-  RUN_TEST(test_crt_backlight_should_strike_only_with_the_degauss_effect);
-  RUN_TEST(test_crt_toggle_off_should_force_a_full_repaint);
-  RUN_TEST(test_crt_toggle_off_mid_strike_should_cancel_the_chain);
-  RUN_TEST(test_crt_strike_should_draw_phase_zero_after_the_wake_frame);
-  RUN_TEST(test_crt_strike_should_be_black_beyond_the_raster);
-  RUN_TEST(test_crt_strike_should_leave_the_frame_alone_at_zero_amplitude);
-  RUN_TEST(test_crt_strike_start_should_do_nothing_once_the_chain_is_killed);
-  RUN_TEST(test_crt_strike_should_write_every_pixel_from_the_scene);
-  RUN_TEST(test_crt_rigid_zones_should_be_ordered_and_bounded);
-  RUN_TEST(test_crt_pane_tabled_should_match_the_computed_pane_byte_for_byte);
-  RUN_TEST(test_crt_pane_table_should_rebuild_on_a_theme_curve_change);
-  RUN_TEST(test_crt_pane_should_follow_the_row_stride);
-  RUN_TEST(test_crt_strike_last_frame_should_equal_the_next_normal_frame);
-  RUN_TEST(test_canvas_should_leave_the_framebuffer_to_the_crt_while_it_paints);
-  RUN_TEST(test_canvas_should_blit_the_scene_when_the_crt_does_not_paint);
-  RUN_TEST(test_crt_should_bake_the_scene_once_and_write_every_frame_from_it);
-  RUN_TEST(test_crt_should_leave_the_frame_raw_without_a_scene_cache);
-  RUN_TEST(test_crt_setting_change_should_drop_the_baked_scene_and_repaint_the_canvas);
-  RUN_TEST(test_crt_snapshot_change_mid_strike_should_bake_the_new_scene_and_continue);
-  RUN_TEST(test_crt_pane_should_not_darken_without_curvature);
-  RUN_TEST(test_crt_strike_should_not_vignette_without_curvature);
+  RUN_TEST(test_canvas_should_blit_the_cached_scene);
   RUN_TEST(test_inbox_should_empty_a_slot_assigned_a_source_without_a_spec);
   RUN_TEST(test_load_settings_should_empty_a_persisted_source_without_a_spec);
   RUN_TEST(test_health_handler_should_do_nothing_when_no_visible_slot_shows_health);

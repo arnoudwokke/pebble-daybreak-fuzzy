@@ -32,8 +32,7 @@ const WatchTheme s_theme_shadow = {.center_bg = GColorBlack,
 // palette NC used for its own menus. On a light ground everything drawn as text
 // has to be a low-intensity color to stay legible, brown standing in as the
 // palette's dark yellow (CGA has none), and status_ink flips to white to clear
-// those fills. Brown's 2:1 red-to-green is why crt.c holds a hue's channels
-// together through the falloff: dimmed per channel it lands on the alarm red.
+// those fills.
 // Turbo Vision highlighted hotkeys with 0x7E, yellow on grey — too faint to
 // read on a watch, so the mark takes the dark red instead.
 const WatchTheme s_theme_dialog = {.center_bg = GColorLightGray,
@@ -75,14 +74,6 @@ const WatchTheme s_theme_amber = {.center_bg = GColorBulgarianRose,
                                   .status_green = GColorScreaminGreen,
                                   .status_yellow = GColorIcterine,
                                   .status_red = GColorMelon};
-
-uint8_t theme_ground_level(const WatchTheme* t) {
-  if (gcolor_equal(t->center_bg, GColorLightGray)) return 2;
-  if (gcolor_equal(t->center_bg, GColorDarkGray)) return 1;
-  // Not grey, but a level-1 field all the same: (1,0,0) takes the same curve.
-  if (gcolor_equal(t->center_bg, GColorBulgarianRose)) return 1;
-  return 0;
-}
 
 const WatchTheme* determine_theme(int theme_setting) {
   switch (theme_setting) {

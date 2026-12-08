@@ -90,15 +90,6 @@ extern int s_settings_night_theme;  // 0 = off, else a theme setting value
 extern int s_settings_date_format;
 extern int s_settings_short_date_format;
 extern int s_settings_dow_position;
-// The CRT overlay's effects, each its own switch (1 = on); visual only — they
-// never change what any slot monitors. Aberration is the RGB fringing;
-// curvature bends the picture and darkens the corners; degauss is the strike
-// at backlight-on, which always shows its own fringing and wobble.
-extern int s_settings_crt_aberration;
-extern int s_settings_crt_curvature;
-extern int s_settings_crt_degauss;
-// The degauss strike's sound, 0-100; 0 = silent. Needs the strike itself on.
-extern int s_settings_degauss_volume;
 // The hourly POST beep, 0-100; 0 = off.
 extern int s_settings_chime_volume;
 

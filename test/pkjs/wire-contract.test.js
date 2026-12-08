@@ -55,10 +55,6 @@ const EXPECTED_PERSIST = new Map([
   ['SETTINGS_DATE_FORMAT', 'PERSIST_KEY_SETTINGS_DATE_FORMAT'],
   ['SETTINGS_SHORT_DATE_FORMAT', 'PERSIST_KEY_SETTINGS_SHORT_DATE'],
   ['SETTINGS_DOW_POSITION', 'PERSIST_KEY_SETTINGS_DOW'],
-  ['SETTINGS_CRT_ABERRATION', 'PERSIST_KEY_SETTINGS_CRT_ABERRATION'],
-  ['SETTINGS_CRT_CURVATURE', 'PERSIST_KEY_SETTINGS_CRT_CURVATURE'],
-  ['SETTINGS_CRT_DEGAUSS', 'PERSIST_KEY_SETTINGS_CRT_DEGAUSS'],
-  ['SETTINGS_DEGAUSS_VOLUME', 'PERSIST_KEY_SETTINGS_DEGAUSS_VOLUME'],
   ['SETTINGS_CHIME_VOLUME', 'PERSIST_KEY_SETTINGS_CHIME_VOLUME'],
   ['SLOT_1', 'PERSIST_KEY_SLOT_1'],
   ['SLOT_2', 'PERSIST_KEY_SLOT_2'],
@@ -104,19 +100,6 @@ test('persist values are unique and every pinned key is defined', () => {
   assert.equal(new Set(values).size, values.length, 'PERSIST_KEY values must never collide');
   for (const name of EXPECTED_PERSIST.values()) {
     assert.ok(defs.has(name), `${name} is pinned but never defined`);
-  }
-});
-
-test('the retired CRT, sound and chime switch keys stay reserved for the migration', () => {
-  const header = readRepoFile('src/c/messaging.h');
-  assert.match(header, /^#define PERSIST_KEY_LEGACY_CRT 1034$/m);
-  assert.match(header, /^#define PERSIST_KEY_LEGACY_CRT_SOUND 1035$/m);
-  assert.match(header, /^#define PERSIST_KEY_LEGACY_HOURLY_CHIME 1036$/m);
-  const live = new Set(EXPECTED_PERSIST.values());
-  for (const name
-           of ['PERSIST_KEY_LEGACY_CRT', 'PERSIST_KEY_LEGACY_CRT_SOUND',
-               'PERSIST_KEY_LEGACY_HOURLY_CHIME']) {
-    assert.ok(!live.has(name), `${name} is retired and must not back a setting`);
   }
 });
 
@@ -228,19 +211,6 @@ test('every settings select or radiogroup offers exactly the pinned value ↔ la
   }
 });
 
-test('the on/off settings are toggles that default to off', () => {
-  const toggles = [];
-  for (const section of config) {
-    for (const item of section.items || []) {
-      if (item.type === 'toggle') toggles.push(item);
-    }
-  }
-  assert.deepEqual(
-      toggles.map(t => t.messageKey).sort(),
-      ['SETTINGS_CRT_ABERRATION', 'SETTINGS_CRT_CURVATURE', 'SETTINGS_CRT_DEGAUSS']);
-  for (const t of toggles) assert.strictEqual(t.defaultValue, false, t.messageKey);
-});
-
 test('the volume settings are 0-100 sliders with the pinned defaults', () => {
   const sliders = {};
   for (const section of config) {
@@ -248,9 +218,8 @@ test('the volume settings are 0-100 sliders with the pinned defaults', () => {
       if (item.type === 'slider') sliders[item.messageKey] = item;
     }
   }
-  assert.deepEqual(
-      Object.keys(sliders).sort(), ['SETTINGS_CHIME_VOLUME', 'SETTINGS_DEGAUSS_VOLUME']);
-  for (const [key, def] of [['SETTINGS_DEGAUSS_VOLUME', 10], ['SETTINGS_CHIME_VOLUME', 0]]) {
+  assert.deepEqual(Object.keys(sliders), ['SETTINGS_CHIME_VOLUME']);
+  for (const [key, def] of [['SETTINGS_CHIME_VOLUME', 0]]) {
     const {min, max, step, defaultValue} = sliders[key];
     assert.deepEqual(
         {min, max, step, defaultValue}, {min: 0, max: 100, step: 1, defaultValue: def}, key);

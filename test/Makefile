@@ -8,9 +8,8 @@ SRCS = test_watchface.c pebble_mock.c unity/src/unity.c
 # Hosts that build the app as one translation unit by #including src/c/*.c.
 # Every such file must include every module, and the TU-include gate below
 # checks each of them: a module missing from test_watchface.c ships firmware-
-# wide with zero host coverage, and one missing from a tool breaks its link —
-# which `make test` would not otherwise notice, since it never builds them.
-TU_HOSTS = test_watchface.c vignette_ramp.c
+# wide with zero host coverage.
+TU_HOSTS = test_watchface.c
 
 # State globals the reset-mirror lint must not find by name in
 # reset_all_state(), each with its reason (none at present).
@@ -18,29 +17,17 @@ RESET_LINT_EXEMPT =
 
 all: $(TARGET)
 
-.PHONY: all test ramp clean
+.PHONY: all test clean
 
 # test_watchface.c #includes the app sources directly, so they are build
 # inputs too.
 $(TARGET): $(SRCS) $(wildcard ../src/c/*.c ../src/c/*.h) pebble.h
 	$(CC) $(CFLAGS) $(SRCS) -o $(TARGET)
 
-# The vignette measuring tool (test/vignette_ramp.c). Same host build as the
-# suite, minus the sanitizers — it is an instrument, not a test. Unity comes
-# along because pebble_mock.c asserts through it.
-vignette_ramp: vignette_ramp.c pebble_mock.c unity/src/unity.c \
-               $(wildcard ../src/c/*.c ../src/c/*.h) pebble.h
-	$(CC) -Wall -Wextra -Werror -I. -I./unity/src -g -DTEST_ENV \
-	      vignette_ramp.c pebble_mock.c unity/src/unity.c -o vignette_ramp
-
-ramp: vignette_ramp
-	./vignette_ramp
-
 clean:
-	rm -f $(TARGET) vignette_ramp
+	rm -f $(TARGET)
 
-# vignette_ramp builds first so API drift under it fails here. Three guards
-# before the binary runs: the registered-runner set (every defined
+# Three guards before the binary runs: the registered-runner set (every defined
 # test is registered, and the reverse),
 # the TU-include gate, and the reset-mirror lint (every writable s_* state global defined
 # at file scope in src/c must be restored by reset_all_state(), or it leaks
@@ -48,7 +35,7 @@ clean:
 # so they resolve by hand: the wire-table sentinel walk (only the globals
 # targeted by messaging.c's s_settings_fields),
 # set_slots() (s_complication_slots), and reset_ui_snapshot() (s_shown_ui).
-test: $(TARGET) vignette_ramp
+test: $(TARGET)
 	@defined=$$(mktemp); runner=$$(mktemp); \
 	sed -n 's/^void \(test_[a-zA-Z0-9_]*\)(void).*/\1/p' test_watchface.c | sort > $$defined; \
 	tr -d '\n' < test_watchface.c | grep -oE 'RUN_TEST\( *test_[a-zA-Z0-9_]*' \

@@ -5,14 +5,12 @@
 #include "theme.h"
 #include "drawing.h"
 #include "messaging.h"
-#include "crt.h"
 #include "chime.h"
 
 // The window and the canvas everything draws on — owned here,
 // with lifecycle. drawing.c/the drawers read the handles via drawing.h/main.h.
 Window* s_main_window = NULL;
 Layer* s_canvas_layer = NULL;
-Layer* s_crt_layer = NULL;
 
 // Two baked sizes of the same VGA 8x16 bitmap TTF, loaded once at init.
 static GFont s_vga_16;
@@ -251,22 +249,17 @@ static void health_handler(HealthEventType event, void* context) {
 typedef struct {
   bool battery;  // a slot shows the battery
   bool health;   // a slot shows a health metric
-  bool crt;      // the degauss strike's shake, backlight and app focus gate
 } SubscriptionSet;
 
 static SubscriptionSet s_subscribed;
 
 static SubscriptionSet wanted_subscriptions(void) {
   return (SubscriptionSet){.battery = any_slot_backed_by(DATA_SOURCE_BATTERY),
-                           .health = any_slot_shows_health(),
-                           .crt = s_settings_crt_degauss != 0};
+                           .health = any_slot_shows_health()};
 }
 
 // Subscribes and unsubscribes only the services whose want changed.
-// `running` is false at launch, where focus still arrives through
-// did_focus; a degauss turned on mid-run has no such event coming, since focus
-// is long established.
-static void apply_subscriptions(SubscriptionSet want, bool running) {
+static void apply_subscriptions(SubscriptionSet want) {
   if (want.battery != s_subscribed.battery) {
     if (want.battery) {
       battery_state_service_subscribe(battery_callback);
@@ -274,19 +267,6 @@ static void apply_subscriptions(SubscriptionSet want, bool running) {
       battery_callback(battery_state_service_peek());
     } else {
       battery_state_service_unsubscribe();
-    }
-  }
-  if (want.crt != s_subscribed.crt) {
-    if (want.crt) {
-      accel_tap_service_subscribe(crt_tap_handler);
-      backlight_service_subscribe(crt_backlight_handler);
-      app_focus_service_subscribe_handlers((AppFocusHandlers){
-          .will_focus = crt_app_focus_will_handler, .did_focus = crt_app_focus_did_handler});
-      if (running) crt_set_in_focus(true);
-    } else {
-      accel_tap_service_unsubscribe();
-      backlight_service_unsubscribe();
-      app_focus_service_unsubscribe();
     }
   }
 #if defined(PBL_HEALTH)
@@ -302,7 +282,7 @@ static void apply_subscriptions(SubscriptionSet want, bool running) {
 }
 
 void refresh_subscriptions(void) {
-  apply_subscriptions(wanted_subscriptions(), true);
+  apply_subscriptions(wanted_subscriptions());
 }
 
 // -----------------------------------------------------------------------------
@@ -332,12 +312,6 @@ static void main_window_load(Window* window) {
   layer_set_update_proc(s_canvas_layer, canvas_update_proc);
   layer_add_child(window_layer, s_canvas_layer);
 
-  // Topmost: the CRT overlay draws over the clock too (a tube has no
-  // privileged pixels). It paints nothing while the setting is off.
-  s_crt_layer = layer_create(bounds);
-  layer_set_update_proc(s_crt_layer, crt_update_proc);
-  layer_add_child(window_layer, s_crt_layer);
-
   // Fresh layer tree: the next request_ui_redraw()/refresh_state() must apply
   // unconditionally, not match a previous layer tree's snapshot.
   reset_ui_snapshot();
@@ -352,11 +326,8 @@ static void main_window_load(Window* window) {
 static void main_window_unload(Window* window) {
   (void)window;
   unobstructed_area_service_unsubscribe();
-  Layer* crt_layer = s_crt_layer;
   Layer* canvas_layer = s_canvas_layer;
-  crt_deinit();
   canvas_deinit();
-  layer_destroy(crt_layer);
   layer_destroy(canvas_layer);
 }
 
@@ -382,7 +353,7 @@ static void init(void) {
   connection_service_subscribe(
       (ConnectionHandlers){.pebble_app_connection_handler = handle_bluetooth});
   // The battery level is seeded here through battery_callback when shown.
-  apply_subscriptions(wanted_subscriptions(), false);
+  apply_subscriptions(wanted_subscriptions());
 
   // Peek the initial states — handle_bluetooth on launch would buzz while
   // the phone is merely away.
@@ -401,9 +372,8 @@ static void init(void) {
 
 static void deinit(void) {
   tick_timer_service_unsubscribe();
-  apply_subscriptions((SubscriptionSet){0}, true);
+  apply_subscriptions((SubscriptionSet){0});
   connection_service_unsubscribe();
-  crt_deinit();
   window_destroy(s_main_window);
   canvas_deinit();
   fonts_unload_custom_font(s_vga_16);

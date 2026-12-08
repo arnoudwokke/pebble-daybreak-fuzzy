@@ -7,9 +7,9 @@ var vgaFont = require('./vga_font.json');
 
 // Injected into the config page via toString (self-contained bodies only;
 // `this` is the in-page ClayConfig): apply the skin, hide the CHIME_TEST flag
-// input, keep the page palette on the selected theme, grey the degauss volume while the strike is
-// off, wire the buttons (the test button raises the flag and submits, so the ordinary webviewclosed
-// path carries it to the watch), and mark the panel in view as active.
+// input, keep the page palette on the selected theme, wire the buttons (the test button raises the
+// flag and submits, so the ordinary webviewclosed path carries it to the watch), and mark the panel
+// in view as active.
 function customFn(minified) {
   var clayConfig = this;
   var style = document.createElement('style');
@@ -39,17 +39,6 @@ function customFn(minified) {
       slot.on('change', syncTitle);
       syncTitle();
     });
-    var degauss = clayConfig.getItemByMessageKey('SETTINGS_CRT_DEGAUSS');
-    var degaussVolume = clayConfig.getItemByMessageKey('SETTINGS_DEGAUSS_VOLUME');
-    function syncDegaussVolume() {
-      if (degauss.get()) {
-        degaussVolume.enable();
-      } else {
-        degaussVolume.disable();
-      }
-    }
-    degauss.on('change', syncDegaussVolume);
-    syncDegaussVolume();
     clayConfig.getItemById('test-sound').on('click', function() {
       clayConfig.getItemByMessageKey('CHIME_TEST').set('1');
       minified.$('#main-form').trigger('submit');
@@ -244,28 +233,6 @@ function customFn(minified) {
 var clay = new Clay(clayConfig, customFn, {
   userData: {css: skin.replace('$$FONT$$', vgaFont.ttf)},
 });
-
-// The old CRT, degauss sound and hourly chime switches became the effect
-// toggles and the two volumes; the watch migrates its own copy the same way.
-// Carry the stored page values over once, or the page would show (and Save
-// would send) a state the watch does not hold. Stored as booleans or as the
-// '0'/'1' strings of the select era.
-var storedSettings = readClaySettings();
-function wasOn(key) { return storedSettings[key] === true || storedSettings[key] === '1'; }
-if ('SETTINGS_CRT' in storedSettings) {
-  ['SETTINGS_CRT_ABERRATION', 'SETTINGS_CRT_CURVATURE', 'SETTINGS_CRT_DEGAUSS'].forEach(function(
-      key) {
-    if (!(key in storedSettings)) clay.setSettings(key, wasOn('SETTINGS_CRT'));
-  });
-}
-if ('SETTINGS_CRT_SOUND' in storedSettings && !('SETTINGS_DEGAUSS_VOLUME' in storedSettings)) {
-  clay.setSettings('SETTINGS_DEGAUSS_VOLUME', wasOn('SETTINGS_CRT_SOUND') ? 10 : 0);
-}
-if ('SETTINGS_HOURLY_CHIME' in storedSettings && !wasOn('SETTINGS_HOURLY_CHIME')) {
-  clay.setSettings('SETTINGS_CHIME_VOLUME', '0');
-}
-['SETTINGS_CRT', 'SETTINGS_CRT_SOUND', 'SETTINGS_HOURLY_CHIME'].forEach(function(
-    key) { clay.setSettings(key, undefined); });
 
 // The constructor registered Clay's webviewclosed handler first (handlers run
 // in registration order), so by now the button press has flown to the watch

@@ -58,15 +58,6 @@ void request_ui_redraw(void);
 // state globals.
 void reset_ui_snapshot(void);
 
-// The scene cache the CRT layer renders from: the whole raw frame (background,
-// frames, slots, clock) once the canvas has drawn it, or NULL while it is stale
-// or was never allocated. The CRT bakes the stages that depend only on the scene
-// into it, once, and says so with canvas_scene_mark_baked(); the canvas's next
-// live draw or an invalidation clears the flag along with the scene.
-uint8_t* canvas_scene(void);
-bool canvas_scene_baked(void);
-void canvas_scene_mark_baked(void);
-
 // The scene's contents changed: the next render repaints and re-snapshots.
 void canvas_invalidate_cache(void);
 

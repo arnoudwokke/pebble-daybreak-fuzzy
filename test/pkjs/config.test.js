@@ -26,7 +26,7 @@ test('config has three sections, inline save, submit, defaults, and quit in orde
     assert.equal(config[i].messageKey, undefined);
   }
   assert.equal(config[0].items.length, 6);   // heading + five settings
-  assert.equal(config[1].items.length, 8);   // heading + five effect settings + test-sound pair
+  assert.equal(config[1].items.length, 4);   // heading + chime volume + test-sound pair
   assert.equal(config[2].items.length, 13);  // heading + six slot selects, each with its title
 });
 
@@ -46,7 +46,7 @@ test('every messageKey appears exactly once and every default is valid', () => {
       }
     }
   }
-  assert.equal(seen.size, 23);
+  assert.equal(seen.size, 19);
 });
 
 test('shipped defaults match the C-side boots', () => {
@@ -106,37 +106,22 @@ test('the test-sound row is an action pair: hidden CHIME_TEST input + keyless bu
   assert.ok(!('messageKey' in button), 'button carries a messageKey — caption would hit the wire');
 });
 
-test('the effects panel is headed Effects and holds the CRT effects and both volumes', () => {
+test('the sound panel holds the hourly chime and its test button', () => {
   const [heading, ...rest] = config[1].items;
   assert.equal(heading.type, 'heading');
-  assert.equal(heading.defaultValue, 'Effects');
-  assert.deepEqual(rest.map(item => item.messageKey || item.id), [
-    'SETTINGS_CRT_ABERRATION', 'SETTINGS_CRT_CURVATURE', 'SETTINGS_CRT_DEGAUSS',
-    'SETTINGS_DEGAUSS_VOLUME', 'SETTINGS_CHIME_VOLUME', 'CHIME_TEST', 'test-sound'
-  ]);
-  const toggles = [
-    ['SETTINGS_CRT_ABERRATION', 'Chromatic aberration'],
-    ['SETTINGS_CRT_CURVATURE', 'Screen curvature'],
-    ['SETTINGS_CRT_DEGAUSS', 'Degauss on wake'],
-  ];
-  for (const [key, label] of toggles) {
-    assert.equal(findItem(key).type, 'toggle', key);
-    assert.equal(findItem(key).label, label, key);
-    assert.equal(findItem(key).defaultValue, false, key);
-  }
-  assert.equal(findItem('SETTINGS_DEGAUSS_VOLUME').label, 'Degauss volume');
-  assert.equal(findItem('SETTINGS_CHIME_VOLUME').label, 'Hourly chime');
-  for (const key of ['SETTINGS_DEGAUSS_VOLUME', 'SETTINGS_CHIME_VOLUME']) {
-    const item = findItem(key);
-    assert.equal(item.type, 'slider', key);
-    assert.deepEqual([item.min, item.max, item.step], [0, 100, 1], key);
-    assert.equal(item.options, undefined, key);
-  }
-  assert.equal(findItem('SETTINGS_DEGAUSS_VOLUME').defaultValue, 10);
-  assert.equal(findItem('SETTINGS_CHIME_VOLUME').defaultValue, 0);
+  assert.equal(heading.defaultValue, 'Sound');
+  assert.deepEqual(
+      rest.map(item => item.messageKey || item.id),
+      ['SETTINGS_CHIME_VOLUME', 'CHIME_TEST', 'test-sound']);
+  const chime = findItem('SETTINGS_CHIME_VOLUME');
+  assert.equal(chime.label, 'Hourly chime');
+  assert.equal(chime.type, 'slider');
+  assert.deepEqual([chime.min, chime.max, chime.step], [0, 100, 1]);
+  assert.equal(chime.options, undefined);
+  assert.equal(chime.defaultValue, 0);
 });
 
-test('General no longer carries the CRT, sound or chime settings', () => {
+test('General carries the look and the date formats', () => {
   const general = config[0].items.map(item => item.messageKey).filter(Boolean);
   assert.deepEqual(general, [
     'SETTINGS_THEME', 'SETTINGS_NIGHT_THEME', 'SETTINGS_DATE_FORMAT', 'SETTINGS_SHORT_DATE_FORMAT',

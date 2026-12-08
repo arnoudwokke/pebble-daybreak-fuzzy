@@ -21,19 +21,11 @@
 // vibration now; written to some watches already, never reused.
 #define PERSIST_KEY_SETTINGS_DOW 1020
 // 1033 is retired (SETTINGS_WEATHER_WINDOW) — never reused.
-// 1034-1036 are retired (CRT, CRT_SOUND, HOURLY_CHIME) — written to some
-// watches already, never reused. load_settings() reads them once to migrate
-// into the keys below, then deletes them.
-#define PERSIST_KEY_LEGACY_CRT 1034
-#define PERSIST_KEY_LEGACY_CRT_SOUND 1035
-#define PERSIST_KEY_LEGACY_HOURLY_CHIME 1036
+// 1034-1036 are retired (CRT, CRT_SOUND, HOURLY_CHIME) — never reused.
 #define PERSIST_KEY_SETTINGS_CHIME_VOLUME 1037
 #define PERSIST_KEY_LONGITUDE 1038
 #define PERSIST_KEY_LATITUDE 1039
-#define PERSIST_KEY_SETTINGS_CRT_ABERRATION 1040
-#define PERSIST_KEY_SETTINGS_CRT_CURVATURE 1041
-#define PERSIST_KEY_SETTINGS_CRT_DEGAUSS 1042
-#define PERSIST_KEY_SETTINGS_DEGAUSS_VOLUME 1043
+// 1040-1043 are retired (the CRT effects and the degauss volume) — never reused.
 #define PERSIST_KEY_SETTINGS_NIGHT_THEME 1044
 // Pebble complications: each list entry's last reading (a PluginReading), and
 // each window's title.

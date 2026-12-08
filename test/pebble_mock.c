@@ -18,14 +18,10 @@ uint32_t MESSAGE_KEY_SLOT_5 = 116;
 uint32_t MESSAGE_KEY_SLOT_6 = 119;
 uint32_t MESSAGE_KEY_SETTINGS_DOW_POSITION = 120;
 uint32_t MESSAGE_KEY_SETTINGS_SHORT_DATE_FORMAT = 118;
-uint32_t MESSAGE_KEY_SETTINGS_CRT_ABERRATION = 135;
-uint32_t MESSAGE_KEY_SETTINGS_CRT_CURVATURE = 136;
-uint32_t MESSAGE_KEY_SETTINGS_CRT_DEGAUSS = 137;
 uint32_t MESSAGE_KEY_SETTINGS_CHIME_VOLUME = 138;
 uint32_t MESSAGE_KEY_CHIME_TEST = 139;
 uint32_t MESSAGE_KEY_LONGITUDE = 141;
 uint32_t MESSAGE_KEY_LATITUDE = 142;
-uint32_t MESSAGE_KEY_SETTINGS_DEGAUSS_VOLUME = 143;
 uint32_t MESSAGE_KEY_PLUGIN_INDEX = 146;
 uint32_t MESSAGE_KEY_PLUGIN_PROPERTY = 147;
 uint32_t MESSAGE_KEY_PLUGIN_TEXT = 148;
@@ -100,7 +96,7 @@ AppTimerCallback mock_timer_callback = NULL;
 // Recorded, not scheduled: host tests fire delayed callbacks through
 // mock_timer_fire(handle), or call mock_timer_callback (the last registered)
 // with NULL. Handles are distinct and never NULL — callers that cancel an armed
-// arm (crt.c's strike chain) must be observable. Cancelling a handle the mock
+// arm must be observable. Cancelling a handle the mock
 // did not hand out, or one already cancelled or fired, fails the test.
 #define MOCK_MAX_TIMERS 32
 static struct {
@@ -135,38 +131,6 @@ void mock_timer_fire(AppTimer* timer) {
   if (!s_mock_timers[i].live) TEST_FAIL_MESSAGE("mock_timer_fire on a dead timer");
   s_mock_timers[i].live = false;
   s_mock_timers[i].callback(s_mock_timers[i].data);
-}
-
-int mock_backlight_subscribe_count = 0;
-int mock_backlight_unsubscribe_count = 0;
-BacklightHandler mock_backlight_handler = NULL;
-void backlight_service_subscribe(BacklightHandler handler) {
-  mock_backlight_subscribe_count++;
-  mock_backlight_handler = handler;
-}
-void backlight_service_unsubscribe(void) {
-  mock_backlight_unsubscribe_count++;
-  mock_backlight_handler = NULL;
-}
-int mock_accel_tap_subscribe_count = 0;
-int mock_accel_tap_unsubscribe_count = 0;
-AccelTapHandler mock_accel_tap_handler = NULL;
-void accel_tap_service_subscribe(AccelTapHandler handler) {
-  mock_accel_tap_subscribe_count++;
-  mock_accel_tap_handler = handler;
-}
-void accel_tap_service_unsubscribe(void) {
-  mock_accel_tap_unsubscribe_count++;
-  mock_accel_tap_handler = NULL;
-}
-AppFocusHandlers mock_app_focus_handlers = {NULL, NULL};
-void app_focus_service_subscribe_handlers(AppFocusHandlers handlers) {
-  mock_app_focus_handlers = handlers;
-}
-int mock_app_focus_unsubscribe_count = 0;
-void app_focus_service_unsubscribe(void) {
-  mock_app_focus_unsubscribe_count++;
-  mock_app_focus_handlers = (AppFocusHandlers){NULL, NULL};
 }
 
 uint8_t mock_framebuffer[200 * 228];
@@ -768,7 +732,6 @@ void mock_reset(void) {
   mock_connection_unsubscribe_count = 0;
   mock_health_unsubscribe_count = 0;
   mock_unobstructed_unsubscribe_count = 0;
-  mock_app_focus_unsubscribe_count = 0;
   mock_outbox_sends = 0;
   s_mock_outbox_write_count = 0;
   mock_health_accessible_count = 0;
@@ -790,13 +753,6 @@ void mock_reset(void) {
   mock_tick_units = 0;
   mock_battery_subscribe_count = 0;
   mock_connection_subscribe_count = 0;
-  mock_backlight_subscribe_count = 0;
-  mock_backlight_unsubscribe_count = 0;
-  mock_backlight_handler = NULL;
-  mock_accel_tap_subscribe_count = 0;
-  mock_accel_tap_unsubscribe_count = 0;
-  mock_accel_tap_handler = NULL;
-  mock_app_focus_handlers = (AppFocusHandlers){NULL, NULL};
   mock_timer_register_count = 0;
   mock_timer_cancel_count = 0;
   mock_timer_last_ms = 0;

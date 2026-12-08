@@ -33,8 +33,8 @@ typedef struct {
 } GRect;
 
 // Minimal GBitmap stand-in: enough of the real struct for framebuffer
-// capture — bounds for geometry, data for the pixel bytes the CRT shader
-// reads and rewrites.
+// capture — bounds for geometry, data for the pixel bytes the scene cache
+// copies.
 typedef struct GBitmap {
   GRect bounds;
   uint8_t* data;
@@ -255,14 +255,10 @@ extern uint32_t MESSAGE_KEY_SLOT_3_LABEL;
 extern uint32_t MESSAGE_KEY_SLOT_4_LABEL;
 extern uint32_t MESSAGE_KEY_SLOT_5_LABEL;
 extern uint32_t MESSAGE_KEY_SLOT_6_LABEL;
-extern uint32_t MESSAGE_KEY_SETTINGS_CRT_ABERRATION;
-extern uint32_t MESSAGE_KEY_SETTINGS_CRT_CURVATURE;
-extern uint32_t MESSAGE_KEY_SETTINGS_CRT_DEGAUSS;
 extern uint32_t MESSAGE_KEY_SETTINGS_CHIME_VOLUME;
 extern uint32_t MESSAGE_KEY_CHIME_TEST;
 extern uint32_t MESSAGE_KEY_LONGITUDE;
 extern uint32_t MESSAGE_KEY_LATITUDE;
-extern uint32_t MESSAGE_KEY_SETTINGS_DEGAUSS_VOLUME;
 
 // Handler typedefs and result types, spelled as the SDK umbrella header has
 // them so prototypes below can match the SDK verbatim.
@@ -272,17 +268,7 @@ typedef void (*AppMessageOutboxSent)(DictionaryIterator* iterator, void* context
 typedef void (*AppMessageOutboxFailed)(DictionaryIterator* iterator, AppMessageResult reason,
                                        void* context);
 typedef void (*AppTimerCallback)(void* data);
-typedef void (*BacklightHandler)(bool on);
-typedef enum { ACCEL_AXIS_X = 0, ACCEL_AXIS_Y = 1, ACCEL_AXIS_Z = 2 } AccelAxisType;
-typedef void (*AccelTapHandler)(AccelAxisType axis, int32_t direction);
-// App Focus API surface used to silence the CRT strike while the face is
-// covered. Spelled as the SDK umbrella header has it.
-typedef void (*AppFocusHandler)(bool in_focus);
-typedef struct {
-  AppFocusHandler will_focus;
-  AppFocusHandler did_focus;
-} AppFocusHandlers;
-// Speaker API surface used by the CRT strike sound and the hourly chime.
+// Speaker API surface used by the hourly chime.
 // Types stay child-sized: a note row and the waveforms the face picks among.
 #define PACKED
 
@@ -348,12 +334,6 @@ AppMessageOutboxSent app_message_register_outbox_sent(AppMessageOutboxSent sent_
 AppMessageOutboxFailed app_message_register_outbox_failed(AppMessageOutboxFailed failed_callback);
 AppTimer* app_timer_register(uint32_t timeout_ms, AppTimerCallback callback, void* callback_data);
 void app_timer_cancel(AppTimer* timer);
-void backlight_service_subscribe(BacklightHandler handler);
-void backlight_service_unsubscribe(void);
-void accel_tap_service_subscribe(AccelTapHandler handler);
-void accel_tap_service_unsubscribe(void);
-void app_focus_service_subscribe_handlers(AppFocusHandlers handlers);
-void app_focus_service_unsubscribe(void);
 GBitmap* graphics_capture_frame_buffer(GContext* ctx);
 bool graphics_release_frame_buffer(GContext* ctx, GBitmap* buffer);
 uint8_t* gbitmap_get_data(const GBitmap* bitmap);
@@ -456,17 +436,6 @@ extern int mock_battery_unsubscribe_count;
 extern int mock_connection_unsubscribe_count;
 extern int mock_health_unsubscribe_count;
 extern int mock_unobstructed_unsubscribe_count;
-extern int mock_app_focus_unsubscribe_count;
-extern int mock_backlight_subscribe_count;
-extern int mock_backlight_unsubscribe_count;
-// The last handler registered; tests drive backlight transitions through it.
-extern BacklightHandler mock_backlight_handler;
-extern int mock_accel_tap_subscribe_count;
-extern int mock_accel_tap_unsubscribe_count;
-extern AccelTapHandler mock_accel_tap_handler;
-// The last focus handlers registered; tests drive coverage changes through
-// mock_app_focus_handlers.did_focus.
-extern AppFocusHandlers mock_app_focus_handlers;
 // app_timer_register records its last call so tests can fire a delayed
 // callback manually: invoke mock_timer_callback(NULL) and assert the timeout,
 // or fire one handle with mock_timer_fire (which also marks it dead).
