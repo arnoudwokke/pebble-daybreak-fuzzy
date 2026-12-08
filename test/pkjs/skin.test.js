@@ -37,7 +37,7 @@ test('every theme option has a palette block and no palette is orphaned', () => 
 
 test('every palette defines the same roles, each as a hex colour', () => {
   const all = palettes();
-  const roles = (all['2'] || []).map(([name]) => name);
+  const roles = (all['3'] || []).map(([name]) => name);
   assert.ok(roles.length > 0);
   for (const [theme, decls] of Object.entries(all)) {
     assert.deepEqual(decls.map(([name]) => name), roles, `theme ${theme}`);
@@ -48,8 +48,8 @@ test('every palette defines the same roles, each as a hex colour', () => {
   }
 });
 
-test('Norton palette is also the fallback when no theme attribute is set', () => {
-  assert.match(skin, /body,body\[data-theme="2"\]\{/);
+test('Console palette is also the fallback when no theme attribute is set', () => {
+  assert.match(skin, /body,body\[data-theme="3"\]\{/);
 });
 
 test('no raw hex colour remains outside the palette blocks', () => {
@@ -57,7 +57,7 @@ test('no raw hex colour remains outside the palette blocks', () => {
 });
 
 test('every custom property used is defined by the palettes', () => {
-  const defined = new Set((palettes()['2'] || []).map(([name]) => name));
+  const defined = new Set((palettes()['3'] || []).map(([name]) => name));
   const used = new Set([...skin.matchAll(/var\((--[a-z-]+)/g)].map(m => m[1]));
   used.delete('--slack');
   for (const name of used) assert.ok(defined.has(name), `${name} is used but not defined`);

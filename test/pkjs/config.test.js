@@ -69,12 +69,11 @@ test('the slot curation sets are exactly the pinned ones', () => {
   assert.deepEqual(values('SLOT_6'), ['23', ...single]);
 });
 
-test('the theme radiogroup offers values 1-4 and 6, Norton first, Norton by default', () => {
+test('the theme radiogroup offers Console and Turbo Vision, Console first and by default', () => {
   const theme = findItem('SETTINGS_THEME');
-  assert.deepEqual(theme.options.map(o => String(o.value)).sort(), ['1', '2', '3', '4', '6']);
-  assert.equal(String(theme.options[0].value), '2');
-  assert.equal(theme.options[0].label, 'Norton (blue)');
-  assert.equal(String(theme.defaultValue), '2');
+  assert.deepEqual(theme.options.map(o => String(o.value)), ['3', '1']);
+  assert.equal(theme.options[0].label, 'Console (black)');
+  assert.equal(String(theme.defaultValue), '3');
 });
 
 test('the night theme select sits below Theme, off by default', () => {

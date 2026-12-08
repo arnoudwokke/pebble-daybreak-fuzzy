@@ -3,30 +3,17 @@
 
 const WatchTheme* s_active_theme = NULL;
 
-// Norton Commander's panel: EGA blue ground, cyan frames, white entries. Status
-// colors are the high-intensity variants, which is what reads on blue.
-const WatchTheme s_theme_panel = {.center_bg = GColorDukeBlue,
-                                  .frame = GColorTiffanyBlue,
-                                  .text_primary = GColorWhite,
-                                  .text_secondary = GColorElectricBlue,
-                                  .mark = GColorIcterine,
-                                  .status_ink = GColorBlack,
-                                  .status_green = GColorScreaminGreen,
-                                  .status_yellow = GColorIcterine,
-                                  .status_red = GColorSunsetOrange};
-
-// The same panel in shadow. With 16 colors and no way to darken one, DOS-era
-// Turbo Vision faked a dimmed panel by drawing it grey-on-black. Three grey
+// Grey on black, as DOS-era Turbo Vision drew a panel in shadow. Three grey
 // tiers (55 chrome, AA titles, FF values) keep the hierarchy intact.
-const WatchTheme s_theme_shadow = {.center_bg = GColorBlack,
-                                   .frame = GColorDarkGray,
-                                   .text_primary = GColorWhite,
-                                   .text_secondary = GColorLightGray,
-                                   .mark = GColorIcterine,
-                                   .status_ink = GColorBlack,
-                                   .status_green = GColorScreaminGreen,
-                                   .status_yellow = GColorIcterine,
-                                   .status_red = GColorSunsetOrange};
+const WatchTheme s_theme_console = {.center_bg = GColorBlack,
+                                    .frame = GColorDarkGray,
+                                    .text_primary = GColorWhite,
+                                    .text_secondary = GColorLightGray,
+                                    .mark = GColorIcterine,
+                                    .status_ink = GColorBlack,
+                                    .status_green = GColorScreaminGreen,
+                                    .status_yellow = GColorIcterine,
+                                    .status_red = GColorSunsetOrange};
 
 // The Turbo Vision dialog box — text attribute 0x70, black on light grey, the
 // palette NC used for its own menus. On a light ground everything drawn as text
@@ -35,60 +22,22 @@ const WatchTheme s_theme_shadow = {.center_bg = GColorBlack,
 // those fills.
 // Turbo Vision highlighted hotkeys with 0x7E, yellow on grey — too faint to
 // read on a watch, so the mark takes the dark red instead.
-const WatchTheme s_theme_dialog = {.center_bg = GColorLightGray,
-                                   .frame = GColorDarkGray,
-                                   .text_primary = GColorBlack,
-                                   .text_secondary = GColorDarkGray,
-                                   .mark = GColorDarkCandyAppleRed,
-                                   .status_ink = GColorWhite,
-                                   .status_green = GColorIslamicGreen,
-                                   .status_yellow = GColorWindsorTan,
-                                   .status_red = GColorDarkCandyAppleRed};
-
-// DOS Navigator 1.51's panels as they render: dark grey ground, white frames
-// and entries, yellow column headers, the file info line in light cyan. Titles
-// take the headers' yellow and marks the info line's cyan. Status stays on the
-// bright variants to clear the grey, ink flips to black on fills; light red is
-// the only red the 16 offer that reads on dark grey.
-const WatchTheme s_theme_navigator = {.center_bg = GColorDarkGray,
-                                      .frame = GColorWhite,
-                                      .text_primary = GColorWhite,
-                                      .text_secondary = GColorIcterine,
-                                      .mark = GColorElectricBlue,
-                                      .status_ink = GColorBlack,
-                                      .status_green = GColorScreaminGreen,
-                                      .status_yellow = GColorIcterine,
-                                      .status_red = GColorSunsetOrange};
-
-// An amber monochrome display: the glass glows even where nothing is drawn, so
-// the ground is the darkest warm tone the palette has. That is maroon, there being no darker warm
-// one. Values are white and the amber carries titles and frames, for the same legibility, since
-// amber-on-maroon is too faint to read at a glance. Status stays in color. Red is Melon because
-// FF5555 is only about 4.8:1 on maroon and reads as the ground's own hue.
-const WatchTheme s_theme_amber = {.center_bg = GColorBulgarianRose,
-                                  .frame = GColorChromeYellow,
-                                  .text_primary = GColorWhite,
-                                  .text_secondary = GColorChromeYellow,
-                                  .mark = GColorIcterine,
-                                  .status_ink = GColorBlack,
-                                  .status_green = GColorScreaminGreen,
-                                  .status_yellow = GColorIcterine,
-                                  .status_red = GColorMelon};
+const WatchTheme s_theme_turbo = {.center_bg = GColorLightGray,
+                                  .frame = GColorDarkGray,
+                                  .text_primary = GColorBlack,
+                                  .text_secondary = GColorDarkGray,
+                                  .mark = GColorDarkCandyAppleRed,
+                                  .status_ink = GColorWhite,
+                                  .status_green = GColorIslamicGreen,
+                                  .status_yellow = GColorWindsorTan,
+                                  .status_red = GColorDarkCandyAppleRed};
 
 const WatchTheme* determine_theme(int theme_setting) {
   switch (theme_setting) {
-    case THEME_SETTING_DIALOG:
-      return &s_theme_dialog;
-    case THEME_SETTING_PANEL:
-      return &s_theme_panel;
-    case THEME_SETTING_SHADOW:
-      return &s_theme_shadow;
-    case THEME_SETTING_NAVIGATOR:
-      return &s_theme_navigator;
-    case THEME_SETTING_AMBER:
-      return &s_theme_amber;
-    default:  // anything unrecognized, a stale 0 included, falls back to Norton
-      return &s_theme_panel;
+    case THEME_SETTING_TURBO:
+      return &s_theme_turbo;
+    default:  // anything unrecognized, a stale 0 included, falls back to Console
+      return &s_theme_console;
   }
 }
 

@@ -38,7 +38,7 @@ static void set_slots(const ComplicationDataSource* sources) {
 static void reset_all_state(void) {
   mock_reset();
 
-  s_settings_theme = 2;  // Norton: apply_theme() stays palette-deterministic
+  s_settings_theme = 3;  // Console: apply_theme() stays palette-deterministic
   s_settings_night_theme = 0;
   s_settings_date_format = 0;
   s_settings_short_date_format = 0;
@@ -84,7 +84,7 @@ static void reset_all_state(void) {
   s_vga_64 = NULL;
   reset_ui_snapshot();
 
-  s_active_theme = &s_theme_panel;
+  s_active_theme = &s_theme_console;
 }
 
 void setUp(void) {
@@ -135,7 +135,7 @@ void test_render_gate_should_pass_displayed_changes_through(void) {
 
 void test_render_gate_should_redraw_on_theme_change(void) {
   main_window_load(NULL);
-  s_settings_theme = 2;  // pin Panel so the Shadow swap below is unconditional
+  s_settings_theme = 1;  // pin Turbo Vision so the Console swap below is unconditional
   test_apply_theme();
   request_ui_redraw();
   int marks = mock_mark_dirty_count;
@@ -143,7 +143,7 @@ void test_render_gate_should_redraw_on_theme_change(void) {
   request_ui_redraw();  // nothing changed
   TEST_ASSERT_EQUAL_INT(marks, mock_mark_dirty_count);
 
-  s_active_theme = &s_theme_shadow;  // e.g. a settings push swapped the palette
+  s_active_theme = &s_theme_console;  // e.g. a settings push swapped the palette
   request_ui_redraw();
   TEST_ASSERT_TRUE(mock_mark_dirty_count > marks);
 }
@@ -454,7 +454,7 @@ void test_battery_band_and_color_should_agree_at_every_level(void) {
   // The chip draws its band and the bar paints its fill from the same
   // BATTERY_LOW_PCT / BATTERY_CRIT_PCT pair — one reading can never wear two
   // colors.
-  s_active_theme = &s_theme_panel;
+  s_active_theme = &s_theme_console;
 
   for (int level = 0; level <= 100; level++) {
     s_battery_level = level;
@@ -463,31 +463,31 @@ void test_battery_band_and_color_should_agree_at_every_level(void) {
 
     // A band appears exactly when a healthy charge stops being quiet — that
     // equivalence is the whole invariant.
-    TEST_ASSERT_EQUAL_INT(banded, color != s_theme_panel.text_primary);
+    TEST_ASSERT_EQUAL_INT(banded, color != s_theme_console.text_primary);
 
     if (level <= BATTERY_CRIT_PCT) {
-      TEST_ASSERT_EQUAL_HEX(s_theme_panel.status_red, color);
+      TEST_ASSERT_EQUAL_HEX(s_theme_console.status_red, color);
     } else if (level <= BATTERY_LOW_PCT) {
-      TEST_ASSERT_EQUAL_HEX(s_theme_panel.status_yellow, color);
+      TEST_ASSERT_EQUAL_HEX(s_theme_console.status_yellow, color);
     }
   }
 
   // The boundaries themselves: 25 still quiet, 24 yellow, 15 yellow, 14 red.
   s_battery_level = 25;
-  TEST_ASSERT_EQUAL_HEX(s_theme_panel.text_primary, get_source_color(DATA_SOURCE_BATTERY));
+  TEST_ASSERT_EQUAL_HEX(s_theme_console.text_primary, get_source_color(DATA_SOURCE_BATTERY));
   s_battery_level = 24;
-  TEST_ASSERT_EQUAL_HEX(s_theme_panel.status_yellow, get_source_color(DATA_SOURCE_BATTERY));
+  TEST_ASSERT_EQUAL_HEX(s_theme_console.status_yellow, get_source_color(DATA_SOURCE_BATTERY));
   s_battery_level = 15;
-  TEST_ASSERT_EQUAL_HEX(s_theme_panel.status_yellow, get_source_color(DATA_SOURCE_BATTERY));
+  TEST_ASSERT_EQUAL_HEX(s_theme_console.status_yellow, get_source_color(DATA_SOURCE_BATTERY));
   s_battery_level = 14;
-  TEST_ASSERT_EQUAL_HEX(s_theme_panel.status_red, get_source_color(DATA_SOURCE_BATTERY));
+  TEST_ASSERT_EQUAL_HEX(s_theme_console.status_red, get_source_color(DATA_SOURCE_BATTERY));
 
   // On the charger the ladder steps aside: chip band and bar fill read green
   // at every level — 5% on the wire is green, full stop.
   s_battery_charging = true;
   for (int level = 0; level <= 100; level++) {
     s_battery_level = level;
-    TEST_ASSERT_EQUAL_HEX(s_theme_panel.status_green, get_source_color(DATA_SOURCE_BATTERY));
+    TEST_ASSERT_EQUAL_HEX(s_theme_console.status_green, get_source_color(DATA_SOURCE_BATTERY));
   }
 }
 
@@ -519,10 +519,10 @@ void test_get_source_data_should_format_bluetooth(void) {
   TEST_ASSERT_EQUAL_STRING("[ ]", buf);
   TEST_ASSERT_EQUAL_INT(0, percent);
 
-  s_active_theme = &s_theme_panel;
-  TEST_ASSERT_EQUAL_HEX(s_theme_panel.text_primary, get_source_color(DATA_SOURCE_BLUETOOTH));
+  s_active_theme = &s_theme_console;
+  TEST_ASSERT_EQUAL_HEX(s_theme_console.text_primary, get_source_color(DATA_SOURCE_BLUETOOTH));
   s_connected = true;
-  TEST_ASSERT_EQUAL_HEX(s_theme_panel.text_primary, get_source_color(DATA_SOURCE_BLUETOOTH));
+  TEST_ASSERT_EQUAL_HEX(s_theme_console.text_primary, get_source_color(DATA_SOURCE_BLUETOOTH));
 }
 
 void test_get_source_data_should_format_quiet_time(void) {
@@ -541,10 +541,10 @@ void test_get_source_data_should_format_quiet_time(void) {
   TEST_ASSERT_EQUAL_STRING("[ ]", buf);
   TEST_ASSERT_EQUAL_INT(0, percent);
 
-  s_active_theme = &s_theme_panel;
-  TEST_ASSERT_EQUAL_HEX(s_theme_panel.text_primary, get_source_color(DATA_SOURCE_QUIET_TIME));
+  s_active_theme = &s_theme_console;
+  TEST_ASSERT_EQUAL_HEX(s_theme_console.text_primary, get_source_color(DATA_SOURCE_QUIET_TIME));
   s_quiet_time_active = true;
-  TEST_ASSERT_EQUAL_HEX(s_theme_panel.text_primary, get_source_color(DATA_SOURCE_QUIET_TIME));
+  TEST_ASSERT_EQUAL_HEX(s_theme_console.text_primary, get_source_color(DATA_SOURCE_QUIET_TIME));
 }
 
 void test_get_source_data_should_format_active_minutes(void) {
@@ -570,64 +570,62 @@ void test_get_source_data_should_format_active_minutes(void) {
 
 // Every theme, so a new one cannot be added without inheriting the guarantees
 // asserted below.
-static const WatchTheme* all_themes[] = {&s_theme_panel, &s_theme_shadow, &s_theme_dialog,
-                                         &s_theme_navigator, &s_theme_amber};
+static const WatchTheme* all_themes[] = {&s_theme_console, &s_theme_turbo};
 #define NUM_THEMES (sizeof(all_themes) / sizeof(all_themes[0]))
 
 void test_determine_theme_should_handle_all_configurations(void) {
-  TEST_ASSERT_EQUAL_PTR(&s_theme_dialog, determine_theme(1));
-  TEST_ASSERT_EQUAL_PTR(&s_theme_panel, determine_theme(2));
-  TEST_ASSERT_EQUAL_PTR(&s_theme_shadow, determine_theme(3));
-  TEST_ASSERT_EQUAL_PTR(&s_theme_navigator, determine_theme(4));
-  TEST_ASSERT_EQUAL_PTR(&s_theme_amber, determine_theme(THEME_SETTING_AMBER));
-  TEST_ASSERT_EQUAL_PTR(&s_theme_amber, determine_theme(6));
+  TEST_ASSERT_EQUAL_PTR(&s_theme_turbo, determine_theme(THEME_SETTING_TURBO));
+  TEST_ASSERT_EQUAL_PTR(&s_theme_turbo, determine_theme(1));
+  TEST_ASSERT_EQUAL_PTR(&s_theme_console, determine_theme(THEME_SETTING_CONSOLE));
+  TEST_ASSERT_EQUAL_PTR(&s_theme_console, determine_theme(3));
 
-  // 0 (retired Auto) and anything unrecognized fall back to Norton, never
-  // NULL — a stale persisted setting must still resolve to a palette.
-  TEST_ASSERT_EQUAL_PTR(&s_theme_panel, determine_theme(0));
-  TEST_ASSERT_EQUAL_PTR(&s_theme_panel, determine_theme(99));
-  TEST_ASSERT_EQUAL_PTR(&s_theme_panel, determine_theme(-1));
+  // Retired and unrecognized values fall back to Console, never NULL — a
+  // stale persisted setting must still resolve to a palette.
+  for (int v = -1; v <= 99; v++) {
+    if (v == THEME_SETTING_TURBO) continue;
+    TEST_ASSERT_EQUAL_PTR(&s_theme_console, determine_theme(v));
+  }
 }
 
 void test_pick_theme_setting_should_go_night_only_below_the_horizon(void) {
-  TEST_ASSERT_EQUAL_INT(3, pick_theme_setting(2, 3, true, -84));
-  TEST_ASSERT_EQUAL_INT(3, pick_theme_setting(2, 3, true, -5000));
+  TEST_ASSERT_EQUAL_INT(3, pick_theme_setting(1, 3, true, -84));
+  TEST_ASSERT_EQUAL_INT(3, pick_theme_setting(1, 3, true, -5000));
   // -0.833 degrees exactly is still day; the sun has to be below it.
-  TEST_ASSERT_EQUAL_INT(2, pick_theme_setting(2, 3, true, -83));
-  TEST_ASSERT_EQUAL_INT(2, pick_theme_setting(2, 3, true, 0));
-  TEST_ASSERT_EQUAL_INT(2, pick_theme_setting(2, 3, true, 4500));
+  TEST_ASSERT_EQUAL_INT(1, pick_theme_setting(1, 3, true, -83));
+  TEST_ASSERT_EQUAL_INT(1, pick_theme_setting(1, 3, true, 0));
+  TEST_ASSERT_EQUAL_INT(1, pick_theme_setting(1, 3, true, 4500));
 }
 
 void test_pick_theme_setting_should_stay_day_without_a_location_or_a_night_theme(void) {
-  TEST_ASSERT_EQUAL_INT(2, pick_theme_setting(2, 3, false, -5000));
-  TEST_ASSERT_EQUAL_INT(2, pick_theme_setting(2, 0, true, -5000));
+  TEST_ASSERT_EQUAL_INT(1, pick_theme_setting(1, 3, false, -5000));
+  TEST_ASSERT_EQUAL_INT(1, pick_theme_setting(1, 0, true, -5000));
   // A night theme equal to the day one changes nothing.
-  TEST_ASSERT_EQUAL_INT(2, pick_theme_setting(2, 2, true, -5000));
+  TEST_ASSERT_EQUAL_INT(1, pick_theme_setting(1, 1, true, -5000));
 }
 
 void test_apply_theme_should_follow_the_elevation_and_the_known_location(void) {
-  s_settings_theme = 2;
+  s_settings_theme = 1;
   s_settings_night_theme = 3;
   s_latitude = 6017;
   s_longitude = 2494;
   s_solar_elevation = -2000;
   apply_theme();
-  TEST_ASSERT_EQUAL_PTR(&s_theme_shadow, s_active_theme);
+  TEST_ASSERT_EQUAL_PTR(&s_theme_console, s_active_theme);
   s_solar_elevation = 2000;
   apply_theme();
-  TEST_ASSERT_EQUAL_PTR(&s_theme_panel, s_active_theme);
+  TEST_ASSERT_EQUAL_PTR(&s_theme_turbo, s_active_theme);
   s_solar_elevation = -2000;
   s_latitude = LATITUDE_NONE;
   apply_theme();
-  TEST_ASSERT_EQUAL_PTR(&s_theme_panel, s_active_theme);
+  TEST_ASSERT_EQUAL_PTR(&s_theme_turbo, s_active_theme);
   s_latitude = 6017;
   s_longitude = LONGITUDE_NONE;
   apply_theme();
-  TEST_ASSERT_EQUAL_PTR(&s_theme_panel, s_active_theme);
+  TEST_ASSERT_EQUAL_PTR(&s_theme_turbo, s_active_theme);
 }
 
 void test_refresh_state_should_pick_the_theme_from_the_elevation_it_just_computed(void) {
-  s_settings_theme = 2;
+  s_settings_theme = 1;
   s_settings_night_theme = 3;
   s_latitude = 6017;
   s_longitude = 2494;
@@ -637,7 +635,7 @@ void test_refresh_state_should_pick_the_theme_from_the_elevation_it_just_compute
   s_solar_elevation = compute_solar_elevation(now, 6017, 2494) < SUNSET_ELEVATION ? 2000 : -2000;
   refresh_state();
   bool night = compute_solar_elevation(now, 6017, 2494) < SUNSET_ELEVATION;
-  TEST_ASSERT_EQUAL_PTR(night ? &s_theme_shadow : &s_theme_panel, s_active_theme);
+  TEST_ASSERT_EQUAL_PTR(night ? &s_theme_console : &s_theme_turbo, s_active_theme);
 }
 
 void test_refresh_state_should_not_compute_the_elevation_without_a_location(void) {
@@ -697,9 +695,8 @@ static double contrast_ratio(GColor a, GColor b) {
 void test_themes_should_keep_a_contrast_floor(void) {
   // The current minimum over every theme and every ink/ground pair drawing.c
   // renders as text, rounded down, so the palettes cannot get worse; it is not
-  // a target. Dialog's status_green (IslamicGreen on LightGray, 1.34) sets it;
-  // next are Navigator's status_red on DarkGray (2.37), Dialog's status_yellow
-  // (2.26) and Shadow's frame (2.82).
+  // a target. Turbo Vision's status_green (IslamicGreen on LightGray, 1.34) sets
+  // it; next are its status_yellow (2.26) and Console's frame (2.82).
   const double floor = 1.3;
   for (unsigned i = 0; i < NUM_THEMES; i++) {
     const WatchTheme* t = all_themes[i];
@@ -760,7 +757,6 @@ void test_every_theme_should_only_use_dos_palette_colors(void) {
   // crept in before — this is the guard.
   for (unsigned i = 0; i < NUM_THEMES; i++) {
     const WatchTheme* t = all_themes[i];
-    if (t == &s_theme_amber) continue;  // a monochrome monitor's phosphor, not a CGA palette
     TEST_ASSERT_TRUE(is_dos_palette_color(t->center_bg));
     TEST_ASSERT_TRUE(is_dos_palette_color(t->frame));
     TEST_ASSERT_TRUE(is_dos_palette_color(t->text_primary));
@@ -771,30 +767,6 @@ void test_every_theme_should_only_use_dos_palette_colors(void) {
     TEST_ASSERT_TRUE(is_dos_palette_color(t->status_yellow));
     TEST_ASSERT_TRUE(is_dos_palette_color(t->status_red));
   }
-}
-
-void test_navigator_should_take_dos_navigators_header_and_info_colors(void) {
-  const WatchTheme* t = &s_theme_navigator;
-  TEST_ASSERT_EQUAL_HEX(GColorDarkGray, t->center_bg);
-  TEST_ASSERT_EQUAL_HEX(GColorWhite, t->frame);
-  TEST_ASSERT_EQUAL_HEX(GColorWhite, t->text_primary);
-  // Titles are the column headers' yellow, marks the info line's cyan.
-  TEST_ASSERT_EQUAL_HEX(GColorIcterine, t->text_secondary);
-  TEST_ASSERT_EQUAL_HEX(GColorElectricBlue, t->mark);
-}
-
-void test_amber_should_keep_its_tiers_on_its_glowing_ground(void) {
-  const WatchTheme* t = &s_theme_amber;
-  TEST_ASSERT_EQUAL_HEX(GColorBulgarianRose, t->center_bg);
-  // Values read white on the glow; the amber phosphor carries titles and chrome.
-  TEST_ASSERT_EQUAL_HEX(GColorWhite, t->text_primary);
-  TEST_ASSERT_EQUAL_HEX(GColorChromeYellow, t->text_secondary);
-  TEST_ASSERT_EQUAL_HEX(t->text_secondary, t->frame);
-
-  TEST_ASSERT_EQUAL_HEX(GColorScreaminGreen, t->status_green);
-  TEST_ASSERT_EQUAL_HEX(GColorIcterine, t->status_yellow);
-  TEST_ASSERT_EQUAL_HEX(GColorMelon, t->status_red);
-  TEST_ASSERT_EQUAL_HEX(GColorBlack, t->status_ink);
 }
 
 void test_compute_beats_should_map_the_bmt_day_to_0_999(void) {
@@ -1001,27 +973,27 @@ void test_load_latitude_should_keep_the_sentinel_when_nothing_was_stored(void) {
 }
 
 void test_get_source_color_should_return_appropriate_colors(void) {
-  s_active_theme = &s_theme_panel;
+  s_active_theme = &s_theme_console;
 
   // Battery: quiet while healthy — the chip bands and the bar paints only
   // once the charge wants a charger (>=25 plain, 15-24 yellow, <=14 red)
   s_battery_level = 100;
-  TEST_ASSERT_EQUAL_HEX(s_theme_panel.text_primary, get_source_color(DATA_SOURCE_BATTERY));
+  TEST_ASSERT_EQUAL_HEX(s_theme_console.text_primary, get_source_color(DATA_SOURCE_BATTERY));
 
   s_battery_level = 25;  // boundary: still quiet
-  TEST_ASSERT_EQUAL_HEX(s_theme_panel.text_primary, get_source_color(DATA_SOURCE_BATTERY));
+  TEST_ASSERT_EQUAL_HEX(s_theme_console.text_primary, get_source_color(DATA_SOURCE_BATTERY));
 
   s_battery_level = 24;  // boundary: yellow
-  TEST_ASSERT_EQUAL_HEX(s_theme_panel.status_yellow, get_source_color(DATA_SOURCE_BATTERY));
+  TEST_ASSERT_EQUAL_HEX(s_theme_console.status_yellow, get_source_color(DATA_SOURCE_BATTERY));
 
   s_battery_level = 15;
-  TEST_ASSERT_EQUAL_HEX(s_theme_panel.status_yellow, get_source_color(DATA_SOURCE_BATTERY));
+  TEST_ASSERT_EQUAL_HEX(s_theme_console.status_yellow, get_source_color(DATA_SOURCE_BATTERY));
 
   s_battery_level = 14;  // boundary: red
-  TEST_ASSERT_EQUAL_HEX(s_theme_panel.status_red, get_source_color(DATA_SOURCE_BATTERY));
+  TEST_ASSERT_EQUAL_HEX(s_theme_console.status_red, get_source_color(DATA_SOURCE_BATTERY));
 
   s_battery_level = 0;
-  TEST_ASSERT_EQUAL_HEX(s_theme_panel.status_red, get_source_color(DATA_SOURCE_BATTERY));
+  TEST_ASSERT_EQUAL_HEX(s_theme_console.status_red, get_source_color(DATA_SOURCE_BATTERY));
 }
 
 // Thursday 31 December 1970 — the same date the settings page uses as its
@@ -1213,7 +1185,7 @@ void test_short_date_should_drop_the_weekday_only_in_a_narrow_slot(void) {
 void test_settings_should_round_trip_through_persistence(void) {
   mock_persist_reset();
 
-  s_settings_theme = 2;        // Night
+  s_settings_theme = 1;        // Turbo Vision
   s_settings_date_format = 2;  // Full text
   s_complication_slots[0].source = DATA_SOURCE_BEATS;
   s_complication_slots[4].source = DATA_SOURCE_WEEK_NUMBER;
@@ -1231,7 +1203,7 @@ void test_settings_should_round_trip_through_persistence(void) {
   s_complication_slots[4].source = DATA_SOURCE_EMPTY;
 
   load_settings();
-  TEST_ASSERT_EQUAL_INT(2, s_settings_theme);
+  TEST_ASSERT_EQUAL_INT(1, s_settings_theme);
   TEST_ASSERT_EQUAL_INT(2, s_settings_date_format);
   TEST_ASSERT_EQUAL_INT(DATA_SOURCE_BEATS, s_complication_slots[0].source);
   TEST_ASSERT_EQUAL_INT(DATA_SOURCE_WEEK_NUMBER, s_complication_slots[4].source);
@@ -1956,14 +1928,14 @@ void test_init_should_log_when_app_message_open_fails(void) {
 
 void test_init_should_open_on_the_theme_the_sun_calls_for(void) {
   mock_persist_reset();
-  persist_write_int(PERSIST_KEY_SETTINGS_THEME, 2);
+  persist_write_int(PERSIST_KEY_SETTINGS_THEME, 1);
   persist_write_int(PERSIST_KEY_SETTINGS_NIGHT_THEME, 3);
   persist_write_int(PERSIST_KEY_LATITUDE, 6017);
   persist_write_int(PERSIST_KEY_LONGITUDE, 2494);
   bool night = compute_solar_elevation(time(NULL), 6017, 2494) < SUNSET_ELEVATION;
   init();
   // The very first background paint already wears the right palette.
-  const WatchTheme* want = night ? &s_theme_shadow : &s_theme_panel;
+  const WatchTheme* want = night ? &s_theme_console : &s_theme_turbo;
   TEST_ASSERT_EQUAL_UINT8(want->center_bg, mock_window_first_bg);
 }
 
@@ -2605,8 +2577,6 @@ int main(void) {
   RUN_TEST(test_themes_should_keep_a_contrast_floor);
   RUN_TEST(test_status_ink_should_clear_every_fill_it_is_drawn_on);
   RUN_TEST(test_every_theme_should_only_use_dos_palette_colors);
-  RUN_TEST(test_navigator_should_take_dos_navigators_header_and_info_colors);
-  RUN_TEST(test_amber_should_keep_its_tiers_on_its_glowing_ground);
   RUN_TEST(test_format_date_string_should_render_every_body);
   RUN_TEST(test_every_date_combination_should_fit_its_window);
   RUN_TEST(test_date_strip_dow_should_drop_the_weekday_and_its_space);
