@@ -182,7 +182,7 @@ const EXPECTED_SETTINGS_OPTIONS = {
     ['3', 'DEC 31st, 1970'],
     ['4', 'Short date'],
   ],
-  SETTINGS_SHORT_DATE_FORMAT: [['0', '12-31'], ['1', '31-12']],
+  SETTINGS_SHORT_DATE_FORMAT: [['1', '31-12'], ['0', '12-31']],
   SETTINGS_DOW_POSITION: [
     ['0', 'Before the date'],
     ['1', 'After the date'],

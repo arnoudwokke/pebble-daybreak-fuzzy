@@ -23,6 +23,7 @@ Daybreak starts from [Nostalgic Commander](https://github.com/bemyak/nostalgic_c
 ### Changed
 
 - A new name, author and UUID: Daybreak installs beside Nostalgic Commander.
+- The short date is day first by default: 31-12.
 - Six small windows, three on top and three at the bottom, each with one
   reading; warning colours go on the value's text.
 - The phone sends the location on its own, at launch and every 30 minutes.

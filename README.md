@@ -63,7 +63,7 @@ Open the watchface's settings in the Pebble app:
 | Theme | Ink (default), Paper |
 | Night theme | Off (default), Ink, Paper |
 | Date format | 31 DEC (default), 1970-12-31, 31-12-1970, DEC 31st, 1970, short date |
-| Short date format | 12-31 (default), 31-12 |
+| Short date format | 31-12 (default), 12-31 |
 | Day of week | Before the date (default), after it, hidden |
 | Ring | A colour each for day, night, sunrise, sunset, the sun and the moon |
 | Windows 1–6 | A reading per window, or Empty, and an optional custom label |

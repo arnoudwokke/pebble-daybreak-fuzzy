@@ -37,7 +37,7 @@ bool s_quick_view_active = false;
 int s_settings_theme = 1;                // THEME_SETTING_INK
 int s_settings_night_theme = 0;          // 0 = off: the day theme all day
 int s_settings_date_format = 0;          // DATE_FORMAT_DAY_MON
-int s_settings_short_date_format = 0;    // 0 = Month-Day, 1 = Day-Month
+int s_settings_short_date_format = 1;    // 0 = Month-Day, 1 = Day-Month
 int s_settings_dow_position = 0;         // 0 = Before, 1 = After, 2 = Hidden
 int s_settings_ring_day = 0x00AAFF;      // VividCerulean
 int s_settings_ring_night = 0x0000AA;    // DukeBlue

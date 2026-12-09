@@ -93,8 +93,8 @@ module.exports = [
                      ['3', 'DEC 31st, 1970'], ['4', 'Short date']
                    ])),
             select(
-                'SETTINGS_SHORT_DATE_FORMAT', 'Short date format', '0',
-                labeledOptions([['0', '12-31'], ['1', '31-12']])),
+                'SETTINGS_SHORT_DATE_FORMAT', 'Short date format', '1',
+                labeledOptions([['1', '31-12'], ['0', '12-31']])),
             select('SETTINGS_DOW_POSITION', 'Day of week', '0', labeledOptions([
                      ['0', 'Before the date'], ['1', 'After the date'], ['2', 'Hidden']
                    ])),

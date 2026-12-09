@@ -43,7 +43,7 @@ static void reset_all_state(void) {
   s_settings_theme = THEME_SETTING_INK;  // apply_theme() stays palette-deterministic
   s_settings_night_theme = 0;
   s_settings_date_format = 0;
-  s_settings_short_date_format = 0;
+  s_settings_short_date_format = SHORT_DATE_DAY_MONTH;
   s_settings_dow_position = 0;
   s_settings_ring_day = 0x00AAFF;
   s_settings_ring_night = 0x0000AA;
@@ -1565,29 +1565,29 @@ void test_inbox_should_parse_the_newer_settings_and_the_sixth_window(void) {
   // before — a message key referenced in C but missing from package.json.
   mock_persist_reset();
   mock_dict_reset();
-  mock_dict_add_cstring(MESSAGE_KEY_SETTINGS_SHORT_DATE_FORMAT, "1");  // Clay sends strings
+  mock_dict_add_cstring(MESSAGE_KEY_SETTINGS_SHORT_DATE_FORMAT, "0");  // Clay sends strings
   mock_dict_add_int(MESSAGE_KEY_SETTINGS_DOW_POSITION, DOW_HIDDEN);
   mock_dict_add_cstring(MESSAGE_KEY_SLOT_6, "10");
 
   inbox_received_callback(NULL, NULL);
 
-  TEST_ASSERT_EQUAL_INT(SHORT_DATE_DAY_MONTH, s_settings_short_date_format);
+  TEST_ASSERT_EQUAL_INT(SHORT_DATE_MONTH_DAY, s_settings_short_date_format);
   TEST_ASSERT_EQUAL_INT(DOW_HIDDEN, s_settings_dow_position);
   TEST_ASSERT_EQUAL_INT(DATA_SOURCE_WEEK_NUMBER, s_complication_slots[5].source);
 
-  TEST_ASSERT_EQUAL_INT(1, persist_read_int(PERSIST_KEY_SETTINGS_SHORT_DATE_FORMAT));
+  TEST_ASSERT_EQUAL_INT(0, persist_read_int(PERSIST_KEY_SETTINGS_SHORT_DATE_FORMAT));
   TEST_ASSERT_EQUAL_INT(DOW_HIDDEN, persist_read_int(PERSIST_KEY_SETTINGS_DOW_POSITION));
   TEST_ASSERT_EQUAL_INT(DATA_SOURCE_WEEK_NUMBER, persist_read_int(PERSIST_KEY_SLOT_6));
 
   // ...and load_settings() must restore what the inbox persisted, or the choice
   // silently reverts on the next launch.
-  s_settings_short_date_format = 0;
+  s_settings_short_date_format = SHORT_DATE_DAY_MONTH;
   s_settings_dow_position = 0;
   s_complication_slots[5].source = DATA_SOURCE_BATTERY;
 
   load_settings();
 
-  TEST_ASSERT_EQUAL_INT(SHORT_DATE_DAY_MONTH, s_settings_short_date_format);
+  TEST_ASSERT_EQUAL_INT(SHORT_DATE_MONTH_DAY, s_settings_short_date_format);
   TEST_ASSERT_EQUAL_INT(DOW_HIDDEN, s_settings_dow_position);
   TEST_ASSERT_EQUAL_INT(DATA_SOURCE_WEEK_NUMBER, s_complication_slots[5].source);
 }
