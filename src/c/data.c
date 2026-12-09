@@ -25,6 +25,7 @@ int s_beats = 0;
 int s_longitude = LONGITUDE_NONE;
 int s_latitude = LATITUDE_NONE;
 int s_solar_elevation = 0;
+SunTimes s_sun_times = {.kind = SUN_UNKNOWN};
 int s_week_number = 1;
 char s_date_display[64] = "";
 char s_short_date_display[16] = "";
@@ -75,14 +76,6 @@ static bool is_leap_year(int year) {
   return (year % 4 == 0 && year % 100 != 0) || year % 400 == 0;
 }
 
-static int utc_year_day(time_t utc) {
-  int yday = (int)(utc / 86400);
-  for (int year = 1970; yday >= (is_leap_year(year) ? 366 : 365); year++) {
-    yday -= is_leap_year(year) ? 366 : 365;
-  }
-  return yday;
-}
-
 // sin_lookup only interpolates below ~45°; above it, it returns raw table
 // steps (~0.35°). Up there the sine is derived from the interpolated range.
 static int32_t sin_fine(int32_t angle) {
@@ -105,16 +98,12 @@ static int32_t cos_fine(int32_t angle) {
 }
 
 // Apparent solar time past noon, unwrapped. Mean solar time is UTC plus 4
-// minutes per degree of longitude; the equation of time (the three-term fit,
-// day-of-year of the UTC date) turns that into apparent solar time.
-// Everything is in hundredths of a minute: a degree is 400 of them, a full
-// turn 144000.
-static int solar_time_since_noon(time_t utc, int yday, int longitude_centi) {
-  int minute_of_day = (int)(utc % 86400) / 60;
-  int b = ((yday + 285) % 365) * TRIG_MAX_ANGLE / 365;  // 360° * (N - 81) / 365
-  int b2 = (2 * b) % TRIG_MAX_ANGLE;
-  int eot = (987 * sin_fine(b2) - 753 * cos_fine(b) - 150 * sin_fine(b)) / TRIG_MAX_RATIO;
-  return minute_of_day * 100 + longitude_centi * 4 + eot - 12 * 60 * 100;
+// minutes per degree of longitude; the equation of time turns that into
+// apparent solar time. Everything is in hundredths of a minute: a degree is
+// 400 of them, a full turn 144000.
+static int solar_time_since_noon(time_t utc, int equation_of_time, int longitude_centi) {
+  int centiminute_of_day = (int)(utc % 86400) * 5 / 3;
+  return centiminute_of_day + longitude_centi * 4 + equation_of_time - 12 * 60 * 100;
 }
 
 static int32_t ratio_mul(int32_t a, int32_t b) {
@@ -151,26 +140,58 @@ static int32_t arcsin_fine(int32_t ratio) {
   return lo;
 }
 
+#define J2000_UNIX 946728000  // 2000-01-01 12:00 UTC
+
+static int32_t micro_degrees_to_angle(int64_t micro_degrees) {
+  micro_degrees %= 360000000;
+  if (micro_degrees < 0) micro_degrees += 360000000;
+  return (int32_t)(micro_degrees * TRIG_MAX_ANGLE / 360000000);
+}
+
+typedef struct {
+  int32_t declination;   // TRIG_MAX_ANGLE units
+  int equation_of_time;  // hundredths of a minute
+} SunPosition;
+
+// The Astronomical Almanac's low-precision sun: its mean longitude and anomaly
+// from the seconds since J2000, the ecliptic longitude from those, and the
+// declination and equation of time from that. Good to about 0.01° and a few
+// seconds this century.
+static SunPosition sun_position(time_t utc) {
+  int64_t s = (int64_t)utc - J2000_UNIX;
+  // 0.9856474 and 0.9856003 degrees a day, in microdegrees a second.
+  int32_t mean_longitude = micro_degrees_to_angle(280460000 + s * 9856474 / 864000);
+  int32_t anomaly = micro_degrees_to_angle(357528000 + s * 9856003 / 864000);
+  // 1.915° and 0.020° in tenths of an angle unit.
+  int32_t centre = (3486 * sin_fine(anomaly) + 36 * sin_fine(2 * anomaly)) / (10 * TRIG_MAX_RATIO);
+  int32_t longitude = mean_longitude + centre;
+  // 23.439°, less 0.0000004° a day.
+  int32_t obliquity = 4267 - (int32_t)(s / (86400LL * 13736));
+
+  int32_t sin_declination = ratio_mul(sin_fine(obliquity), sin_fine(longitude));
+  int32_t declination = arcsin_fine(sin_declination < 0 ? -sin_declination : sin_declination);
+  // Mean longitude less right ascension: -C + 2.466° sin 2λ - 0.053° sin 4λ.
+  int equation_of_time = (-766 * sin_fine(anomaly) - 8 * sin_fine(2 * anomaly) +
+                          986 * sin_fine(2 * longitude) - 21 * sin_fine(4 * longitude)) /
+                         TRIG_MAX_RATIO;
+  return (SunPosition){.declination = sin_declination < 0 ? -declination : declination,
+                       .equation_of_time = equation_of_time};
+}
+
 bool location_known(void) {
   return s_latitude != LATITUDE_NONE && s_longitude != LONGITUDE_NONE;
 }
 
 // The sun's height above the geometric horizon, in hundredths of a degree
-// (negative below), refraction ignored. The declination is Spencer's (1971)
-// Fourier fit at the UTC hour; its coefficients are pre-divided by 2π so the
-// sum lands straight in TRIG_MAX_ANGLE units. sin e is turned back into an
-// angle by arcsin, or by 90° minus the arcsin of cos e near the zenith where
-// the sine is too flat to resolve it.
+// (negative below), refraction ignored. sin e is turned back into an angle by
+// arcsin, or by 90° minus the arcsin of cos e near the zenith where the sine is
+// too flat to resolve it.
 int compute_solar_elevation(time_t utc, int latitude_centi, int longitude_centi) {
-  int yday = utc_year_day(utc);
-  int hour = (int)(utc % 86400) / 3600;
-  int g = TRIG_MAX_ANGLE * (yday * 24 + hour - 12) / (365 * 24);
-  int declination =
-      (72 * TRIG_MAX_RATIO - 4171 * cos_fine(g) + 733 * sin_fine(g) - 70 * cos_fine(2 * g) +
-       9 * sin_fine(2 * g) - 28 * cos_fine(3 * g) + 15 * sin_fine(3 * g)) /
-      TRIG_MAX_RATIO;
+  SunPosition sun = sun_position(utc);
+  int32_t declination = sun.declination;
   int latitude = latitude_centi * TRIG_MAX_ANGLE / 36000;
-  int hour_angle = solar_time_since_noon(utc, yday, longitude_centi) % 144000 * 512 / 1125;
+  int hour_angle =
+      solar_time_since_noon(utc, sun.equation_of_time, longitude_centi) % 144000 * 512 / 1125;
 
   int32_t sin_e =
       ratio_mul(sin_fine(latitude), sin_fine(declination)) +
@@ -187,6 +208,48 @@ int compute_solar_elevation(time_t utc, int latitude_centi, int longitude_centi)
   }
   int centi = (angle * 36000 + TRIG_MAX_ANGLE / 2) / TRIG_MAX_ANGLE;
   return sin_e < 0 ? -centi : centi;
+}
+
+static bool sun_up(time_t utc, int latitude_centi, int longitude_centi) {
+  return compute_solar_elevation(utc, latitude_centi, longitude_centi) >= SUNSET_ELEVATION;
+}
+
+// Where the sun crosses the horizon between `a` and `b`, which lie on either
+// side of it: bisected to half a minute.
+static time_t horizon_between(time_t a, time_t b, int latitude_centi, int longitude_centi) {
+  bool up_at_a = sun_up(a, latitude_centi, longitude_centi);
+  while (b - a > 30) {
+    time_t mid = a + (b - a) / 2;
+    if (sun_up(mid, latitude_centi, longitude_centi) == up_at_a) {
+      a = mid;
+    } else {
+      b = mid;
+    }
+  }
+  return a + (b - a) / 2;
+}
+
+SunTimes compute_sun_times(time_t near, int latitude_centi, int longitude_centi) {
+  // Apparent solar time is in hundredths of a minute: 144000 a day.
+  int since_noon =
+      solar_time_since_noon(near, sun_position(near).equation_of_time, longitude_centi) % 144000;
+  if (since_noon < -72000) since_noon += 144000;
+  if (since_noon >= 72000) since_noon -= 144000;
+  time_t noon = near - since_noon * 3 / 5;
+  time_t midnight_before = noon - 12 * 60 * 60;
+  time_t midnight_after = noon + 12 * 60 * 60;
+
+  SunTimes times = {.kind = SUN_ALWAYS_DOWN};
+  if (!sun_up(noon, latitude_centi, longitude_centi)) return times;
+  times.kind = SUN_ALWAYS_UP;
+  if (sun_up(midnight_before, latitude_centi, longitude_centi) ||
+      sun_up(midnight_after, latitude_centi, longitude_centi)) {
+    return times;
+  }
+  times.kind = SUN_RISES_AND_SETS;
+  times.rise = horizon_between(midnight_before, noon, latitude_centi, longitude_centi);
+  times.set = horizon_between(noon, midnight_after, latitude_centi, longitude_centi);
+  return times;
 }
 
 // 53 when Jan 1 is Thursday — or Wednesday in a leap year — (wday: Sunday = 0).

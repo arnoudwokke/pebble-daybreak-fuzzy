@@ -75,6 +75,27 @@ extern int s_latitude;
 extern int s_solar_elevation;
 bool location_known(void);
 
+// Below this solar elevation (hundredths of a degree, -0.833: the geometric
+// horizon plus refraction and the sun's radius) it is night.
+#define SUNSET_ELEVATION (-83)
+
+// The sun's day around one solar noon. Rise and set are UTC and set only
+// when both happen; a day with one crossing or none counts as all day or all
+// night, by the sun at noon.
+typedef enum {
+  SUN_UNKNOWN = 0,  // no location yet
+  SUN_RISES_AND_SETS,
+  SUN_ALWAYS_UP,
+  SUN_ALWAYS_DOWN,
+} SunDayKind;
+typedef struct {
+  SunDayKind kind;
+  time_t rise;
+  time_t set;
+} SunTimes;
+// Today's, for the local date; kept by refresh_state().
+extern SunTimes s_sun_times;
+
 // The date as last formatted by refresh_state(); drawn on the canvas so the
 // weekday can carry its own color. The short form drops the year so it fits a
 // top slot, and is the value behind DATA_SOURCE_SHORT_DATE.
@@ -183,5 +204,7 @@ int date_dow_offset(int dow_position, const char* formatted);
 void date_strip_dow(int dow_position, const char* formatted, char* out, int out_size);
 int compute_beats(time_t utc);
 int compute_solar_elevation(time_t utc, int latitude_centi, int longitude_centi);
+// The sunrise and sunset around the solar noon nearest `near`.
+SunTimes compute_sun_times(time_t near, int latitude_centi, int longitude_centi);
 int iso_week_number(int year, int yday, int wday);
 void to_upper_str(char* str);

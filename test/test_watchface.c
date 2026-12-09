@@ -58,6 +58,8 @@ static void reset_all_state(void) {
   s_longitude = LONGITUDE_NONE;
   s_latitude = LATITUDE_NONE;
   s_solar_elevation = 0;
+  s_sun_times = (SunTimes){.kind = SUN_UNKNOWN};
+  memset(&s_sun_times_for, 0, sizeof(s_sun_times_for));
   s_week_number = 1;
   s_date_display[0] = '\0';
   s_short_date_display[0] = '\0';
@@ -894,16 +896,17 @@ typedef struct {
   int elevation;
 } SolarReading;
 
+// Elevations from NOAA's solar calculator equations.
 static SolarReading solar_readings(int i) {
   const SolarReading readings[] = {
-      {utc_at(2026, 10, 18, 9, 0), 6017, 2494, 1936},
-      {utc_at(2026, 6, 21, 10, 20), 6017, 2494, 5328},
-      {utc_at(2026, 12, 21, 10, 20), 6017, 2494, 641},
-      {utc_at(2026, 12, 21, 22, 20), 6017, 2494, -5325},
-      {utc_at(2026, 6, 21, 22, 20), 6017, 2494, -637},
-      {utc_at(2026, 3, 20, 12, 7), 0, 0, 8946},
-      {utc_at(2026, 10, 18, 15, 0), -3387, 15121, -4275},
-      {utc_at(2026, 10, 18, 20, 0), 4071, -7401, 2203},
+      {utc_at(2026, 10, 18, 9, 0), 6017, 2494, 1895},
+      {utc_at(2026, 6, 21, 10, 20), 6017, 2494, 5327},
+      {utc_at(2026, 12, 21, 10, 20), 6017, 2494, 639},
+      {utc_at(2026, 12, 21, 22, 20), 6017, 2494, -5327},
+      {utc_at(2026, 6, 21, 22, 20), 6017, 2494, -639},
+      {utc_at(2026, 3, 20, 12, 7), 0, 0, 8988},
+      {utc_at(2026, 10, 18, 15, 0), -3387, 15121, -4243},
+      {utc_at(2026, 10, 18, 20, 0), 4071, -7401, 2180},
   };
   return readings[i];
 }
@@ -927,6 +930,98 @@ void test_compute_solar_elevation_should_stay_within_bounds_all_year(void) {
       }
     }
   }
+}
+
+// Reference crossings of -0.833° from NOAA's solar calculator equations, to
+// the 10 s; `near` is local noon in UTC.
+typedef struct {
+  const char* place;
+  time_t near;
+  int latitude;
+  int longitude;
+  time_t rise;
+  time_t set;
+} SunTimesReading;
+
+static SunTimesReading sun_times_readings(int i) {
+  const SunTimesReading readings[] = {
+      {"Amsterdam, December", utc_at(2026, 12, 8, 11, 0), 5237, 490, utc_at(2026, 12, 8, 7, 37),
+       utc_at(2026, 12, 8, 15, 27) + 30},
+      {"Amsterdam, June", utc_at(2026, 6, 21, 10, 0), 5237, 490, utc_at(2026, 6, 21, 3, 18) + 10,
+       utc_at(2026, 6, 21, 20, 6) + 30},
+      {"Helsinki, equinox", utc_at(2026, 3, 20, 10, 0), 6017, 2494, utc_at(2026, 3, 20, 4, 22) + 20,
+       utc_at(2026, 3, 20, 16, 34) + 40},
+      {"Sydney", utc_at(2026, 10, 18, 1, 0), -3387, 15121, utc_at(2026, 10, 17, 19, 10) + 40,
+       utc_at(2026, 10, 18, 8, 10) + 50},
+      {"New York", utc_at(2026, 10, 18, 16, 0), 4071, -7401, utc_at(2026, 10, 18, 11, 10) + 40,
+       utc_at(2026, 10, 18, 22, 11) + 10},
+  };
+  return readings[i];
+}
+
+void test_compute_sun_times_should_match_the_reference_times(void) {
+  for (int i = 0; i < 5; i++) {
+    SunTimesReading r = sun_times_readings(i);
+    SunTimes times = compute_sun_times(r.near, r.latitude, r.longitude);
+    TEST_ASSERT_EQUAL_INT_MESSAGE(SUN_RISES_AND_SETS, times.kind, r.place);
+    TEST_ASSERT_INT_WITHIN_MESSAGE(30, r.rise, times.rise, r.place);
+    TEST_ASSERT_INT_WITHIN_MESSAGE(30, r.set, times.set, r.place);
+  }
+}
+
+void test_compute_sun_times_should_find_the_same_day_from_any_hour_of_it(void) {
+  SunTimesReading r = sun_times_readings(0);
+  SunTimes at_noon = compute_sun_times(r.near, r.latitude, r.longitude);
+  for (int hours = -11; hours <= 11; hours++) {
+    SunTimes times = compute_sun_times(r.near + hours * 3600, r.latitude, r.longitude);
+    TEST_ASSERT_INT_WITHIN(30, at_noon.rise, times.rise);
+    TEST_ASSERT_INT_WITHIN(30, at_noon.set, times.set);
+  }
+}
+
+void test_compute_sun_times_should_call_polar_days_all_day_or_all_night(void) {
+  // Tromsø: the polar night in December, the midnight sun in June.
+  TEST_ASSERT_EQUAL_INT(SUN_ALWAYS_DOWN,
+                        compute_sun_times(utc_at(2026, 12, 8, 11, 0), 6965, 1896).kind);
+  TEST_ASSERT_EQUAL_INT(SUN_ALWAYS_UP,
+                        compute_sun_times(utc_at(2026, 6, 21, 10, 0), 6965, 1896).kind);
+  // And at the other pole, the other way round.
+  TEST_ASSERT_EQUAL_INT(SUN_ALWAYS_UP,
+                        compute_sun_times(utc_at(2026, 12, 8, 12, 0), -7785, 16667).kind);
+  TEST_ASSERT_EQUAL_INT(SUN_ALWAYS_DOWN,
+                        compute_sun_times(utc_at(2026, 6, 21, 12, 0), -7785, 16667).kind);
+}
+
+void test_refresh_state_should_keep_todays_sun_times_for_the_location(void) {
+  refresh_state();
+  TEST_ASSERT_EQUAL_INT(SUN_UNKNOWN, s_sun_times.kind);
+
+  s_latitude = 5237;
+  s_longitude = 490;
+  refresh_state();
+  SunTimes want = compute_sun_times(time_start_of_today() + 12 * 60 * 60, 5237, 490);
+  TEST_ASSERT_EQUAL_INT(want.kind, s_sun_times.kind);
+  TEST_ASSERT_EQUAL_INT(want.rise, s_sun_times.rise);
+  TEST_ASSERT_EQUAL_INT(want.set, s_sun_times.set);
+
+  // A new position counts at once, not tomorrow.
+  s_latitude = 6965;
+  s_longitude = 1896;
+  refresh_state();
+  want = compute_sun_times(time_start_of_today() + 12 * 60 * 60, 6965, 1896);
+  TEST_ASSERT_EQUAL_INT(want.kind, s_sun_times.kind);
+  TEST_ASSERT_EQUAL_INT(want.rise, s_sun_times.rise);
+
+  // So does a new day.
+  mock_time_offset += 24 * 60 * 60;
+  refresh_state();
+  want = compute_sun_times(time_start_of_today() + 12 * 60 * 60, 6965, 1896);
+  TEST_ASSERT_EQUAL_INT(want.kind, s_sun_times.kind);
+  TEST_ASSERT_EQUAL_INT(want.rise, s_sun_times.rise);
+
+  s_longitude = LONGITUDE_NONE;
+  refresh_state();
+  TEST_ASSERT_EQUAL_INT(SUN_UNKNOWN, s_sun_times.kind);
 }
 
 void test_utf8_cells_should_count_glyphs_not_bytes(void) {
@@ -2561,6 +2656,10 @@ int main(void) {
   RUN_TEST(test_a_location_message_should_place_the_sun_at_once);
   RUN_TEST(test_compute_solar_elevation_should_match_the_reference_readings);
   RUN_TEST(test_compute_solar_elevation_should_stay_within_bounds_all_year);
+  RUN_TEST(test_compute_sun_times_should_match_the_reference_times);
+  RUN_TEST(test_compute_sun_times_should_find_the_same_day_from_any_hour_of_it);
+  RUN_TEST(test_compute_sun_times_should_call_polar_days_all_day_or_all_night);
+  RUN_TEST(test_refresh_state_should_keep_todays_sun_times_for_the_location);
   RUN_TEST(test_utf8_cells_should_count_glyphs_not_bytes);
   RUN_TEST(test_refresh_state_should_compute_the_solar_elevation);
   RUN_TEST(test_inbox_should_persist_the_latitude_and_load_it_back);

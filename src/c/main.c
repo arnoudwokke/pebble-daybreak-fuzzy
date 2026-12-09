@@ -132,15 +132,35 @@ static void update_health_info(void) {
   update_health_metrics(HEALTH_REFRESH_ALL);
 }
 
-static void update_solar_elevation(time_t now) {
-  if (location_known()) s_solar_elevation = compute_solar_elevation(now, s_latitude, s_longitude);
+// What s_sun_times was worked out for: the local noon and the position.
+static struct {
+  time_t noon;
+  int latitude;
+  int longitude;
+} s_sun_times_for;
+
+static void update_sun(time_t now) {
+  if (!location_known()) {
+    s_sun_times = (SunTimes){.kind = SUN_UNKNOWN};
+    return;
+  }
+  s_solar_elevation = compute_solar_elevation(now, s_latitude, s_longitude);
+  time_t noon = time_start_of_today() + 12 * 60 * 60;
+  if (s_sun_times.kind != SUN_UNKNOWN && s_sun_times_for.noon == noon &&
+      s_sun_times_for.latitude == s_latitude && s_sun_times_for.longitude == s_longitude) {
+    return;
+  }
+  s_sun_times = compute_sun_times(noon, s_latitude, s_longitude);
+  s_sun_times_for.noon = noon;
+  s_sun_times_for.latitude = s_latitude;
+  s_sun_times_for.longitude = s_longitude;
 }
 
 void refresh_state(void) {
   time_t temp = time(NULL);
   struct tm* tick_time = localtime(&temp);
 
-  update_solar_elevation(temp);
+  update_sun(temp);
   apply_theme();
 
   // A settings push can change the theme while the face is open; the window
@@ -336,7 +356,7 @@ static void init(void) {
   s_vga_64 = fonts_load_custom_font(resource_get_handle(RESOURCE_ID_FONT_VGA_64));
 
   s_main_window = window_create();
-  update_solar_elevation(time(NULL));
+  update_sun(time(NULL));
   apply_theme();
   window_set_background_color(s_main_window, s_active_theme->center_bg);
   window_set_window_handlers(s_main_window, (WindowHandlers){
