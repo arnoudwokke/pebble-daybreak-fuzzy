@@ -3,6 +3,7 @@
 
 const WatchTheme* s_active_theme = NULL;
 
+#if defined(PBL_COLOR)
 // Ink: grey on black, as DOS-era Turbo Vision drew a panel in shadow. Three grey
 // tiers (55 chrome, AA titles, FF values) keep the hierarchy intact.
 const WatchTheme s_theme_ink = {.center_bg = GColorBlack,
@@ -27,6 +28,28 @@ const WatchTheme s_theme_paper = {.center_bg = GColorWhite,
                                   .status_green = GColorIslamicGreen,
                                   .status_yellow = GColorWindsorTan,
                                   .status_red = GColorDarkCandyAppleRed};
+#else
+// A black-and-white screen draws grey as a checkerboard, which text can't be
+// read in, and every other colour as black or white. So each theme is its two
+// colours, with the frame in the ink.
+const WatchTheme s_theme_ink = {.center_bg = GColorBlack,
+                                .frame = GColorWhite,
+                                .text_primary = GColorWhite,
+                                .text_secondary = GColorWhite,
+                                .mark = GColorWhite,
+                                .status_green = GColorWhite,
+                                .status_yellow = GColorWhite,
+                                .status_red = GColorWhite};
+
+const WatchTheme s_theme_paper = {.center_bg = GColorWhite,
+                                  .frame = GColorBlack,
+                                  .text_primary = GColorBlack,
+                                  .text_secondary = GColorBlack,
+                                  .mark = GColorBlack,
+                                  .status_green = GColorBlack,
+                                  .status_yellow = GColorBlack,
+                                  .status_red = GColorBlack};
+#endif
 
 const WatchTheme* determine_theme(int theme_setting) {
   switch (theme_setting) {

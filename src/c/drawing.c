@@ -228,6 +228,18 @@ static bool is_day(const Daylight* d, int seconds) {
   return seconds > d->rise || seconds < d->set;
 }
 
+// A ring colour as set, 0xRRGGBB. A black-and-white screen keeps its own:
+// a grey (checkerboard) day, a black night, and the rest white.
+static GColor ring_color(int hex, GColor bw) {
+#if defined(PBL_COLOR)
+  (void)bw;
+  return GColorFromHEX(hex);
+#else
+  (void)hex;
+  return bw;
+#endif
+}
+
 static void fill(GContext* ctx, GRect rect, GColor color) {
   graphics_context_set_fill_color(ctx, color);
   graphics_fill_rect(ctx, rect, 0, GCornerNone);
@@ -273,7 +285,8 @@ static const int8_t s_sun_inner[10] = {5, 3, 2, 1, 1, 1, 1, 2, 3, 5};
 
 static void draw_sun(GContext* ctx, const Daylight* d, int seconds) {
   GRect box = ring_sun_rect(seconds / 60);
-  GColor body = GColorFromHEX(is_day(d, seconds) ? s_settings_ring_sun : s_settings_ring_moon);
+  GColor body = is_day(d, seconds) ? ring_color(s_settings_ring_sun, GColorWhite)
+                                   : ring_color(s_settings_ring_moon, GColorWhite);
   for (int row = 0; row < 10; row++) {
     int outer = s_sun_outer[row];
     int inner = s_sun_inner[row];
@@ -285,8 +298,8 @@ static void draw_sun(GContext* ctx, const Daylight* d, int seconds) {
 
 static void draw_ring(GContext* ctx) {
   Daylight d = todays_daylight();
-  GColor day = GColorFromHEX(s_settings_ring_day);
-  GColor night = GColorFromHEX(s_settings_ring_night);
+  GColor day = ring_color(s_settings_ring_day, GColorLightGray);
+  GColor night = ring_color(s_settings_ring_night, GColorBlack);
   for (int y = 0; y < RING_SCREEN_H; y++) {
     if (y < RING_W || y >= RING_SCREEN_H - RING_W) {
       draw_ring_row(ctx, &d, y, 0, RING_SCREEN_W, day, night);
@@ -296,8 +309,8 @@ static void draw_ring(GContext* ctx) {
     }
   }
   if (d.kind == SUN_RISES_AND_SETS) {
-    draw_marker(ctx, d.rise, GColorFromHEX(s_settings_ring_sunrise));
-    draw_marker(ctx, d.set, GColorFromHEX(s_settings_ring_sunset));
+    draw_marker(ctx, d.rise, ring_color(s_settings_ring_sunrise, GColorWhite));
+    draw_marker(ctx, d.set, ring_color(s_settings_ring_sunset, GColorWhite));
   }
   draw_sun(ctx, &d, local_seconds(time(NULL)));
 }
