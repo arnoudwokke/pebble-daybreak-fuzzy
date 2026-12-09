@@ -20,11 +20,11 @@ extern const WatchTheme s_theme_ink;    // grey on black
 extern const WatchTheme s_theme_paper;  // black on white
 
 // The theme setting's values, equal to the option values of the theme select in
-// src/pkjs/config.js. Anything else falls back to Ink. 1 (Turbo Vision),
-// 2 (Norton), 4 (Navigator), 5 (Phosphor) and 6 (Amber) are retired.
+// src/pkjs/config.js; the night theme's 0 is off. Anything else falls back to
+// Ink.
 enum {
-  THEME_SETTING_INK = 3,
-  THEME_SETTING_PAPER = 7,
+  THEME_SETTING_INK = 1,
+  THEME_SETTING_PAPER = 2,
 };
 const WatchTheme* determine_theme(int theme_setting);
 

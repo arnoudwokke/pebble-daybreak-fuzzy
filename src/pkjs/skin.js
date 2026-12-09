@@ -8,12 +8,12 @@
 // theme.
 module.exports = [
   // Ink
-  'body,body[data-theme="3"]{' +
+  'body,body[data-theme="1"]{' +
       '--bg:#000000;--line:#555555;--text:#FFFFFF;--muted:#AAAAAA;--accent:#FFFF55;' +
       '--on-accent:#000000;--sky-night:#0000AA;--sky-dawn:#FFAAAA;--sky-day:#00AAFF;' +
       '--sky-dusk:#FFAA00}',
   // Paper
-  'body[data-theme="7"]{' +
+  'body[data-theme="2"]{' +
       '--bg:#FFFFFF;--line:#AAAAAA;--text:#000000;--muted:#555555;--accent:#AA0000;' +
       '--on-accent:#FFFFFF;--sky-night:#0000AA;--sky-dawn:#FFAAAA;--sky-day:#00AAFF;' +
       '--sky-dusk:#FFAA00}',

@@ -28,15 +28,14 @@ function customFn() {
     document.body.insertBefore(head, form);
     // Each window's place among the face's seven cells: three on top, the
     // clock, three at the bottom.
-    var places = {1: 0, 6: 1, 2: 2, 3: 4, 4: 5, 5: 6};
-    ['1', '2', '3', '4', '5', '6'].forEach(function(n) {
+    [1, 2, 3, 4, 5, 6].forEach(function(n) {
       var slot = clayConfig.getItemByMessageKey('SLOT_' + n);
       var pos = document.createElement('span');
       pos.className = 'db-pos';
       for (var cell = 0; cell < 7; cell++) {
         var mark = pos.appendChild(document.createElement('i'));
         if (cell === 3) mark.className = 'mid';
-        if (cell === places[n]) mark.className = 'on';
+        if (cell === (n > 3 ? n : n - 1)) mark.className = 'on';
       }
       slot.$element[0].classList.add('db-slot');
       slot.$element[0].appendChild(pos);
@@ -44,7 +43,7 @@ function customFn() {
       title.$element[0].classList.add('db-title');
       // An empty window has no title to change.
       function syncTitle() {
-        if (Number(slot.get()) === 20) {
+        if (Number(slot.get()) === 0) {
           title.hide();
         } else {
           title.show();

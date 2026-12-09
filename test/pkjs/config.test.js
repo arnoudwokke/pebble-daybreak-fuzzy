@@ -60,8 +60,7 @@ test('shipped defaults match the C-side boots', () => {
 
 test('the slot curation sets are exactly the pinned ones', () => {
   const values = key => findItem(key).options.map(o => o.value);
-  const plugins = ['39', '40', '41', '42', '43'];
-  const single = ['20', '0', '9', '31', '22', '21', '1', '2', '6', '10', '33', ...plugins];
+  const single = Array.from({length: 16}, (_, id) => String(id));
   for (const key of ['SLOT_1', 'SLOT_2', 'SLOT_3', 'SLOT_4', 'SLOT_5', 'SLOT_6']) {
     assert.deepEqual(values(key), single);
   }
@@ -69,9 +68,9 @@ test('the slot curation sets are exactly the pinned ones', () => {
 
 test('the theme select offers Ink and Paper, Ink first and by default', () => {
   const theme = findItem('SETTINGS_THEME');
-  assert.deepEqual(theme.options.map(o => String(o.value)), ['3', '7']);
+  assert.deepEqual(theme.options.map(o => String(o.value)), ['1', '2']);
   assert.equal(theme.options[0].label, 'Ink (black)');
-  assert.equal(String(theme.defaultValue), '3');
+  assert.equal(String(theme.defaultValue), '1');
 });
 
 test('the night theme select sits below Theme, off by default', () => {

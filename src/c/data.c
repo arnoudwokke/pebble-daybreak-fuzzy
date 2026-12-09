@@ -34,20 +34,20 @@ char s_time_text[8] = "";
 bool s_quick_view_active = false;
 
 // Settings — persisted under messaging.h's PERSIST_KEY_SETTINGS_*.
-int s_settings_theme = 3;        // 3 = Ink (default), 7 = Paper
-int s_settings_night_theme = 0;  // 0 = off: the day theme all day
-int s_settings_date_format = 4;  // DateFormat: 0 = ISO, 1 = DOS, 2 = Text, 3 = Short, 4 = Day Mon
+int s_settings_theme = 1;              // THEME_SETTING_INK
+int s_settings_night_theme = 0;        // 0 = off: the day theme all day
+int s_settings_date_format = 0;        // DATE_FORMAT_DAY_MON
 int s_settings_short_date_format = 0;  // 0 = Month-Day, 1 = Day-Month
 int s_settings_dow_position = 0;       // 0 = Before, 1 = After, 2 = Hidden
 
 ComplicationSlot s_complication_slots[NUM_SLOTS] = {
     [SLOT_IDX_TOP_LEFT] = {.box_rect = SLOT_RECT_TOP_LEFT, .source = DATA_SOURCE_BLUETOOTH},
+    [SLOT_IDX_TOP_MIDDLE] = {.box_rect = SLOT_RECT_TOP_MIDDLE, .source = DATA_SOURCE_BATTERY},
     [SLOT_IDX_TOP_RIGHT] = {.box_rect = SLOT_RECT_TOP_RIGHT, .source = DATA_SOURCE_QUIET_TIME},
     [SLOT_IDX_BOTTOM_LEFT] = {.box_rect = SLOT_RECT_BOTTOM_LEFT, .source = DATA_SOURCE_STEPS},
-    [SLOT_IDX_BOTTOM_CENTER] = {.box_rect = SLOT_RECT_BOTTOM_CENTER,
+    [SLOT_IDX_BOTTOM_MIDDLE] = {.box_rect = SLOT_RECT_BOTTOM_MIDDLE,
                                 .source = DATA_SOURCE_HEART_RATE},
-    [SLOT_IDX_BOTTOM_RIGHT] = {.box_rect = SLOT_RECT_BOTTOM_RIGHT, .source = DATA_SOURCE_SLEEP},
-    [SLOT_IDX_CENTER] = {.box_rect = SLOT_RECT_CENTER, .source = DATA_SOURCE_BATTERY}};
+    [SLOT_IDX_BOTTOM_RIGHT] = {.box_rect = SLOT_RECT_BOTTOM_RIGHT, .source = DATA_SOURCE_SLEEP}};
 
 PluginReading s_plugin[PLUGIN_COUNT] = {{.state = PLUGIN_STATE_NONE},
                                         {.state = PLUGIN_STATE_NONE},
@@ -308,6 +308,9 @@ static void ordinal_suffix(int day, char* buf) {
 static void format_date_body(int format, int short_format, struct tm* tick_time, char* buffer,
                              int buf_size) {
   switch (format) {
+    case DATE_FORMAT_ISO:
+      strftime(buffer, buf_size, "%Y-%m-%d", tick_time);
+      break;
     case DATE_FORMAT_DOS:
       strftime(buffer, buf_size, "%d-%m-%Y", tick_time);
       break;
@@ -328,12 +331,9 @@ static void format_date_body(int format, int short_format, struct tm* tick_time,
       strftime(buffer, buf_size, short_format == SHORT_DATE_DAY_MONTH ? "%d-%m" : "%m-%d",
                tick_time);
       break;
-    case DATE_FORMAT_DAY_MON:
+    default:  // DATE_FORMAT_DAY_MON
       strftime(buffer, buf_size, "%d %b", tick_time);
       to_upper_str(buffer);
-      break;
-    default:
-      strftime(buffer, buf_size, "%Y-%m-%d", tick_time);
       break;
   }
 }

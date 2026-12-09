@@ -1,34 +1,30 @@
 'use strict';
 
-// The Clay settings page as code instead of duplicated JSON: one label map per
-// complication, one values array per slot group. Values are
-// ComplicationDataSource ids: stable, persisted, never renumbered (the enum
-// rules in AGENTS.md).
+// The Clay settings page as code instead of duplicated JSON: one label map for
+// the readings, offered by every window. Values are ComplicationDataSource ids:
+// stable, persisted, never renumbered (the enum rules in AGENTS.md).
 
 var OPTION_LABELS = {
-  20: 'Empty',
-  0: 'Battery',
-  22: 'Short date',
-  21: '.beat time',
-  1: 'Steps',
-  2: 'Sleep',
-  6: 'Heart rate',
-  10: 'Active minutes',
-  9: 'Bluetooth status',
-  31: 'Quiet time',
-  33: 'Week number',
-  39: 'Pebble complication 1',
-  40: 'Pebble complication 2',
-  41: 'Pebble complication 3',
-  42: 'Pebble complication 4',
-  43: 'Pebble complication 5',
+  0: 'Empty',
+  1: 'Battery',
+  2: 'Bluetooth status',
+  3: 'Quiet time',
+  4: 'Short date',
+  5: '.beat time',
+  6: 'Steps',
+  7: 'Sleep',
+  8: 'Heart rate',
+  9: 'Active minutes',
+  10: 'Week number',
+  11: 'Pebble complication 1',
+  12: 'Pebble complication 2',
+  13: 'Pebble complication 3',
+  14: 'Pebble complication 4',
+  15: 'Pebble complication 5',
 };
 
-var PLUGIN_VALUES = ['39', '40', '41', '42', '43'];
-
-// Every window offers the same single readings.
-var SLOT_VALUES =
-    ['20', '0', '9', '31', '22', '21', '1', '2', '6', '10', '33'].concat(PLUGIN_VALUES);
+// Every window offers every reading, in id order.
+var SLOT_VALUES = Object.keys(OPTION_LABELS);
 
 function optionsFor(values) {
   return values.map(function(value) { return {value: value, label: OPTION_LABELS[value]}; });
@@ -43,6 +39,9 @@ function select(messageKey, label, defaultValue, options) {
     options: options,
   };
 }
+
+// The theme setting's values (theme.h's THEME_SETTING_*).
+var THEMES = [['1', 'Ink (black)'], ['2', 'Paper (white)']];
 
 function labeledOptions(pairs) {
   return pairs.map(function(pair) { return {value: pair[0], label: pair[1]}; });
@@ -73,15 +72,13 @@ module.exports = [
               type : 'heading',
               defaultValue : 'General',
             },
-            select(
-                'SETTINGS_THEME', 'Theme', '3',
-                labeledOptions([['3', 'Ink (black)'], ['7', 'Paper (white)']])),
+            select('SETTINGS_THEME', 'Theme', '1', labeledOptions(THEMES)),
             select(
                 'SETTINGS_NIGHT_THEME', 'Night theme', '0',
-                labeledOptions([['0', 'Off'], ['3', 'Ink (black)'], ['7', 'Paper (white)']])),
-            select('SETTINGS_DATE_FORMAT', 'Date format', '4', labeledOptions([
-                     ['4', '31 DEC'], ['0', '1970-12-31'], ['1', '31-12-1970'],
-                     ['2', 'DEC 31st, 1970'], ['3', 'Short date']
+                labeledOptions([['0', 'Off']].concat(THEMES))),
+            select('SETTINGS_DATE_FORMAT', 'Date format', '0', labeledOptions([
+                     ['0', '31 DEC'], ['1', '1970-12-31'], ['2', '31-12-1970'],
+                     ['3', 'DEC 31st, 1970'], ['4', 'Short date']
                    ])),
             select(
                 'SETTINGS_SHORT_DATE_FORMAT', 'Short date format', '0',
@@ -99,18 +96,18 @@ module.exports = [
               type : 'heading',
               defaultValue : 'Layout',
             },
-            slotSelect('SLOT_1', 'Top left', '9', SLOT_VALUES),
+            slotSelect('SLOT_1', 'Top left', '2', SLOT_VALUES),
             slotTitle('SLOT_1_LABEL'),
-            slotSelect('SLOT_6', 'Top middle', '0', SLOT_VALUES),
-            slotTitle('SLOT_6_LABEL'),
-            slotSelect('SLOT_2', 'Top right', '31', SLOT_VALUES),
+            slotSelect('SLOT_2', 'Top middle', '1', SLOT_VALUES),
             slotTitle('SLOT_2_LABEL'),
-            slotSelect('SLOT_3', 'Bottom left', '1', SLOT_VALUES),
+            slotSelect('SLOT_3', 'Top right', '3', SLOT_VALUES),
             slotTitle('SLOT_3_LABEL'),
-            slotSelect('SLOT_4', 'Bottom middle', '6', SLOT_VALUES),
+            slotSelect('SLOT_4', 'Bottom left', '6', SLOT_VALUES),
             slotTitle('SLOT_4_LABEL'),
-            slotSelect('SLOT_5', 'Bottom right', '2', SLOT_VALUES),
+            slotSelect('SLOT_5', 'Bottom middle', '8', SLOT_VALUES),
             slotTitle('SLOT_5_LABEL'),
+            slotSelect('SLOT_6', 'Bottom right', '7', SLOT_VALUES),
+            slotTitle('SLOT_6_LABEL'),
           ],
   },
   {

@@ -356,7 +356,7 @@ static void draw_ticks(GContext* ctx) {
 // Timeline Quick View covers the bottom row; while it is up those windows
 // simply stop drawing.
 static bool quick_view_covers_slot(int index) {
-  return index >= SLOT_IDX_BOTTOM_LEFT && index <= SLOT_IDX_BOTTOM_RIGHT;
+  return index >= SLOT_IDX_BOTTOM_LEFT;
 }
 
 static void draw_window(GContext* ctx, int index) {

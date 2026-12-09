@@ -18,8 +18,8 @@ void tearDown(void) {}
 // restores boot before every test, so a test sets its layout and owes
 // nothing afterwards.
 static const ComplicationDataSource kSlotsBoot[NUM_SLOTS] = {
-    DATA_SOURCE_BLUETOOTH,  DATA_SOURCE_QUIET_TIME, DATA_SOURCE_STEPS,
-    DATA_SOURCE_HEART_RATE, DATA_SOURCE_SLEEP,      DATA_SOURCE_BATTERY};
+    DATA_SOURCE_BLUETOOTH, DATA_SOURCE_BATTERY,    DATA_SOURCE_QUIET_TIME,
+    DATA_SOURCE_STEPS,     DATA_SOURCE_HEART_RATE, DATA_SOURCE_SLEEP};
 static const ComplicationDataSource kSlotsNoHealth[NUM_SLOTS] = {
     DATA_SOURCE_QUIET_TIME, DATA_SOURCE_BLUETOOTH,   DATA_SOURCE_BEATS,
     DATA_SOURCE_SHORT_DATE, DATA_SOURCE_WEEK_NUMBER, DATA_SOURCE_EMPTY};
@@ -40,7 +40,7 @@ static void set_slots(const ComplicationDataSource* sources) {
 static void reset_all_state(void) {
   mock_reset();
 
-  s_settings_theme = 3;  // Ink: apply_theme() stays palette-deterministic
+  s_settings_theme = THEME_SETTING_INK;  // apply_theme() stays palette-deterministic
   s_settings_night_theme = 0;
   s_settings_date_format = 0;
   s_settings_short_date_format = 0;
@@ -137,7 +137,7 @@ void test_render_gate_should_pass_displayed_changes_through(void) {
 
 void test_render_gate_should_redraw_on_theme_change(void) {
   main_window_load(NULL);
-  s_settings_theme = 7;  // pin Paper so the Ink swap below is unconditional
+  s_settings_theme = THEME_SETTING_PAPER;  // so the Ink swap below is unconditional
   test_apply_theme();
   request_ui_redraw();
   int marks = mock_mark_dirty_count;
@@ -459,11 +459,11 @@ void test_battery_band_and_color_should_agree_at_every_level(void) {
   }
 }
 
-void test_top_middle_slot_should_be_the_sixth_and_default_to_the_battery(void) {
-  // SLOT_1..5 keep their persisted indices, so NC's centre row stays last.
+void test_top_middle_slot_should_be_the_second_and_default_to_the_battery(void) {
   TEST_ASSERT_EQUAL_INT(6, NUM_SLOTS);
-  TEST_ASSERT_EQUAL_INT(DATA_SOURCE_BATTERY, s_complication_slots[5].source);
-  GRect top_middle = SLOT_RECT_CENTER;
+  TEST_ASSERT_EQUAL_INT(1, SLOT_IDX_TOP_MIDDLE);
+  TEST_ASSERT_EQUAL_INT(DATA_SOURCE_BATTERY, s_complication_slots[SLOT_IDX_TOP_MIDDLE].source);
+  GRect top_middle = SLOT_RECT_TOP_MIDDLE;
   TEST_ASSERT_EQUAL_INT(TOP_ROW_Y, top_middle.origin.y);
   TEST_ASSERT_EQUAL_INT(FACE_CENTER_X, top_middle.origin.x + top_middle.size.w / 2);
 }
@@ -514,12 +514,12 @@ static const WatchTheme* all_themes[] = {&s_theme_ink, &s_theme_paper};
 
 void test_determine_theme_should_handle_all_configurations(void) {
   TEST_ASSERT_EQUAL_PTR(&s_theme_ink, determine_theme(THEME_SETTING_INK));
-  TEST_ASSERT_EQUAL_PTR(&s_theme_ink, determine_theme(3));
+  TEST_ASSERT_EQUAL_PTR(&s_theme_ink, determine_theme(1));
   TEST_ASSERT_EQUAL_PTR(&s_theme_paper, determine_theme(THEME_SETTING_PAPER));
-  TEST_ASSERT_EQUAL_PTR(&s_theme_paper, determine_theme(7));
+  TEST_ASSERT_EQUAL_PTR(&s_theme_paper, determine_theme(2));
 
-  // Retired and unrecognized values fall back to Ink, never NULL — a
-  // stale persisted setting must still resolve to a palette.
+  // Unrecognized values fall back to Ink, never NULL: a stale persisted
+  // setting must still resolve to a palette.
   for (int v = -1; v <= 99; v++) {
     if (v == THEME_SETTING_PAPER) continue;
     TEST_ASSERT_EQUAL_PTR(&s_theme_ink, determine_theme(v));
@@ -543,8 +543,8 @@ void test_pick_theme_setting_should_stay_day_without_a_location_or_a_night_theme
 }
 
 void test_apply_theme_should_follow_the_elevation_and_the_known_location(void) {
-  s_settings_theme = 7;
-  s_settings_night_theme = 3;
+  s_settings_theme = THEME_SETTING_PAPER;
+  s_settings_night_theme = THEME_SETTING_INK;
   s_latitude = 6017;
   s_longitude = 2494;
   s_solar_elevation = -2000;
@@ -564,8 +564,8 @@ void test_apply_theme_should_follow_the_elevation_and_the_known_location(void) {
 }
 
 void test_refresh_state_should_pick_the_theme_from_the_elevation_it_just_computed(void) {
-  s_settings_theme = 7;
-  s_settings_night_theme = 3;
+  s_settings_theme = THEME_SETTING_PAPER;
+  s_settings_night_theme = THEME_SETTING_INK;
   s_latitude = 6017;
   s_longitude = 2494;
   time_t now = time(NULL);
@@ -1054,9 +1054,10 @@ void test_format_date_string_should_render_every_body(void) {
   TEST_ASSERT_EQUAL_STRING("TUE 08 DEC", buf);
   t = epoch_new_years_eve();
 
-  // An unrecognized format falls back to ISO rather than emptying the window.
+  // An unrecognized format falls back to the default rather than emptying the
+  // date.
   format_date_string(99, SHORT_DATE_MONTH_DAY, DOW_HIDDEN, &t, buf, sizeof(buf));
-  TEST_ASSERT_EQUAL_STRING("1970-12-31", buf);
+  TEST_ASSERT_EQUAL_STRING("31 DEC", buf);
 }
 
 // Reference spellings for the sweep below, spelled out independently of the
@@ -1214,8 +1215,8 @@ void test_short_date_should_drop_the_weekday_only_in_a_narrow_slot(void) {
 void test_settings_should_round_trip_through_persistence(void) {
   mock_persist_reset();
 
-  s_settings_theme = 7;        // Paper
-  s_settings_date_format = 2;  // Full text
+  s_settings_theme = THEME_SETTING_PAPER;
+  s_settings_date_format = DATE_FORMAT_TEXT;
   s_complication_slots[0].source = DATA_SOURCE_BEATS;
   s_complication_slots[4].source = DATA_SOURCE_WEEK_NUMBER;
 
@@ -1232,8 +1233,8 @@ void test_settings_should_round_trip_through_persistence(void) {
   s_complication_slots[4].source = DATA_SOURCE_EMPTY;
 
   load_settings();
-  TEST_ASSERT_EQUAL_INT(7, s_settings_theme);
-  TEST_ASSERT_EQUAL_INT(2, s_settings_date_format);
+  TEST_ASSERT_EQUAL_INT(THEME_SETTING_PAPER, s_settings_theme);
+  TEST_ASSERT_EQUAL_INT(DATE_FORMAT_TEXT, s_settings_date_format);
   TEST_ASSERT_EQUAL_INT(DATA_SOURCE_BEATS, s_complication_slots[0].source);
   TEST_ASSERT_EQUAL_INT(DATA_SOURCE_WEEK_NUMBER, s_complication_slots[4].source);
 }
@@ -1284,9 +1285,9 @@ void test_persist_keys_should_be_unique(void) {
       PERSIST_KEY_SLOT_3,
       PERSIST_KEY_SLOT_4,
       PERSIST_KEY_SLOT_5,
-      PERSIST_KEY_SETTINGS_SHORT_DATE,
+      PERSIST_KEY_SETTINGS_SHORT_DATE_FORMAT,
       PERSIST_KEY_SLOT_6,
-      PERSIST_KEY_SETTINGS_DOW,
+      PERSIST_KEY_SETTINGS_DOW_POSITION,
       PERSIST_KEY_LONGITUDE,
       PERSIST_KEY_LATITUDE,
       PERSIST_KEY_SETTINGS_NIGHT_THEME,
@@ -1541,18 +1542,18 @@ void test_undisplayed_health_metrics_should_read_as_no_data(void) {
 void test_inbox_should_parse_slot_assignments(void) {
   mock_persist_reset();
   mock_dict_reset();
-  mock_dict_add_cstring(MESSAGE_KEY_SLOT_1, "21");  // Clay sends strings
-  mock_dict_add_int(MESSAGE_KEY_SLOT_5, 33);
+  mock_dict_add_cstring(MESSAGE_KEY_SLOT_1, "5");  // Clay sends strings
+  mock_dict_add_int(MESSAGE_KEY_SLOT_5, 10);
 
   inbox_received_callback(NULL, NULL);
 
   TEST_ASSERT_EQUAL_INT(DATA_SOURCE_BEATS, s_complication_slots[0].source);
   TEST_ASSERT_EQUAL_INT(DATA_SOURCE_WEEK_NUMBER, s_complication_slots[4].source);
-  TEST_ASSERT_EQUAL_INT(21, persist_read_int(PERSIST_KEY_SLOT_1));
-  TEST_ASSERT_EQUAL_INT(33, persist_read_int(PERSIST_KEY_SLOT_5));
+  TEST_ASSERT_EQUAL_INT(DATA_SOURCE_BEATS, persist_read_int(PERSIST_KEY_SLOT_1));
+  TEST_ASSERT_EQUAL_INT(DATA_SOURCE_WEEK_NUMBER, persist_read_int(PERSIST_KEY_SLOT_5));
 }
 
-void test_inbox_should_parse_the_newer_settings_and_centre_slot(void) {
+void test_inbox_should_parse_the_newer_settings_and_the_sixth_window(void) {
   // Every other setting has a round-trip test; these three were added without
   // one, and a wiring gap in exactly this plumbing has broken a real build
   // before — a message key referenced in C but missing from package.json.
@@ -1560,7 +1561,7 @@ void test_inbox_should_parse_the_newer_settings_and_centre_slot(void) {
   mock_dict_reset();
   mock_dict_add_cstring(MESSAGE_KEY_SETTINGS_SHORT_DATE_FORMAT, "1");  // Clay sends strings
   mock_dict_add_int(MESSAGE_KEY_SETTINGS_DOW_POSITION, DOW_HIDDEN);
-  mock_dict_add_cstring(MESSAGE_KEY_SLOT_6, "33");
+  mock_dict_add_cstring(MESSAGE_KEY_SLOT_6, "10");
 
   inbox_received_callback(NULL, NULL);
 
@@ -1568,9 +1569,9 @@ void test_inbox_should_parse_the_newer_settings_and_centre_slot(void) {
   TEST_ASSERT_EQUAL_INT(DOW_HIDDEN, s_settings_dow_position);
   TEST_ASSERT_EQUAL_INT(DATA_SOURCE_WEEK_NUMBER, s_complication_slots[5].source);
 
-  TEST_ASSERT_EQUAL_INT(1, persist_read_int(PERSIST_KEY_SETTINGS_SHORT_DATE));
-  TEST_ASSERT_EQUAL_INT(DOW_HIDDEN, persist_read_int(PERSIST_KEY_SETTINGS_DOW));
-  TEST_ASSERT_EQUAL_INT(33, persist_read_int(PERSIST_KEY_SLOT_6));
+  TEST_ASSERT_EQUAL_INT(1, persist_read_int(PERSIST_KEY_SETTINGS_SHORT_DATE_FORMAT));
+  TEST_ASSERT_EQUAL_INT(DOW_HIDDEN, persist_read_int(PERSIST_KEY_SETTINGS_DOW_POSITION));
+  TEST_ASSERT_EQUAL_INT(DATA_SOURCE_WEEK_NUMBER, persist_read_int(PERSIST_KEY_SLOT_6));
 
   // ...and load_settings() must restore what the inbox persisted, or the choice
   // silently reverts on the next launch.
@@ -1664,18 +1665,18 @@ void test_removing_every_health_slot_should_unsubscribe_health(void) {
   TEST_ASSERT_EQUAL_INT(1, mock_health_subscribe_count);
 
   mock_dict_reset();
-  mock_dict_add_int(MESSAGE_KEY_SLOT_3, DATA_SOURCE_WEEK_NUMBER);
-  mock_dict_add_int(MESSAGE_KEY_SLOT_5, DATA_SOURCE_WEEK_NUMBER);
+  mock_dict_add_int(MESSAGE_KEY_SLOT_4, DATA_SOURCE_WEEK_NUMBER);
+  mock_dict_add_int(MESSAGE_KEY_SLOT_6, DATA_SOURCE_WEEK_NUMBER);
   inbox_received_callback(NULL, NULL);
   TEST_ASSERT_EQUAL_INT(0, mock_health_unsubscribe_count);  // HR still shown
 
   mock_dict_reset();
-  mock_dict_add_int(MESSAGE_KEY_SLOT_4, DATA_SOURCE_WEEK_NUMBER);
+  mock_dict_add_int(MESSAGE_KEY_SLOT_5, DATA_SOURCE_WEEK_NUMBER);
   inbox_received_callback(NULL, NULL);
   TEST_ASSERT_EQUAL_INT(1, mock_health_unsubscribe_count);
 
   mock_dict_reset();
-  mock_dict_add_int(MESSAGE_KEY_SLOT_4, DATA_SOURCE_STEPS);
+  mock_dict_add_int(MESSAGE_KEY_SLOT_5, DATA_SOURCE_STEPS);
   inbox_received_callback(NULL, NULL);
   TEST_ASSERT_EQUAL_INT(2, mock_health_subscribe_count);
 }
@@ -1683,21 +1684,21 @@ void test_removing_every_health_slot_should_unsubscribe_health(void) {
 void test_adding_a_battery_slot_should_subscribe_and_show_the_current_level(void) {
   init();
   mock_dict_reset();
-  mock_dict_add_int(MESSAGE_KEY_SLOT_6, DATA_SOURCE_WEEK_NUMBER);
+  mock_dict_add_int(MESSAGE_KEY_SLOT_2, DATA_SOURCE_WEEK_NUMBER);
   inbox_received_callback(NULL, NULL);
   TEST_ASSERT_EQUAL_INT(1, mock_battery_unsubscribe_count);
   mock_battery_percent = 42;
   mock_battery_charging = true;
 
   mock_dict_reset();
-  mock_dict_add_int(MESSAGE_KEY_SLOT_2, DATA_SOURCE_BATTERY);
+  mock_dict_add_int(MESSAGE_KEY_SLOT_3, DATA_SOURCE_BATTERY);
   inbox_received_callback(NULL, NULL);
   TEST_ASSERT_EQUAL_INT(2, mock_battery_subscribe_count);
   TEST_ASSERT_EQUAL_INT(42, s_battery_level);
   TEST_ASSERT_TRUE(s_battery_charging);
 
   mock_dict_reset();
-  mock_dict_add_int(MESSAGE_KEY_SLOT_2, DATA_SOURCE_SLEEP);
+  mock_dict_add_int(MESSAGE_KEY_SLOT_3, DATA_SOURCE_SLEEP);
   inbox_received_callback(NULL, NULL);
   TEST_ASSERT_EQUAL_INT(2, mock_battery_unsubscribe_count);
 }
@@ -2246,7 +2247,7 @@ void test_inbox_should_empty_a_slot_assigned_a_source_without_a_spec(void) {
   mock_persist_reset();
   mock_dict_reset();
   mock_dict_add_int(MESSAGE_KEY_SLOT_1, 99);
-  mock_dict_add_int(MESSAGE_KEY_SLOT_2, 19);  // retired id
+  mock_dict_add_int(MESSAGE_KEY_SLOT_2, DATA_SOURCE_PLUGIN_5 + 1);
   mock_dict_add_int(MESSAGE_KEY_SLOT_3, -4);
   mock_dict_add_int(MESSAGE_KEY_SLOT_4, DATA_SOURCE_BATTERY);
   inbox_received_callback(NULL, NULL);
@@ -2317,8 +2318,8 @@ void test_init_should_log_when_app_message_open_fails(void) {
 
 void test_init_should_open_on_the_theme_the_sun_calls_for(void) {
   mock_persist_reset();
-  persist_write_int(PERSIST_KEY_SETTINGS_THEME, 7);
-  persist_write_int(PERSIST_KEY_SETTINGS_NIGHT_THEME, 3);
+  persist_write_int(PERSIST_KEY_SETTINGS_THEME, THEME_SETTING_PAPER);
+  persist_write_int(PERSIST_KEY_SETTINGS_NIGHT_THEME, THEME_SETTING_INK);
   persist_write_int(PERSIST_KEY_LATITUDE, 6017);
   persist_write_int(PERSIST_KEY_LONGITUDE, 2494);
   bool night = compute_solar_elevation(time(NULL), 6017, 2494) < SUNSET_ELEVATION;
@@ -2456,7 +2457,7 @@ static void seed_every_reading(bool alarming) {
 }
 
 void test_every_drawer_should_render_in_every_slot_within_the_recorders(void) {
-  const int slots[] = {SLOT_IDX_TOP_LEFT, SLOT_IDX_BOTTOM_LEFT, SLOT_IDX_CENTER};
+  const int slots[] = {SLOT_IDX_TOP_LEFT, SLOT_IDX_BOTTOM_LEFT, SLOT_IDX_TOP_MIDDLE};
   const unsigned specs = sizeof(s_complication_specs) / sizeof(s_complication_specs[0]);
   main_window_load(NULL);
   test_apply_theme();
@@ -2632,15 +2633,15 @@ void test_plugin_reading_should_go_blank_two_hours_after_the_phone_last_sent_it(
 void test_inbox_should_take_and_persist_window_titles(void) {
   mock_persist_reset();
   mock_dict_reset();
-  mock_dict_add_cstring(MESSAGE_KEY_SLOT_3_LABEL, "OUT");
-  mock_dict_add_cstring(MESSAGE_KEY_SLOT_6_LABEL, "PHONE BATTERY LEVEL");
+  mock_dict_add_cstring(MESSAGE_KEY_SLOT_4_LABEL, "OUT");
+  mock_dict_add_cstring(MESSAGE_KEY_SLOT_2_LABEL, "PHONE BATTERY LEVEL");
   inbox_received_callback(NULL, NULL);
   TEST_ASSERT_EQUAL_STRING("OUT", s_slot_label[SLOT_IDX_BOTTOM_LEFT]);
-  TEST_ASSERT_EQUAL_STRING("PHONE BATTERY LEVEL", s_slot_label[SLOT_IDX_CENTER]);
+  TEST_ASSERT_EQUAL_STRING("PHONE BATTERY LEVEL", s_slot_label[SLOT_IDX_TOP_MIDDLE]);
   memset(s_slot_label, 0, sizeof(s_slot_label));
   load_settings();
   TEST_ASSERT_EQUAL_STRING("OUT", s_slot_label[SLOT_IDX_BOTTOM_LEFT]);
-  TEST_ASSERT_EQUAL_STRING("PHONE BATTERY LEVEL", s_slot_label[SLOT_IDX_CENTER]);
+  TEST_ASSERT_EQUAL_STRING("PHONE BATTERY LEVEL", s_slot_label[SLOT_IDX_TOP_MIDDLE]);
 }
 
 void test_plugin_refresh_should_be_due_from_its_age_until_the_reading_goes_blank(void) {
@@ -2736,10 +2737,10 @@ void test_window_title_should_be_drawn_whole_for_the_system_to_cut_short(void) {
   test_apply_theme();
   s_complication_slots[SLOT_IDX_BOTTOM_LEFT].source = DATA_SOURCE_PLUGIN_1;
   s_complication_slots[SLOT_IDX_TOP_LEFT].source = DATA_SOURCE_PLUGIN_1;
-  s_complication_slots[SLOT_IDX_CENTER].source = DATA_SOURCE_PLUGIN_1;
+  s_complication_slots[SLOT_IDX_TOP_MIDDLE].source = DATA_SOURCE_PLUGIN_1;
   strcpy(s_slot_label[SLOT_IDX_BOTTOM_LEFT], "PHONE BATTERY LEVEL");
   strcpy(s_slot_label[SLOT_IDX_TOP_LEFT], "PHONE BATTERY LEVEL");
-  strcpy(s_slot_label[SLOT_IDX_CENTER], "PHONE BATTERY LEVEL");
+  strcpy(s_slot_label[SLOT_IDX_TOP_MIDDLE], "PHONE BATTERY LEVEL");
   render_canvas();
   int runs = 0;
   for (int i = 0; i < mock_text_run_count; i++) {
@@ -2851,7 +2852,7 @@ int main(void) {
   RUN_TEST(test_get_source_data_should_format_sleep);
   RUN_TEST(test_get_source_data_should_format_heart_rate);
   RUN_TEST(test_battery_band_and_color_should_agree_at_every_level);
-  RUN_TEST(test_top_middle_slot_should_be_the_sixth_and_default_to_the_battery);
+  RUN_TEST(test_top_middle_slot_should_be_the_second_and_default_to_the_battery);
   RUN_TEST(test_bluetooth_and_quiet_time_should_draw_no_text);
   RUN_TEST(test_quiet_time_should_draw_in_the_primary_color);
   RUN_TEST(test_get_source_data_should_format_active_minutes);
@@ -2910,7 +2911,7 @@ int main(void) {
   RUN_TEST(test_minute_tick_should_read_every_health_metric);
   RUN_TEST(test_undisplayed_health_metrics_should_read_as_no_data);
   RUN_TEST(test_inbox_should_parse_slot_assignments);
-  RUN_TEST(test_inbox_should_parse_the_newer_settings_and_centre_slot);
+  RUN_TEST(test_inbox_should_parse_the_newer_settings_and_the_sixth_window);
   RUN_TEST(test_refresh_state_should_reformat_the_date_when_settings_change);
   RUN_TEST(test_refresh_state_should_keep_date_output_when_nothing_changes);
   RUN_TEST(test_tick_handler_should_refresh_quiet_time_state);

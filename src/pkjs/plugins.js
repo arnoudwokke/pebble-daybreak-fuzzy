@@ -6,7 +6,7 @@
 // watch gets from one. index.js does the subscribing; the watch presents.
 
 // ComplicationDataSource ids of "Pebble complication 1" to 5 (data.h).
-var FIRST_SOURCE = 39;
+var FIRST_SOURCE = 11;
 var COUNT = 5;
 var SLOT_KEYS = ['SLOT_1', 'SLOT_2', 'SLOT_3', 'SLOT_4', 'SLOT_5', 'SLOT_6'];
 // More characters than any window shows; the window cuts the text it gets
