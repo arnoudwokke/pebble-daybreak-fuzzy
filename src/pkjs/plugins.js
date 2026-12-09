@@ -9,8 +9,8 @@
 var FIRST_SOURCE = 39;
 var COUNT = 5;
 var SLOT_KEYS = ['SLOT_1', 'SLOT_2', 'SLOT_3', 'SLOT_4', 'SLOT_5', 'SLOT_6'];
-// A centre window's width in glyph cells: no window shows more. Narrower
-// windows fit the text themselves (drawing.c's fit_to_cells).
+// More characters than any window shows; the window cuts the text it gets
+// short with an ellipsis, so this only keeps the message small.
 var MAX_CELLS = 22;
 
 /** List entries (0-based) the windows in these Clay settings show. */
@@ -40,8 +40,8 @@ function entriesFrom(envelope) {
 
 /**
  * Text the face's font can draw: accents dropped, anything else outside
- * printable ASCII and the degree sign removed, spaces collapsed, and no wider
- * than the widest window.
+ * printable ASCII and the degree sign removed, spaces collapsed, and at most
+ * MAX_CELLS characters.
  */
 function fitGlyphs(text) {
   var s = String(text);
@@ -69,10 +69,6 @@ function entryMessage(n, property, payloads) {
   if (number && isNumber(number.value)) {
     message.PLUGIN_VALUE = hundredths(number.value);
     if (number.unit) message.PLUGIN_UNIT = fitGlyphs(number.unit);
-    if (isNumber(number.min) && isNumber(number.max)) {
-      message.PLUGIN_MIN = hundredths(number.min);
-      message.PLUGIN_MAX = hundredths(number.max);
-    }
   }
   if (p.timestamp && isNumber(p.timestamp.value)) {
     message.PLUGIN_TIME = Math.round(p.timestamp.value);

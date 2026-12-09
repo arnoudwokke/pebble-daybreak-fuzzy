@@ -25,8 +25,6 @@ uint32_t MESSAGE_KEY_PLUGIN_PROPERTY = 147;
 uint32_t MESSAGE_KEY_PLUGIN_TEXT = 148;
 uint32_t MESSAGE_KEY_PLUGIN_STATE = 149;
 uint32_t MESSAGE_KEY_PLUGIN_VALUE = 150;
-uint32_t MESSAGE_KEY_PLUGIN_MIN = 151;
-uint32_t MESSAGE_KEY_PLUGIN_MAX = 152;
 uint32_t MESSAGE_KEY_PLUGIN_UNIT = 153;
 uint32_t MESSAGE_KEY_PLUGIN_TIME = 154;
 uint32_t MESSAGE_KEY_SLOT_1_LABEL = 155;
@@ -75,60 +73,6 @@ AppMessageInboxReceived app_message_register_inbox_received(
     AppMessageInboxReceived received_callback) {
   mock_inbox_received_count++;
   return received_callback;
-}
-int mock_outbox_sent_count = 0;
-AppMessageOutboxSent app_message_register_outbox_sent(AppMessageOutboxSent sent_callback) {
-  mock_outbox_sent_count++;
-  return sent_callback;
-}
-int mock_outbox_failed_count = 0;
-AppMessageOutboxFailed app_message_register_outbox_failed(AppMessageOutboxFailed failed_callback) {
-  mock_outbox_failed_count++;
-  return failed_callback;
-}
-
-int mock_timer_register_count = 0;
-int mock_timer_cancel_count = 0;
-uint32_t mock_timer_last_ms = 0;
-AppTimerCallback mock_timer_callback = NULL;
-// Recorded, not scheduled: host tests fire delayed callbacks through
-// mock_timer_fire(handle), or call mock_timer_callback (the last registered)
-// with NULL. Handles are distinct and never NULL — callers that cancel an armed
-// arm must be observable. Cancelling a handle the mock
-// did not hand out, or one already cancelled or fired, fails the test.
-#define MOCK_MAX_TIMERS 32
-static struct {
-  AppTimerCallback callback;
-  void* data;
-  bool live;
-} s_mock_timers[MOCK_MAX_TIMERS];
-static int s_mock_timers_used = 0;
-AppTimer* app_timer_register(uint32_t timeout_ms, AppTimerCallback callback, void* callback_data) {
-  if (s_mock_timers_used >= MOCK_MAX_TIMERS) {
-    TEST_FAIL_MESSAGE("mock timer table full; raise MOCK_MAX_TIMERS");
-  }
-  mock_timer_register_count++;
-  mock_timer_last_ms = timeout_ms;
-  mock_timer_callback = callback;
-  s_mock_timers[s_mock_timers_used].callback = callback;
-  s_mock_timers[s_mock_timers_used].data = callback_data;
-  s_mock_timers[s_mock_timers_used].live = true;
-  return &s_mock_timers[s_mock_timers_used++];
-}
-void app_timer_cancel(AppTimer* timer) {
-  if (timer < (AppTimer*)s_mock_timers || timer >= (AppTimer*)&s_mock_timers[s_mock_timers_used]) {
-    TEST_FAIL_MESSAGE("app_timer_cancel on a handle the mock never issued");
-  }
-  int i = (int)((char*)timer - (char*)s_mock_timers) / (int)sizeof(s_mock_timers[0]);
-  if (!s_mock_timers[i].live) TEST_FAIL_MESSAGE("app_timer_cancel on a dead timer");
-  s_mock_timers[i].live = false;
-  mock_timer_cancel_count++;
-}
-void mock_timer_fire(AppTimer* timer) {
-  int i = (int)((char*)timer - (char*)s_mock_timers) / (int)sizeof(s_mock_timers[0]);
-  if (!s_mock_timers[i].live) TEST_FAIL_MESSAGE("mock_timer_fire on a dead timer");
-  s_mock_timers[i].live = false;
-  s_mock_timers[i].callback(s_mock_timers[i].data);
 }
 
 uint8_t mock_battery_percent = 100;
@@ -254,10 +198,6 @@ static void mock_outbox_capture_clear(void) {
   s_mock_outbox_write_count = 0;
 }
 
-int mock_outbox_write_count(void) {
-  return s_mock_outbox_write_count;
-}
-
 bool mock_outbox_has(uint32_t key, uint8_t value) {
   for (int i = 0; i < s_mock_outbox_write_count; i++) {
     if (s_mock_outbox_writes[i].key == key && s_mock_outbox_writes[i].value == value) return true;
@@ -275,10 +215,6 @@ DictionaryResult dict_write_uint8(DictionaryIterator* iter, const uint32_t key,
   s_mock_outbox_writes[s_mock_outbox_write_count].value = value;
   s_mock_outbox_write_count++;
   return DICT_OK;
-}
-
-ResHandle resource_get_handle(uint32_t resource_id) {
-  return (ResHandle)(uintptr_t)resource_id;
 }
 
 GFont fonts_get_system_font(const char* font_key) {
@@ -313,11 +249,6 @@ static GColor s_mock_text_color = GColorClear;
 void graphics_context_set_text_color(GContext* ctx, GColor color) {
   (void)ctx;
   s_mock_text_color = color;
-}
-void graphics_draw_line(GContext* ctx, GPoint p0, GPoint p1) {
-  (void)ctx;
-  (void)p0;
-  (void)p1;
 }
 int mock_wordwrap_calls = 0;
 char mock_text_runs[MOCK_MAX_TEXT_RUNS][128];
@@ -544,12 +475,6 @@ int persist_read_string(const uint32_t key, char* buffer, const size_t buffer_si
   snprintf(buffer, buffer_size, "%s", (const char*)s_mock_persist[slot].data);
   return (int)strlen(buffer) + 1;
 }
-status_t persist_delete(const uint32_t key) {
-  int slot = mock_persist_slot(key);
-  if (slot < 0) return E_ERROR;
-  s_mock_persist[slot] = s_mock_persist[--s_mock_persist_count];
-  return S_SUCCESS;
-}
 void mock_persist_reset(void) {
   s_mock_persist_count = 0;
 }
@@ -611,9 +536,6 @@ int32_t sin_lookup(int32_t angle) {
     sum += term;
   }
   return (int32_t)(sum * TRIG_MAX_RATIO + (sum < 0 ? -0.5 : 0.5));
-}
-int32_t cos_lookup(int32_t angle) {
-  return sin_lookup(angle + TRIG_MAX_ANGLE / 4);
 }
 
 Window* window_create(void) {
@@ -690,19 +612,11 @@ void mock_reset(void) {
   mock_tick_units = 0;
   mock_battery_subscribe_count = 0;
   mock_connection_subscribe_count = 0;
-  mock_timer_register_count = 0;
-  mock_timer_cancel_count = 0;
-  mock_timer_last_ms = 0;
-  mock_timer_callback = NULL;
-  memset(s_mock_timers, 0, sizeof(s_mock_timers));
-  s_mock_timers_used = 0;
   mock_window_set_bg_count = 0;
   mock_health_subscribe_count = 0;
   mock_unobstructed_subscribe_count = 0;
   mock_inbox_received_count = 0;
   mock_inbox_dropped_count = 0;
-  mock_outbox_sent_count = 0;
-  mock_outbox_failed_count = 0;
   mock_wordwrap_calls = 0;
   mock_persist_write_count = 0;
   mock_layers_given = 0;

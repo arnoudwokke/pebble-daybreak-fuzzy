@@ -20,7 +20,6 @@ int s_heart_rate = 0;
 int s_active_minutes = -1;
 
 // Clock-derived state.
-int s_date_day = 1;
 int s_beats = 0;
 int s_longitude = LONGITUDE_NONE;
 int s_latitude = LATITUDE_NONE;

@@ -163,7 +163,7 @@ static time_t s_plugin_last_request;
 void request_plugins_if_due(time_t now) {
   if (!s_connected) return;
   for (int n = 0; n < PLUGIN_COUNT; n++) {
-    if (!any_slot_backed_by((ComplicationDataSource)(DATA_SOURCE_PLUGIN_1 + n)) ||
+    if (!any_slot_shows((ComplicationDataSource)(DATA_SOURCE_PLUGIN_1 + n)) ||
         !plugin_refresh_due(s_plugin[n].stamp, now, s_plugin_last_request)) {
       continue;
     }
@@ -208,13 +208,6 @@ static void plugin_take(DictionaryIterator* iterator, PluginReading* reading) {
   if (value) {
     reading->has_value = true;
     reading->value = tuple_get_int(value);
-    Tuple* min = dict_find(iterator, MESSAGE_KEY_PLUGIN_MIN);
-    Tuple* max = dict_find(iterator, MESSAGE_KEY_PLUGIN_MAX);
-    if (min && max) {
-      reading->min = tuple_get_int(min);
-      reading->max = tuple_get_int(max);
-      reading->has_range = reading->max > reading->min;
-    }
   }
   Tuple* at = dict_find(iterator, MESSAGE_KEY_PLUGIN_TIME);
   if (at && tuple_get_int(at) > 0) reading->time = tuple_get_int(at);

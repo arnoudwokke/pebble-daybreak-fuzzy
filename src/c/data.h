@@ -7,7 +7,6 @@ typedef enum {
   DATA_SOURCE_STEPS = 1,
   DATA_SOURCE_SLEEP = 2,
   DATA_SOURCE_HEART_RATE = 6,
-  DATA_SOURCE_DATE = 7,
   DATA_SOURCE_BLUETOOTH = 9,
   DATA_SOURCE_ACTIVE_MINUTES = 10,
   DATA_SOURCE_BEATS = 21,
@@ -21,14 +20,13 @@ typedef enum {
   DATA_SOURCE_PLUGIN_3 = 41,
   DATA_SOURCE_PLUGIN_4 = 42,
   DATA_SOURCE_PLUGIN_5 = 43,
-  // Retired ids: 8 (DAY_NAME), 11 (SUNRISE), 12 (SUNSET), 13 (HIGH_TEMP),
-  // 14 (LOW_TEMP), 15 (HIGH_LOW_TEMP), 19 (UTC_OFFSET), 29 (SUN_TIMES).
-  // Daybreak retired the built-in weather: 3 (WEATHER_TEMP), 4 (WEATHER_COND),
-  // 5 (WEATHER), 16 (AQI), 17 (UV), 18 (AQI_UV), 26 (HUMIDITY), 27
-  // (WEATHER_FULL), 28 (WEATHER_PCP), 30 (TEMP_HIGH_LOW), 34 (WIND), 35
-  // (HUM_PCP). Daybreak also retired 24 (STEPS_BAR), 25 (BATTERY_BAR), 32
-  // (BT_QT), 36 (SOLAR_HOUR_ANGLE), 37 (SOLAR_ELEVATION), 38 (SOLAR_POSITION),
-  // 23 (FULL_DATE: the date has its own place under the clock).
+  // Retired ids: 7 (DATE: the day of the month, which no settings page offered), 8 (DAY_NAME), 11
+  // (SUNRISE), 12 (SUNSET), 13 (HIGH_TEMP), 14 (LOW_TEMP), 15 (HIGH_LOW_TEMP), 19 (UTC_OFFSET), 29
+  // (SUN_TIMES). Daybreak retired the built-in weather: 3 (WEATHER_TEMP), 4 (WEATHER_COND), 5
+  // (WEATHER), 16 (AQI), 17 (UV), 18 (AQI_UV), 26 (HUMIDITY), 27 (WEATHER_FULL), 28 (WEATHER_PCP),
+  // 30 (TEMP_HIGH_LOW), 34 (WIND), 35 (HUM_PCP). Daybreak also retired 24 (STEPS_BAR), 25
+  // (BATTERY_BAR), 32 (BT_QT), 36 (SOLAR_HOUR_ANGLE), 37 (SOLAR_ELEVATION), 38 (SOLAR_POSITION), 23
+  // (FULL_DATE: the date has its own place under the clock).
   DATA_SOURCE_EMPTY = 20
 } ComplicationDataSource;
 
@@ -37,11 +35,6 @@ typedef enum {
 // band read these, so a bar and a band can never disagree about one reading.
 #define BATTERY_LOW_PCT 24
 #define BATTERY_CRIT_PCT 14
-
-// Goals are constants, not settings (AGENTS.md: few settings).
-#define STEP_GOAL 10000
-#define SLEEP_GOAL_S (8 * 3600)
-#define ACTIVE_MINUTES_GOAL 30
 
 // --- System state ---
 extern int s_battery_level;
@@ -59,7 +52,6 @@ extern int s_active_minutes;
 // row. Written only by the UnobstructedArea handler in main.c.
 extern bool s_quick_view_active;
 
-extern int s_date_day;
 extern int s_beats;
 extern int s_week_number;
 // Where the watch is, in hundredths of a degree east of Greenwich, as the
@@ -147,13 +139,10 @@ typedef struct {
   char unit[PLUGIN_UNIT_LEN];
   char label[PLUGIN_LABEL_LEN];  // from the property's name
   int32_t value;                 // hundredths, valid with has_value
-  int32_t min;                   // hundredths, valid with has_range
-  int32_t max;
-  int32_t time;   // epoch seconds, 0 for none
-  int32_t stamp;  // when the watch last heard it, 0 for never
-  int8_t state;   // PLUGIN_STATE_NONE, 0 or 1
+  int32_t time;                  // epoch seconds, 0 for none
+  int32_t stamp;                 // when the watch last heard it, 0 for never
+  int8_t state;                  // PLUGIN_STATE_NONE, 0 or 1
   bool has_value;
-  bool has_range;
 } PluginReading;
 extern PluginReading s_plugin[PLUGIN_COUNT];
 extern char s_slot_label[NUM_SLOTS][SLOT_LABEL_LEN];

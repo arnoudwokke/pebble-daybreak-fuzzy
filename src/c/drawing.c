@@ -125,7 +125,7 @@ static bool trailing_unit_span(const char* text, int* at, int* len) {
 // and otherwise plain with its unit picked out.
 void draw_value_complication(GContext* ctx, GRect box_rect, ComplicationDataSource source) {
   char buf[32];
-  get_source_data(source, buf, sizeof(buf), NULL);
+  get_source_data(source, buf, sizeof(buf));
   int at = 0, len = 0;
   bool accent = !source_needs_attention(source) && trailing_unit_span(buf, &at, &len);
   draw_value(ctx, box_rect, buf, accent ? at : -1, len, get_source_color(source));
@@ -133,7 +133,7 @@ void draw_value_complication(GContext* ctx, GRect box_rect, ComplicationDataSour
 
 void draw_plain_complication(GContext* ctx, GRect box_rect, ComplicationDataSource source) {
   char buf[32];
-  get_source_data(source, buf, sizeof(buf), NULL);
+  get_source_data(source, buf, sizeof(buf));
   draw_value(ctx, box_rect, buf, -1, 0, get_source_color(source));
 }
 
@@ -156,7 +156,7 @@ void draw_status_square_complication(GContext* ctx, GRect box_rect, Complication
 
 void draw_beats_complication(GContext* ctx, GRect box_rect, ComplicationDataSource source) {
   char buf[8];
-  get_source_data(source, buf, sizeof(buf), NULL);
+  get_source_data(source, buf, sizeof(buf));
   draw_value(ctx, box_rect, buf, 0, 1, s_active_theme->text_primary);
 }
 
@@ -195,7 +195,7 @@ static bool plugin_unit_span(const char* text, const char* unit, int* at, int* l
 
 void draw_plugin_complication(GContext* ctx, GRect box_rect, ComplicationDataSource source) {
   char buf[PLUGIN_TEXT_LEN];
-  get_source_data(source, buf, sizeof(buf), NULL);
+  get_source_data(source, buf, sizeof(buf));
   int at = 0, len = 0;
   bool accent = plugin_unit_span(buf, s_plugin[source - DATA_SOURCE_PLUGIN_1].unit, &at, &len);
   draw_value(ctx, box_rect, buf, accent ? at : -1, len, get_source_color(source));
@@ -405,7 +405,6 @@ typedef struct {
   // A Pebble complication's title changes with its entry and the settings.
   char label[NUM_SLOTS][SLOT_LABEL_LEN];
   char text[NUM_SLOTS][40];
-  int percent[NUM_SLOTS];
   // Charging turns the battery green without touching its text; per battery
   // slot so the gate hears charge-state changes on their own.
   bool battery_charging[NUM_SLOTS];
@@ -443,13 +442,10 @@ static void build_snapshot(UiSnapshot* s) {
   s->quiet_time_active = s_quiet_time_active;
   for (int i = 0; i < NUM_SLOTS; i++) {
     ComplicationSlot* slot = &s_complication_slots[i];
-    // The title follows the configured source; the value follows whatever the
-    // drawer actually reads, through the registry's .backs chain.
     s->source[i] = slot->source;
     strncpy(s->label[i], get_slot_label(i), sizeof(s->label[i]) - 1);
-    get_source_data(slot->source, s->text[i], sizeof(s->text[i]), &s->percent[i]);
-    const ComplicationSpec* spec = complication_spec(slot->source);
-    s->battery_charging[i] = spec && spec->backs == DATA_SOURCE_BATTERY && s_battery_charging;
+    get_source_data(slot->source, s->text[i], sizeof(s->text[i]));
+    s->battery_charging[i] = slot->source == DATA_SOURCE_BATTERY && s_battery_charging;
   }
 }
 

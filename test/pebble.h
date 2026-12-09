@@ -17,7 +17,6 @@ typedef struct Window Window;
 typedef struct Layer Layer;
 typedef struct GContext GContext;
 typedef struct DictionaryIterator DictionaryIterator;
-typedef void AppTimer;
 
 typedef struct {
   int16_t x;
@@ -43,38 +42,20 @@ typedef uint32_t GColor;
 #define GColorBlack 0xC0
 #define GColorWhite 0xFF
 #define GColorChromeYellow 0xF8
-#define GColorMintGreen 0xEE
-#define GColorPastelYellow 0xFE
 #define GColorSunsetOrange 0xF5
 #define GColorDarkGray 0xD5
 #define GColorLightGray 0xEA
-#define GColorOrange 0xF4
-#define GColorRed 0xF0
 #define GColorIslamicGreen 0xC8
-#define GColorBlue 0xC3
-#define GColorKellyGreen 0xD8
-#define GColorGreen 0xCC
 #define GColorYellow 0xFC
-#define GColorLimerick 0xE8
 #define GColorDukeBlue 0xC2
 #define GColorVividCerulean 0xCB
-#define GColorOxfordBlue 0xC1
 #define GColorTiffanyBlue 0xCA
 #define GColorElectricBlue 0xDF
 #define GColorScreaminGreen 0xDD
 #define GColorWindsorTan 0xE4
-#define GColorRajah 0xF9
 #define GColorIcterine 0xFD
 #define GColorDarkCandyAppleRed 0xE0
-#define GColorCyan 0xCF
 #define GColorMelon 0xFA
-#define GColorBulgarianRose 0xD0
-static inline GColor GColorFromRGB(int r, int g, int b) {
-  (void)r;
-  (void)g;
-  (void)b;
-  return (GColor)0;
-}
 
 typedef enum { GCornerNone = 0 } GCornerMask;
 
@@ -87,17 +68,13 @@ typedef enum {
 typedef enum { GTextAlignmentLeft, GTextAlignmentCenter, GTextAlignmentRight } GTextAlignment;
 
 typedef const void* GFont;
-typedef void* ResHandle;
 // Opaque; the SDK version exposes text-attribute fields the face never uses.
 typedef struct GTextAttributes GTextAttributes;
 typedef int32_t HealthValue;
 
 #define FONT_KEY_GOTHIC_14 "FONT_KEY_GOTHIC_14"
-#define FONT_KEY_GOTHIC_14_BOLD "FONT_KEY_GOTHIC_14_BOLD"
 #define FONT_KEY_GOTHIC_18_BOLD "FONT_KEY_GOTHIC_18_BOLD"
 #define FONT_KEY_GOTHIC_24_BOLD "FONT_KEY_GOTHIC_24_BOLD"
-#define FONT_KEY_ROBOTO_BOLD_SUBSET_49 "FONT_KEY_ROBOTO_BOLD_SUBSET_49"
-#define FONT_KEY_LECO_60_NUMBERS_AM_PM "font"
 
 typedef enum {
   APP_MSG_OK = 0,
@@ -231,8 +208,6 @@ extern uint32_t MESSAGE_KEY_PLUGIN_PROPERTY;
 extern uint32_t MESSAGE_KEY_PLUGIN_TEXT;
 extern uint32_t MESSAGE_KEY_PLUGIN_STATE;
 extern uint32_t MESSAGE_KEY_PLUGIN_VALUE;
-extern uint32_t MESSAGE_KEY_PLUGIN_MIN;
-extern uint32_t MESSAGE_KEY_PLUGIN_MAX;
 extern uint32_t MESSAGE_KEY_PLUGIN_UNIT;
 extern uint32_t MESSAGE_KEY_PLUGIN_TIME;
 extern uint32_t MESSAGE_KEY_PLUGIN_REQUEST;
@@ -249,10 +224,6 @@ extern uint32_t MESSAGE_KEY_LATITUDE;
 // them so prototypes below can match the SDK verbatim.
 typedef void (*AppMessageInboxReceived)(DictionaryIterator* iterator, void* context);
 typedef void (*AppMessageInboxDropped)(AppMessageResult reason, void* context);
-typedef void (*AppMessageOutboxSent)(DictionaryIterator* iterator, void* context);
-typedef void (*AppMessageOutboxFailed)(DictionaryIterator* iterator, AppMessageResult reason,
-                                       void* context);
-typedef void (*AppTimerCallback)(void* data);
 
 typedef void (*BatteryStateHandler)(BatteryChargeState charge);
 typedef void (*HealthEventHandler)(HealthEventType event, void* context);
@@ -272,10 +243,6 @@ AppMessageResult app_message_outbox_send(void);
 AppMessageInboxDropped app_message_register_inbox_dropped(AppMessageInboxDropped dropped_callback);
 AppMessageInboxReceived app_message_register_inbox_received(
     AppMessageInboxReceived received_callback);
-AppMessageOutboxSent app_message_register_outbox_sent(AppMessageOutboxSent sent_callback);
-AppMessageOutboxFailed app_message_register_outbox_failed(AppMessageOutboxFailed failed_callback);
-AppTimer* app_timer_register(uint32_t timeout_ms, AppTimerCallback callback, void* callback_data);
-void app_timer_cancel(AppTimer* timer);
 BatteryChargeState battery_state_service_peek(void);
 void battery_state_service_subscribe(BatteryStateHandler handler);
 void battery_state_service_unsubscribe(void);
@@ -287,7 +254,6 @@ bool quiet_time_is_active(void);
 Tuple* dict_find(const DictionaryIterator* iter, const uint32_t key);
 DictionaryResult dict_write_uint8(DictionaryIterator* iter, const uint32_t key,
                                   const uint8_t value);
-ResHandle resource_get_handle(uint32_t resource_id);
 GFont fonts_get_system_font(const char* font_key);
 // MOCK_TEXT_CHAR_W pixels a character, whatever the font.
 #define MOCK_TEXT_CHAR_W 7
@@ -297,7 +263,6 @@ GSize graphics_text_layout_get_content_size(const char* text, GFont const font, 
 bool grect_equal(const GRect* const rect_a, const GRect* const rect_b);
 void graphics_context_set_fill_color(GContext* ctx, GColor color);
 void graphics_context_set_text_color(GContext* ctx, GColor color);
-void graphics_draw_line(GContext* ctx, GPoint p0, GPoint p1);
 void graphics_draw_text(GContext* ctx, const char* text, GFont const font, const GRect box,
                         const GTextOverflowMode overflow_mode, const GTextAlignment alignment,
                         GTextAttributes* text_attributes);
@@ -318,7 +283,6 @@ void layer_set_update_proc(Layer* layer, LayerUpdateProc update_proc);
 bool persist_exists(const uint32_t key);
 int32_t persist_read_int(const uint32_t key);
 status_t persist_write_int(const uint32_t key, const int32_t value);
-status_t persist_delete(const uint32_t key);
 int persist_write_string(const uint32_t key, const char* cstring);
 int persist_read_string(const uint32_t key, char* buffer, const size_t buffer_size);
 int persist_write_data(const uint32_t key, const void* data, const size_t size);
@@ -369,24 +333,14 @@ extern int mock_battery_unsubscribe_count;
 extern int mock_connection_unsubscribe_count;
 extern int mock_health_unsubscribe_count;
 extern int mock_unobstructed_unsubscribe_count;
-// app_timer_register records its last call so tests can fire a delayed
-// callback manually: invoke mock_timer_callback(NULL) and assert the timeout,
-// or fire one handle with mock_timer_fire (which also marks it dead).
 // layer_destroy records each non-NULL destroy, in order, so unload tests can
 // tell a real destroy from layer_destroy(NULL).
 extern int mock_layer_destroy_count;
 extern Layer* mock_layer_destroyed[8];
-extern int mock_timer_register_count;
-extern int mock_timer_cancel_count;
-extern uint32_t mock_timer_last_ms;
-extern AppTimerCallback mock_timer_callback;
-void mock_timer_fire(AppTimer* timer);
 extern int mock_window_set_bg_count;
 extern GColor mock_window_first_bg;
 extern int mock_inbox_received_count;
 extern int mock_inbox_dropped_count;
-extern int mock_outbox_sent_count;
-extern int mock_outbox_failed_count;
 extern int mock_wordwrap_calls;
 #define MOCK_MAX_FILL_RECTS 1024
 extern GRect mock_fill_rects[MOCK_MAX_FILL_RECTS];
@@ -411,7 +365,6 @@ void mock_dict_add_uint_width(uint32_t key, uint32_t value, uint16_t width);
 void mock_dict_add_cstring(uint32_t key, const char* str);
 
 // Outbound capture (writes between outbox_begin and outbox_send).
-int mock_outbox_write_count(void);
 bool mock_outbox_has(uint32_t key, uint8_t value);
 void tick_timer_service_subscribe(TimeUnits tick_units, TickHandler handler);
 void tick_timer_service_unsubscribe(void);
@@ -421,7 +374,6 @@ time_t time_start_of_today(void);
 #define TRIG_MAX_ANGLE 0x10000
 #define TRIG_MAX_RATIO 0xffff
 int32_t sin_lookup(int32_t angle);
-int32_t cos_lookup(int32_t angle);
 Window* window_create(void);
 void window_destroy(Window* window);
 Layer* window_get_root_layer(const Window* window);

@@ -175,7 +175,6 @@ void refresh_state(void) {
                        s_settings_dow_position, tick_time, s_date_display, sizeof(s_date_display));
     format_short_date_string(s_settings_short_date_format, s_settings_dow_position, tick_time,
                              s_short_date_display, sizeof(s_short_date_display));
-    s_date_day = tick_time->tm_mday;
     s_fmt_yday = tick_time->tm_yday;
     s_fmt_format = s_settings_date_format;
     s_fmt_short = s_settings_short_date_format;
@@ -259,7 +258,7 @@ typedef struct {
 static SubscriptionSet s_subscribed;
 
 static SubscriptionSet wanted_subscriptions(void) {
-  return (SubscriptionSet){.battery = any_slot_backed_by(DATA_SOURCE_BATTERY),
+  return (SubscriptionSet){.battery = any_slot_shows(DATA_SOURCE_BATTERY),
                            .health = any_slot_shows_health()};
 }
 
