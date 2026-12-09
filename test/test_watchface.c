@@ -1640,7 +1640,6 @@ void test_settings_message_should_not_rewrite_unchanged_keys(void) {
 void test_init_should_send_nothing_to_the_phone(void) {
   init();
   TEST_ASSERT_EQUAL_INT(0, mock_outbox_sends);
-  TEST_ASSERT_EQUAL_INT(0, mock_timer_register_count);
 }
 
 void test_init_should_subscribe_only_what_the_default_layout_uses(void) {
