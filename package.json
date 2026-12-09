@@ -1,7 +1,7 @@
 {
-  "name": "nostalgic-commander",
-  "author": "bemyak",
-  "version": "1.14.2",
+  "name": "daybreak",
+  "author": "timwienk",
+  "version": "1.0.0",
   "license": "PolyForm-Noncommercial-1.0.0",
   "keywords": [
     "pebble-app"
@@ -11,21 +11,12 @@
     "@rebble/clay": "^1.0.3"
   },
   "pebble": {
-    "displayName": "Nostalgic Commander",
-    "uuid": "6fb9f373-9b0e-4e4c-bd23-6f7235486462",
+    "displayName": "Daybreak",
+    "uuid": "47363e6e-7898-4cb2-86b3-008f8dd0d3d7",
     "sdkVersion": "3",
     "enableMultiJS": true,
     "usesPermissions": [
-      "Location",
-      {
-        "name": "Internet",
-        "parameters": {
-          "domains": [
-            "air-quality-api.open-meteo.com",
-            "api.open-meteo.com"
-          ]
-        }
-      }
+      "Location"
     ],
     "targetPlatforms": [
       "emery"
@@ -39,11 +30,8 @@
       "watchface": true
     },
     "messageKeys": [
-      "WEATHER_TEMP",
-      "WEATHER_COND",
       "SETTINGS_THEME",
       "SETTINGS_NIGHT_THEME",
-      "SETTINGS_UNITS",
       "SETTINGS_DATE_FORMAT",
       "SETTINGS_SHORT_DATE_FORMAT",
       "SETTINGS_DOW_POSITION",
@@ -69,31 +57,6 @@
       "SLOT_4_LABEL",
       "SLOT_5_LABEL",
       "SLOT_6_LABEL",
-      "WEATHER_AQI",
-      "WEATHER_UV",
-      "WEATHER_HUMIDITY",
-      "WEATHER_PCP",
-      "WEATHER_HIGH",
-      "WEATHER_LOW",
-      "WEATHER_PRECIP_NOW",
-      "WEATHER_LOW_TOMORROW",
-      "WEATHER_TEMP_HIGH_TOMORROW",
-      "WEATHER_HI_HOUR_TODAY",
-      "WEATHER_LO_HOUR_TODAY",
-      "WEATHER_HI_HOUR_TOMORROW",
-      "WEATHER_LO_HOUR_TOMORROW",
-      "SETTINGS_WEATHER_WINDOW",
-      "SETTINGS_CRT_ABERRATION",
-      "SETTINGS_CRT_CURVATURE",
-      "SETTINGS_CRT_DEGAUSS",
-      "SETTINGS_DEGAUSS_VOLUME",
-      "SETTINGS_CHIME_VOLUME",
-      "CHIME_TEST",
-      "WEATHER_WIND_DIRECTION",
-      "WEATHER_WIND_SPEED",
-      "WEATHER_REQUEST",
-      "WEATHER_WANT_AQI",
-      "WEATHER_FETCHED_AT",
       "LONGITUDE",
       "LATITUDE"
     ],

@@ -7,16 +7,9 @@
 // MESSAGE_KEY_* stand-ins, extern-linkage like the SDK's generated
 // message_keys.auto.c (values are arbitrary but fixed so tests can key off
 // them).
-uint32_t MESSAGE_KEY_WEATHER_TEMP = 100;
-uint32_t MESSAGE_KEY_WEATHER_COND = 101;
 uint32_t MESSAGE_KEY_SETTINGS_THEME = 102;
 uint32_t MESSAGE_KEY_SETTINGS_NIGHT_THEME = 144;
-uint32_t MESSAGE_KEY_SETTINGS_UNITS = 103;
 uint32_t MESSAGE_KEY_SETTINGS_DATE_FORMAT = 104;
-uint32_t MESSAGE_KEY_WEATHER_HIGH = 107;
-uint32_t MESSAGE_KEY_WEATHER_LOW = 108;
-uint32_t MESSAGE_KEY_WEATHER_AQI = 109;
-uint32_t MESSAGE_KEY_WEATHER_UV = 110;
 uint32_t MESSAGE_KEY_SLOT_1 = 112;
 uint32_t MESSAGE_KEY_SLOT_2 = 113;
 uint32_t MESSAGE_KEY_SLOT_3 = 114;
@@ -24,30 +17,9 @@ uint32_t MESSAGE_KEY_SLOT_4 = 115;
 uint32_t MESSAGE_KEY_SLOT_5 = 116;
 uint32_t MESSAGE_KEY_SLOT_6 = 119;
 uint32_t MESSAGE_KEY_SETTINGS_DOW_POSITION = 120;
-uint32_t MESSAGE_KEY_WEATHER_HUMIDITY = 121;
-uint32_t MESSAGE_KEY_WEATHER_PCP = 122;
-uint32_t MESSAGE_KEY_WEATHER_PRECIP_NOW = 123;
-uint32_t MESSAGE_KEY_WEATHER_LOW_TOMORROW = 124;
-uint32_t MESSAGE_KEY_WEATHER_TEMP_HIGH_TOMORROW = 125;
-uint32_t MESSAGE_KEY_WEATHER_HI_HOUR_TODAY = 126;
-uint32_t MESSAGE_KEY_WEATHER_LO_HOUR_TODAY = 127;
-uint32_t MESSAGE_KEY_WEATHER_HI_HOUR_TOMORROW = 128;
-uint32_t MESSAGE_KEY_WEATHER_LO_HOUR_TOMORROW = 129;
 uint32_t MESSAGE_KEY_SETTINGS_SHORT_DATE_FORMAT = 118;
-uint32_t MESSAGE_KEY_SETTINGS_WEATHER_WINDOW = 134;
-uint32_t MESSAGE_KEY_WEATHER_WIND_DIRECTION = 131;
-uint32_t MESSAGE_KEY_WEATHER_WIND_SPEED = 132;
-uint32_t MESSAGE_KEY_WEATHER_REQUEST = 133;
-uint32_t MESSAGE_KEY_SETTINGS_CRT_ABERRATION = 135;
-uint32_t MESSAGE_KEY_SETTINGS_CRT_CURVATURE = 136;
-uint32_t MESSAGE_KEY_SETTINGS_CRT_DEGAUSS = 137;
-uint32_t MESSAGE_KEY_SETTINGS_CHIME_VOLUME = 138;
-uint32_t MESSAGE_KEY_CHIME_TEST = 139;
-uint32_t MESSAGE_KEY_WEATHER_FETCHED_AT = 140;
 uint32_t MESSAGE_KEY_LONGITUDE = 141;
 uint32_t MESSAGE_KEY_LATITUDE = 142;
-uint32_t MESSAGE_KEY_SETTINGS_DEGAUSS_VOLUME = 143;
-uint32_t MESSAGE_KEY_WEATHER_WANT_AQI = 145;
 uint32_t MESSAGE_KEY_PLUGIN_INDEX = 146;
 uint32_t MESSAGE_KEY_PLUGIN_PROPERTY = 147;
 uint32_t MESSAGE_KEY_PLUGIN_TEXT = 148;
@@ -122,7 +94,7 @@ AppTimerCallback mock_timer_callback = NULL;
 // Recorded, not scheduled: host tests fire delayed callbacks through
 // mock_timer_fire(handle), or call mock_timer_callback (the last registered)
 // with NULL. Handles are distinct and never NULL — callers that cancel an armed
-// arm (crt.c's strike chain) must be observable. Cancelling a handle the mock
+// arm must be observable. Cancelling a handle the mock
 // did not hand out, or one already cancelled or fired, fails the test.
 #define MOCK_MAX_TIMERS 32
 static struct {
@@ -157,85 +129,6 @@ void mock_timer_fire(AppTimer* timer) {
   if (!s_mock_timers[i].live) TEST_FAIL_MESSAGE("mock_timer_fire on a dead timer");
   s_mock_timers[i].live = false;
   s_mock_timers[i].callback(s_mock_timers[i].data);
-}
-
-int mock_backlight_subscribe_count = 0;
-int mock_backlight_unsubscribe_count = 0;
-BacklightHandler mock_backlight_handler = NULL;
-void backlight_service_subscribe(BacklightHandler handler) {
-  mock_backlight_subscribe_count++;
-  mock_backlight_handler = handler;
-}
-void backlight_service_unsubscribe(void) {
-  mock_backlight_unsubscribe_count++;
-  mock_backlight_handler = NULL;
-}
-int mock_accel_tap_subscribe_count = 0;
-int mock_accel_tap_unsubscribe_count = 0;
-AccelTapHandler mock_accel_tap_handler = NULL;
-void accel_tap_service_subscribe(AccelTapHandler handler) {
-  mock_accel_tap_subscribe_count++;
-  mock_accel_tap_handler = handler;
-}
-void accel_tap_service_unsubscribe(void) {
-  mock_accel_tap_unsubscribe_count++;
-  mock_accel_tap_handler = NULL;
-}
-AppFocusHandlers mock_app_focus_handlers = {NULL, NULL};
-void app_focus_service_subscribe_handlers(AppFocusHandlers handlers) {
-  mock_app_focus_handlers = handlers;
-}
-int mock_app_focus_unsubscribe_count = 0;
-void app_focus_service_unsubscribe(void) {
-  mock_app_focus_unsubscribe_count++;
-  mock_app_focus_handlers = (AppFocusHandlers){NULL, NULL};
-}
-
-uint8_t mock_framebuffer[200 * 228];
-int mock_fb_capture_count = 0;
-int mock_fb_release_count = 0;
-static GBitmap s_mock_fb = {GRect(0, 0, 200, 228), mock_framebuffer};
-GBitmap* graphics_capture_frame_buffer(GContext* ctx) {
-  (void)ctx;
-  mock_fb_capture_count++;
-  return &s_mock_fb;
-}
-bool graphics_release_frame_buffer(GContext* ctx, GBitmap* buffer) {
-  (void)ctx;
-  mock_fb_release_count++;
-  return buffer == &s_mock_fb;
-}
-uint8_t* gbitmap_get_data(const GBitmap* bitmap) {
-  return bitmap->data;
-}
-GRect gbitmap_get_bounds(const GBitmap* bitmap) {
-  return bitmap->bounds;
-}
-GBitmapDataRowInfo gbitmap_get_data_row_info(const GBitmap* bitmap, uint16_t y) {
-  GBitmapDataRowInfo info = {
-      .data = bitmap->data + y * PBL_DISPLAY_WIDTH, .min_x = 0, .max_x = PBL_DISPLAY_WIDTH - 1};
-  return info;
-}
-uint16_t gbitmap_get_bytes_per_row(const GBitmap* bitmap) {
-  (void)bitmap;
-  return PBL_DISPLAY_WIDTH;
-}
-
-bool mock_speaker_muted = false;
-int mock_speaker_play_tracks_count = 0;
-uint32_t mock_speaker_last_num_tracks = 0;
-uint8_t mock_speaker_last_volume = 0;
-bool speaker_play_tracks(const SpeakerTrack* tracks, uint32_t num_tracks, uint8_t volume) {
-  (void)tracks;
-  mock_speaker_play_tracks_count++;
-  mock_speaker_last_num_tracks = num_tracks;
-  mock_speaker_last_volume = volume;
-  return true;
-}
-int mock_speaker_muted_query_count = 0;
-bool speaker_is_muted(void) {
-  mock_speaker_muted_query_count++;
-  return mock_speaker_muted;
 }
 
 uint8_t mock_battery_percent = 100;
@@ -279,8 +172,8 @@ void connection_service_unsubscribe(void) {
 
 // Scriptable inbound dictionary: tests stage tuples with mock_dict_add_*()
 // and dict_find() serves them back, so inbox_received_callback is testable.
-// Capacity covers the real weather payload (weather.js WEATHER_FIELDS) with
-// headroom, so tests can stage the message shape the watch actually gets.
+// Capacity covers the settings page's message with headroom, so tests can
+// stage the message shape the watch actually gets.
 #define MOCK_DICT_MAX 24
 #define MOCK_DICT_TUPLE_BYTES 64
 static uint8_t mock_dict_storage[MOCK_DICT_MAX][MOCK_DICT_TUPLE_BYTES];
@@ -347,9 +240,9 @@ Tuple* dict_find(const DictionaryIterator* iter, uint32_t key) {
   return NULL;
 }
 // Outbound capture of the message being built: each outbox_begin starts a
-// fresh dictionary, like the SDK's. The only outbox payload is the weather
-// request, whose keys are its contract — tests must see them, not just count
-// sends. Assertions go through the accessors, not this storage.
+// fresh dictionary, like the SDK's. The only outbox payload is the Pebble
+// complication request, whose key is its contract — tests must see it, not
+// just count sends. Assertions go through the accessors, not this storage.
 #define MOCK_OUTBOX_WRITES_MAX 8
 static struct {
   uint32_t key;
@@ -716,21 +609,6 @@ int32_t cos_lookup(int32_t angle) {
   return sin_lookup(angle + TRIG_MAX_ANGLE / 4);
 }
 
-int mock_speaker_tone_count = 0;
-uint16_t mock_speaker_tone_freq_hz = 0;
-uint32_t mock_speaker_tone_duration_ms = 0;
-uint8_t mock_speaker_tone_volume = 0;
-SpeakerWaveform mock_speaker_tone_waveform = SpeakerWaveformSine;
-bool speaker_play_tone(uint16_t frequency_hz, uint32_t duration_ms, uint8_t volume,
-                       SpeakerWaveform waveform) {
-  mock_speaker_tone_count++;
-  mock_speaker_tone_freq_hz = frequency_hz;
-  mock_speaker_tone_duration_ms = duration_ms;
-  mock_speaker_tone_volume = volume;
-  mock_speaker_tone_waveform = waveform;
-  return true;
-}
-
 Window* window_create(void) {
   return NULL;
 }
@@ -784,13 +662,11 @@ void mock_reset(void) {
   mock_app_message_open_outbound = 0;
   mock_log_count = 0;
   mock_last_log[0] = '\0';
-  mock_speaker_muted_query_count = 0;
   mock_tick_unsubscribe_count = 0;
   mock_battery_unsubscribe_count = 0;
   mock_connection_unsubscribe_count = 0;
   mock_health_unsubscribe_count = 0;
   mock_unobstructed_unsubscribe_count = 0;
-  mock_app_focus_unsubscribe_count = 0;
   mock_outbox_sends = 0;
   s_mock_outbox_write_count = 0;
   mock_health_accessible_count = 0;
@@ -802,37 +678,18 @@ void mock_reset(void) {
   mock_health_sum_today_count = 0;
   mock_health_peek_count = 0;
   mock_health_values_reset();
-  mock_speaker_tone_count = 0;
-  mock_speaker_tone_freq_hz = 0;
-  mock_speaker_tone_duration_ms = 0;
-  mock_speaker_tone_volume = 0;
-  mock_speaker_tone_waveform = SpeakerWaveformSine;
   mock_mark_dirty_count = 0;
   mock_tick_subscribe_count = 0;
   mock_tick_units = 0;
   mock_battery_subscribe_count = 0;
   mock_connection_subscribe_count = 0;
-  mock_backlight_subscribe_count = 0;
-  mock_backlight_unsubscribe_count = 0;
-  mock_backlight_handler = NULL;
-  mock_accel_tap_subscribe_count = 0;
-  mock_accel_tap_unsubscribe_count = 0;
-  mock_accel_tap_handler = NULL;
-  mock_app_focus_handlers = (AppFocusHandlers){NULL, NULL};
   mock_timer_register_count = 0;
   mock_timer_cancel_count = 0;
   mock_timer_last_ms = 0;
   mock_timer_callback = NULL;
   memset(s_mock_timers, 0, sizeof(s_mock_timers));
   s_mock_timers_used = 0;
-  mock_fb_capture_count = 0;
-  mock_fb_release_count = 0;
   mock_window_set_bg_count = 0;
-  mock_speaker_muted = false;
-  mock_speaker_play_tracks_count = 0;
-  mock_speaker_last_num_tracks = 0;
-  mock_speaker_last_volume = 0;
-  memset(mock_framebuffer, 0xC0, sizeof(mock_framebuffer));  // opaque black glass
   mock_health_subscribe_count = 0;
   mock_unobstructed_subscribe_count = 0;
   mock_inbox_received_count = 0;

@@ -1,15 +1,13 @@
 var Clay = require('@rebble/clay');
 var clayConfig = require('./config.js');
-var weather = require('./weather.js');
+var geo = require('./location.js');
 var plugins = require('./plugins.js');
 var skin = require('./skin.js');
 var vgaFont = require('./vga_font.json');
 
 // Injected into the config page via toString (self-contained bodies only;
-// `this` is the in-page ClayConfig): apply the skin, hide the CHIME_TEST flag
-// input, keep the page palette on the selected theme, grey the degauss volume while the strike is
-// off, wire the buttons (the test button raises the flag and submits, so the ordinary webviewclosed
-// path carries it to the watch), and mark the panel in view as active.
+// `this` is the in-page ClayConfig): apply the skin, keep the page palette on
+// the selected theme, wire the buttons, and mark the panel in view as active.
 function customFn(minified) {
   var clayConfig = this;
   var style = document.createElement('style');
@@ -23,7 +21,6 @@ function customFn(minified) {
     function syncTheme() { document.body.dataset.theme = theme.get(); }
     theme.on('change', syncTheme);
     syncTheme();
-    clayConfig.getItemByMessageKey('CHIME_TEST').hide();
     // A window's title field only matters for a Pebble complication (39-43).
     ['1', '2', '3', '4', '5', '6'].forEach(function(n) {
       var slot = clayConfig.getItemByMessageKey('SLOT_' + n);
@@ -39,93 +36,13 @@ function customFn(minified) {
       slot.on('change', syncTitle);
       syncTitle();
     });
-    var degauss = clayConfig.getItemByMessageKey('SETTINGS_CRT_DEGAUSS');
-    var degaussVolume = clayConfig.getItemByMessageKey('SETTINGS_DEGAUSS_VOLUME');
-    function syncDegaussVolume() {
-      if (degauss.get()) {
-        degaussVolume.enable();
-      } else {
-        degaussVolume.disable();
-      }
-    }
-    degauss.on('change', syncDegaussVolume);
-    syncDegaussVolume();
-    clayConfig.getItemById('test-sound').on('click', function() {
-      clayConfig.getItemByMessageKey('CHIME_TEST').set('1');
-      minified.$('#main-form').trigger('submit');
-    });
     clayConfig.getItemById('save-inline')
         .on('click', function() { minified.$('#main-form').trigger('submit'); });
     clayConfig.getItemById('defaults').on('click', function() {
       clayConfig.getAllItems().forEach(function(item) {
-        if (!item.messageKey || item.messageKey === 'CHIME_TEST') return;
+        if (!item.messageKey) return;
         if (item.config.defaultValue !== undefined) item.set(item.config.defaultValue);
       });
-    });
-    clayConfig.getItemsByType('slider').forEach(function(item) {
-      var CELLS = 10;
-      var min = item.config.min;
-      var max = item.config.max;
-      var unit = (max - min) / CELLS;
-      var root = item.$element[0];
-      var widget = document.createElement('div');
-      widget.className = 'nc-slider';
-      function button(glyph, direction, delta) {
-        var el = document.createElement('button');
-        el.type = 'button';
-        el.className = 'nc-step nc-' + direction;
-        el.textContent = glyph;
-        el.addEventListener('click', function() { setValue(item.get() + delta); });
-        return el;
-      }
-      var bar = document.createElement('span');
-      bar.className = 'nc-bar';
-      var cells = [];
-      for (var k = 0; k < CELLS; k++) {
-        cells.push(bar.appendChild(document.createElement('span')));
-      }
-      var out = document.createElement('span');
-      out.className = 'nc-value';
-      widget.appendChild(button('\u25C4', 'prev', -item.config.step));
-      widget.appendChild(bar);
-      widget.appendChild(out);
-      widget.appendChild(button('\u25BA', 'next', item.config.step));
-      root.insertBefore(widget, root.querySelector('label').nextSibling);
-
-      function setValue(n) {
-        if (root.classList.contains('disabled')) return;
-        item.set(Math.max(min, Math.min(max, Math.round(n))));
-      }
-      function render() {
-        var value = item.get();
-        cells.forEach(function(cell, i) {
-          var on = min + (i + 1) * unit <= value;
-          cell.textContent = on ? '\u2588' : '\u2591';
-          cell.className = on ? 'on' : '';
-        });
-        out.textContent = value > min ? value + '%' : 'Off';
-      }
-      function setFromPointer(e) {
-        var rect = bar.getBoundingClientRect();
-        var cell = Math.ceil((e.clientX - rect.left) / (rect.width / CELLS));
-        setValue(min + Math.max(0, Math.min(CELLS, cell)) * unit);
-      }
-      var pressed = false;
-      bar.addEventListener('pointerdown', function(e) {
-        pressed = true;
-        try {
-          bar.setPointerCapture(e.pointerId);
-        } catch (err) {
-        }
-        setFromPointer(e);
-      });
-      bar.addEventListener('pointermove', function(e) {
-        if (pressed) setFromPointer(e);
-      });
-      bar.addEventListener('pointerup', function() { pressed = false; });
-      bar.addEventListener('pointercancel', function() { pressed = false; });
-      item.on('change', render);
-      render();
     });
     var pane = document.getElementById('main-form');
     var sections = document.querySelectorAll('.section');
@@ -241,103 +158,15 @@ function customFn(minified) {
   });
 }
 
-var clay = new Clay(clayConfig, customFn, {
+new Clay(clayConfig, customFn, {
   userData: {css: skin.replace('$$FONT$$', vgaFont.ttf)},
 });
 
-// The old CRT, degauss sound and hourly chime switches became the effect
-// toggles and the two volumes; the watch migrates its own copy the same way.
-// Carry the stored page values over once, or the page would show (and Save
-// would send) a state the watch does not hold. Stored as booleans or as the
-// '0'/'1' strings of the select era.
-var storedSettings = readClaySettings();
-function wasOn(key) { return storedSettings[key] === true || storedSettings[key] === '1'; }
-if ('SETTINGS_CRT' in storedSettings) {
-  ['SETTINGS_CRT_ABERRATION', 'SETTINGS_CRT_CURVATURE', 'SETTINGS_CRT_DEGAUSS'].forEach(function(
-      key) {
-    if (!(key in storedSettings)) clay.setSettings(key, wasOn('SETTINGS_CRT'));
-  });
-}
-if ('SETTINGS_CRT_SOUND' in storedSettings && !('SETTINGS_DEGAUSS_VOLUME' in storedSettings)) {
-  clay.setSettings('SETTINGS_DEGAUSS_VOLUME', wasOn('SETTINGS_CRT_SOUND') ? 10 : 0);
-}
-if ('SETTINGS_HOURLY_CHIME' in storedSettings && !wasOn('SETTINGS_HOURLY_CHIME')) {
-  clay.setSettings('SETTINGS_CHIME_VOLUME', '0');
-}
-['SETTINGS_CRT', 'SETTINGS_CRT_SOUND', 'SETTINGS_HOURLY_CHIME'].forEach(function(
-    key) { clay.setSettings(key, undefined); });
-
-// The constructor registered Clay's webviewclosed handler first (handlers run
-// in registration order), so by now the button press has flown to the watch
-// as CHIME_TEST=1 and landed in localStorage. Stamp the flag back to 0, or
-// the next plain "Save Settings" would re-beep.
 Pebble.addEventListener('webviewclosed', function(e) {
   if (!e || !e.response) return;
-  clay.setSettings('CHIME_TEST', 0);
   // The windows may show other list entries now.
   subscribePluginEntries();
 });
-
-// A failed fetch is otherwise not retried until the next :00/:30 tick, which
-// leaves the watch blank for up to 30 minutes after a launch-time blip.
-var WEATHER_MAX_RETRIES = 2;
-var WEATHER_RETRY_DELAY_MS = 15 * 1000;
-
-// A reply lost to a momentary BT drop would otherwise keep the watch stale
-// until its next :00/:30 tick; retry the send a couple of times.
-var WEATHER_SEND_MAX_RETRIES = 2;
-var WEATHER_SEND_RETRY_DELAY_MS = 5 * 1000;
-
-var fetchGuard = weather.createFetchGuard();
-var weatherRetryTimer = null;
-// The newest request's payload: the settings the watch holds right now, which
-// every fetch it triggers (retries and queued reruns included) works from.
-var lastRequest = null;
-
-// Starts the rerun a queued trigger is owed, if any.
-function endWeatherFetch() {
-  if (!fetchGuard.end()) return false;
-  getWeather(0);
-  return true;
-}
-
-function retryWeather(attempt, reason) {
-  if (attempt >= WEATHER_MAX_RETRIES) {
-    console.log('Weather fetch failed (' + reason + '); retries exhausted');
-    endWeatherFetch();
-    return;
-  }
-  if (!fetchGuard.retry()) {
-    getWeather(0);
-    return;
-  }
-  console.log(
-      'Weather fetch failed (' + reason + '); retrying in ' + (WEATHER_RETRY_DELAY_MS / 1000) +
-      's');
-  weatherRetryTimer = setTimeout(function() {
-    fetchGuard.resume();
-    getWeather(attempt + 1);
-  }, WEATHER_RETRY_DELAY_MS);
-}
-
-function doSendWeatherDict(dict, logLabel, attempt) {
-  Pebble.sendAppMessage(
-      dict,
-      function() {
-        console.log(logLabel + ' sent successfully!');
-        endWeatherFetch();
-      },
-      function(e) {
-        if (attempt < WEATHER_SEND_MAX_RETRIES) {
-          var next = attempt + 1;
-          setTimeout(
-              function() { doSendWeatherDict(dict, logLabel, next); }, WEATHER_SEND_RETRY_DELAY_MS);
-          return;
-        }
-        console.log('Error sending ' + logLabel + ': ' + JSON.stringify(e));
-        endWeatherFetch();
-      });
-}
 
 function readClaySettings() {
   try {
@@ -422,8 +251,34 @@ function subscribePluginEntries() {
   });
 }
 
+var LOCATION_SEND_MAX_RETRIES = 2;
+var LOCATION_SEND_RETRY_DELAY_MS = 5 * 1000;
+
+function sendLocationMessage(message, attempt) {
+  Pebble.sendAppMessage(
+      message, function() {},
+      function(e) {
+        if (attempt < LOCATION_SEND_MAX_RETRIES) {
+          setTimeout(
+              function() { sendLocationMessage(message, attempt + 1); },
+              LOCATION_SEND_RETRY_DELAY_MS);
+          return;
+        }
+        console.log('Error sending the location: ' + JSON.stringify(e));
+      });
+}
+
+function sendLocation() {
+  navigator.geolocation.getCurrentPosition(
+      function(position) { sendLocationMessage(geo.locationMessage(position.coords), 0); },
+      function(err) { console.log('Geolocation failed: ' + (err && err.message)); },
+      {timeout: 15000, maximumAge: geo.GEOLOCATION_MAX_AGE_MS});
+}
+
 Pebble.addEventListener('ready', function() {
   console.log('PebbleKit JS ready!');
+  sendLocation();
+  setInterval(sendLocation, geo.LOCATION_PERIOD_MS);
   // Phone apps without plugins have no Pebble complications to offer.
   if (Pebble.subscribeToSource) {
     Pebble.subscribeToSource({
@@ -437,135 +292,11 @@ Pebble.addEventListener('ready', function() {
     });
     setInterval(resendPluginEntries, PLUGIN_RESEND_MS);
   }
-  // Don't fetch proactively. The watch requests on launch when its own cache
-  // is stale and a weather slot exists, retries a dropped request on its side,
-  // and the appmessage listener always answers — the watch holds the
-  // authoritative slot state, so mirroring it here would only duplicate the
-  // request.
 });
 
 Pebble.addEventListener('appmessage', function(e) {
-  if (e && e.payload && e.payload.PLUGIN_REQUEST !== undefined) {
-    if (Pebble.subscribeToSource) {
-      pluginSent = [];
-      subscribePluginEntries();
-    }
-    return;
+  if (e && e.payload && e.payload.PLUGIN_REQUEST !== undefined && Pebble.subscribeToSource) {
+    pluginSent = [];
+    subscribePluginEntries();
   }
-  // The watch asks on launch when its persisted cache is stale, and on a
-  // fixed :00/:30 cadence regardless of cache age — always fetch.
-  console.log('AppMessage received!');
-  lastRequest = e && e.payload ? e.payload : null;
-  clearTimeout(weatherRetryTimer);
-  if (!fetchGuard.begin()) {
-    console.log('Weather fetch already in flight; queueing one more');
-    return;
-  }
-  getWeather(0);
 });
-
-// `callback(error, json)` runs exactly once per request, whichever of
-// load/error/timeout fires first.
-function fetchJson(url, callback) {
-  var settled = false;
-  function settle(error, json) {
-    if (settled) return;
-    settled = true;
-    callback(error, json);
-  }
-  var xhr = new XMLHttpRequest();
-  xhr.onload = function() {
-    if (xhr.status !== 200) {
-      settle('HTTP status ' + xhr.status);
-      return;
-    }
-    var json;
-    try {
-      json = JSON.parse(xhr.responseText);
-    } catch (e) {
-      settle('parse error: ' + e);
-      return;
-    }
-    settle(null, json);
-  };
-  xhr.onerror = function() { settle('network error'); };
-  xhr.ontimeout = function() { settle('timeout'); };
-  xhr.open('GET', url);
-  xhr.timeout = 10000;
-  xhr.send();
-}
-
-function getWeather(attempt) {
-  navigator.geolocation.getCurrentPosition(
-      function(position) {
-        var options = weather.fetchOptionsFromRequest(lastRequest, readClaySettings());
-        var units = options.units;
-        var windowHours = options.windowHours;
-        var wantAqi = options.wantAqi;
-        var lat = position.coords.latitude;
-        var lon = position.coords.longitude;
-
-        // The forecast and AQI backends are independent; fan out and join so
-        // the phone radio is up once instead of twice. A failed forecast
-        // retries the whole fetch (an in-flight AQI result is discarded); a
-        // failed AQI is left out of the reply, which keeps the watch's last
-        // reading. With no AQI slot the AQI request is skipped the same way.
-        var forecast = null;
-        var aqi = null;
-        var expected = wantAqi ? 2 : 1;
-        var settled = 0;
-        var failedReason = null;
-
-        function join() {
-          settled++;
-          if (settled < expected) return;
-          if (failedReason) {
-            retryWeather(attempt, failedReason);
-            return;
-          }
-          if (!fetchGuard.shouldSendResult()) {
-            console.log('Weather result predates a queued trigger; discarding');
-            endWeatherFetch();
-            return;
-          }
-          doSendWeatherDict(weather.buildReply(forecast, aqi, lat, lon), 'Weather bundle', 0);
-        }
-
-        fetchJson(weather.buildForecastUrl(lat, lon, units), function(error, json) {
-          if (error) {
-            failedReason = error;
-          } else {
-            try {
-              forecast = weather.parseForecast(json, Date.now(), windowHours);
-            } catch (e) {
-              failedReason = 'parse error: ' + e;
-            }
-          }
-          join();
-        });
-
-        if (wantAqi) {
-          fetchJson(weather.buildAqiUrl(lat, lon), function(error, json) {
-            if (!error) {
-              try {
-                aqi = weather.parseAqi(json);
-              } catch (e) {
-                console.log('Error parsing AQI: ' + e);
-              }
-            }
-            join();
-          });
-        }
-      },
-      function(err) {
-        // PERMISSION_DENIED (code 1) won't change under retrying (it would
-        // only re-prompt); leave "--" on the watch.
-        if (err.code === 1) {
-          console.log('Geolocation permission denied; no retry');
-          endWeatherFetch();
-          return;
-        }
-        retryWeather(attempt, 'geolocation: ' + err.message);
-      },
-      {timeout: 15000, maximumAge: weather.GEOLOCATION_MAX_AGE_MS});
-}

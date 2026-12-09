@@ -5,14 +5,11 @@
 #include "theme.h"
 #include "drawing.h"
 #include "messaging.h"
-#include "crt.h"
-#include "chime.h"
 
 // The window and the canvas everything draws on — owned here,
 // with lifecycle. drawing.c/the drawers read the handles via drawing.h/main.h.
 Window* s_main_window = NULL;
 Layer* s_canvas_layer = NULL;
-Layer* s_crt_layer = NULL;
 
 // Two baked sizes of the same VGA 8x16 bitmap TTF, loaded once at init.
 static GFont s_vga_16;
@@ -143,8 +140,6 @@ void refresh_state(void) {
   time_t temp = time(NULL);
   struct tm* tick_time = localtime(&temp);
 
-  s_wall_hour = tick_time->tm_hour;
-
   update_solar_elevation(temp);
   apply_theme();
 
@@ -154,7 +149,6 @@ void refresh_state(void) {
   if (s_main_window) window_set_background_color(s_main_window, s_active_theme->center_bg);
 
   s_beats = compute_beats(temp);
-  s_solar_hour_angle = compute_solar_hour_angle(temp, s_longitude);
   s_week_number =
       iso_week_number(tick_time->tm_year + 1900, tick_time->tm_yday, tick_time->tm_wday);
 
@@ -185,72 +179,12 @@ void refresh_state(void) {
 
 static void tick_handler(struct tm* tick_time, TimeUnits units_changed) {
   (void)units_changed;
-  // The OS hands over the shared localtime buffer, which the calls below
-  // overwrite.
-  struct tm tick = *tick_time;
+  (void)tick_time;
   // Quiet Time has no OS event, so it is polled on the minute tick.
   s_quiet_time_active = quiet_time_is_active();
-  weather_expire(time(NULL));
   plugin_expire(time(NULL));
   refresh_state();
-  // Fetch on the tick edge only. refresh_state() also runs from
-  // inbox_received_callback; triggering there too re-armed the fetch on
-  // every reply for the whole of minutes :00/:30.
-  if (weather_fetch_due(tick.tm_min, any_slot_needs_weather())) {
-    request_weather();
-  }
   request_plugins_if_due(time(NULL));
-  chime_on_tick(&tick);
-}
-
-// A weather request that loses the race with the phone's JS runtime is
-// dropped silently, and nothing on the phone side fetches on its own. Bounded
-// retry: every fresh request and every successful send starts the budget
-// over; only the retry timer spends from it. The outbox otherwise only carries
-// the Pebble complication request, which the next tick repeats on its own.
-#define WEATHER_REQUEST_RETRY_MS 5000
-#define WEATHER_REQUEST_MAX_RETRIES 2
-
-static int s_weather_request_retries = 0;
-static AppTimer* s_weather_retry_timer = NULL;
-
-static void weather_retry_callback(void* data) {
-  (void)data;
-  s_weather_retry_timer = NULL;
-  s_weather_request_retries++;
-  request_weather_retry();
-}
-
-static void outbox_sent_callback(DictionaryIterator* iterator, void* context) {
-  (void)iterator;
-  (void)context;
-  if (plugin_request_settled()) return;
-  s_weather_request_retries = 0;
-}
-
-void weather_retries_reset(void) {
-  s_weather_request_retries = 0;
-  if (s_weather_retry_timer) {
-    app_timer_cancel(s_weather_retry_timer);
-    s_weather_retry_timer = NULL;
-  }
-}
-
-static void outbox_failed_callback(DictionaryIterator* iterator, AppMessageResult reason,
-                                   void* context) {
-  (void)iterator;
-  (void)context;
-  if (plugin_request_settled()) return;
-  if (s_weather_request_retries >= WEATHER_REQUEST_MAX_RETRIES) {
-    APP_LOG(APP_LOG_LEVEL_ERROR, "Weather request failed (%d); retries exhausted", (int)reason);
-    return;
-  }
-  // A second failure inside the window supersedes the armed retry. A NULL
-  // return (timer pool exhausted) silently drops this retry — acceptable at
-  // the weather-request failure rate.
-  if (s_weather_retry_timer) app_timer_cancel(s_weather_retry_timer);
-  s_weather_retry_timer =
-      app_timer_register(WEATHER_REQUEST_RETRY_MS, weather_retry_callback, NULL);
 }
 
 static void battery_callback(BatteryChargeState state) {
@@ -259,19 +193,9 @@ static void battery_callback(BatteryChargeState state) {
   request_ui_redraw();
 }
 
-static time_t s_last_reconnect_request;
-
 static void handle_bluetooth(bool connected) {
   s_connected = connected;
   request_ui_redraw();
-  // Sends are skipped while the link is down, so a reconnect is the first
-  // chance to catch up on a fetch that came due in the meantime.
-  time_t now = time(NULL);
-  if (connected && weather_fetch_on_reconnect(any_slot_needs_weather(), s_weather_stamp, now,
-                                              s_last_reconnect_request)) {
-    s_last_reconnect_request = now;
-    request_weather();
-  }
 }
 
 #if defined(PBL_HEALTH)
@@ -321,22 +245,17 @@ static void health_handler(HealthEventType event, void* context) {
 typedef struct {
   bool battery;  // a slot shows the battery
   bool health;   // a slot shows a health metric
-  bool crt;      // the degauss strike's shake, backlight and app focus gate
 } SubscriptionSet;
 
 static SubscriptionSet s_subscribed;
 
 static SubscriptionSet wanted_subscriptions(void) {
   return (SubscriptionSet){.battery = any_slot_backed_by(DATA_SOURCE_BATTERY),
-                           .health = any_slot_shows_health(),
-                           .crt = s_settings_crt_degauss != 0};
+                           .health = any_slot_shows_health()};
 }
 
 // Subscribes and unsubscribes only the services whose want changed.
-// `running` is false at launch, where focus still arrives through
-// did_focus; a degauss turned on mid-run has no such event coming, since focus
-// is long established.
-static void apply_subscriptions(SubscriptionSet want, bool running) {
+static void apply_subscriptions(SubscriptionSet want) {
   if (want.battery != s_subscribed.battery) {
     if (want.battery) {
       battery_state_service_subscribe(battery_callback);
@@ -344,19 +263,6 @@ static void apply_subscriptions(SubscriptionSet want, bool running) {
       battery_callback(battery_state_service_peek());
     } else {
       battery_state_service_unsubscribe();
-    }
-  }
-  if (want.crt != s_subscribed.crt) {
-    if (want.crt) {
-      accel_tap_service_subscribe(crt_tap_handler);
-      backlight_service_subscribe(crt_backlight_handler);
-      app_focus_service_subscribe_handlers((AppFocusHandlers){
-          .will_focus = crt_app_focus_will_handler, .did_focus = crt_app_focus_did_handler});
-      if (running) crt_set_in_focus(true);
-    } else {
-      accel_tap_service_unsubscribe();
-      backlight_service_unsubscribe();
-      app_focus_service_unsubscribe();
     }
   }
 #if defined(PBL_HEALTH)
@@ -372,7 +278,7 @@ static void apply_subscriptions(SubscriptionSet want, bool running) {
 }
 
 void refresh_subscriptions(void) {
-  apply_subscriptions(wanted_subscriptions(), true);
+  apply_subscriptions(wanted_subscriptions());
 }
 
 // -----------------------------------------------------------------------------
@@ -402,12 +308,6 @@ static void main_window_load(Window* window) {
   layer_set_update_proc(s_canvas_layer, canvas_update_proc);
   layer_add_child(window_layer, s_canvas_layer);
 
-  // Topmost: the CRT overlay draws over the clock too (a tube has no
-  // privileged pixels). It paints nothing while the setting is off.
-  s_crt_layer = layer_create(bounds);
-  layer_set_update_proc(s_crt_layer, crt_update_proc);
-  layer_add_child(window_layer, s_crt_layer);
-
   // Fresh layer tree: the next request_ui_redraw()/refresh_state() must apply
   // unconditionally, not match a previous layer tree's snapshot.
   reset_ui_snapshot();
@@ -422,11 +322,8 @@ static void main_window_load(Window* window) {
 static void main_window_unload(Window* window) {
   (void)window;
   unobstructed_area_service_unsubscribe();
-  Layer* crt_layer = s_crt_layer;
   Layer* canvas_layer = s_canvas_layer;
-  crt_deinit();
   canvas_deinit();
-  layer_destroy(crt_layer);
   layer_destroy(canvas_layer);
 }
 
@@ -452,7 +349,7 @@ static void init(void) {
   connection_service_subscribe(
       (ConnectionHandlers){.pebble_app_connection_handler = handle_bluetooth});
   // The battery level is seeded here through battery_callback when shown.
-  apply_subscriptions(wanted_subscriptions(), false);
+  apply_subscriptions(wanted_subscriptions());
 
   // Peek the initial states — handle_bluetooth on launch would buzz while
   // the phone is merely away.
@@ -461,27 +358,18 @@ static void init(void) {
 
   app_message_register_inbox_received(inbox_received_callback);
   app_message_register_inbox_dropped(inbox_dropped_callback);
-  app_message_register_outbox_sent(outbox_sent_callback);
-  app_message_register_outbox_failed(outbox_failed_callback);
   AppMessageResult opened = app_message_open(APP_MESSAGE_INBOX_SIZE, APP_MESSAGE_OUTBOX_SIZE);
   if (opened != APP_MSG_OK) {
     APP_LOG(APP_LOG_LEVEL_ERROR, "app_message_open failed (%d)", (int)opened);
   }
 
-  // Restore cached weather; hit the network only if the cache is stale and
-  // something actually shows weather. && short-circuits left to right, so the
-  // cache load always runs.
-  if (!load_weather_cache() && any_slot_needs_weather()) {
-    request_weather();
-  }
   refresh_state();
 }
 
 static void deinit(void) {
   tick_timer_service_unsubscribe();
-  apply_subscriptions((SubscriptionSet){0}, true);
+  apply_subscriptions((SubscriptionSet){0});
   connection_service_unsubscribe();
-  crt_deinit();
   window_destroy(s_main_window);
   canvas_deinit();
   fonts_unload_custom_font(s_vga_16);

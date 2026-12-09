@@ -32,20 +32,6 @@ typedef struct {
   GSize size;
 } GRect;
 
-// Minimal GBitmap stand-in: enough of the real struct for framebuffer
-// capture — bounds for geometry, data for the pixel bytes the CRT shader
-// reads and rewrites.
-typedef struct GBitmap {
-  GRect bounds;
-  uint8_t* data;
-} GBitmap;
-
-typedef struct GBitmapDataRowInfo {
-  uint8_t* data;
-  int16_t min_x;
-  int16_t max_x;
-} GBitmapDataRowInfo;
-
 #define GRect(x, y, w, h) ((GRect){{(x), (y)}, {(w), (h)}})
 #define GPoint(x, y) ((GPoint){(x), (y)})
 
@@ -228,16 +214,9 @@ typedef struct {
 // The real SDK generates these as extern uint32_t variables (assigned from the
 // messageKeys list at build time), not #define constants. The mock matches that
 // linkage so address-taking compiles here exactly as it does in the target build.
-extern uint32_t MESSAGE_KEY_WEATHER_TEMP;
-extern uint32_t MESSAGE_KEY_WEATHER_COND;
 extern uint32_t MESSAGE_KEY_SETTINGS_THEME;
 extern uint32_t MESSAGE_KEY_SETTINGS_NIGHT_THEME;
-extern uint32_t MESSAGE_KEY_SETTINGS_UNITS;
 extern uint32_t MESSAGE_KEY_SETTINGS_DATE_FORMAT;
-extern uint32_t MESSAGE_KEY_WEATHER_HIGH;
-extern uint32_t MESSAGE_KEY_WEATHER_LOW;
-extern uint32_t MESSAGE_KEY_WEATHER_AQI;
-extern uint32_t MESSAGE_KEY_WEATHER_UV;
 extern uint32_t MESSAGE_KEY_SLOT_1;
 extern uint32_t MESSAGE_KEY_SLOT_2;
 extern uint32_t MESSAGE_KEY_SLOT_3;
@@ -245,21 +224,7 @@ extern uint32_t MESSAGE_KEY_SLOT_4;
 extern uint32_t MESSAGE_KEY_SLOT_5;
 extern uint32_t MESSAGE_KEY_SLOT_6;
 extern uint32_t MESSAGE_KEY_SETTINGS_DOW_POSITION;
-extern uint32_t MESSAGE_KEY_WEATHER_HUMIDITY;
-extern uint32_t MESSAGE_KEY_WEATHER_PCP;
-extern uint32_t MESSAGE_KEY_WEATHER_PRECIP_NOW;
-extern uint32_t MESSAGE_KEY_WEATHER_LOW_TOMORROW;
-extern uint32_t MESSAGE_KEY_WEATHER_TEMP_HIGH_TOMORROW;
-extern uint32_t MESSAGE_KEY_WEATHER_HI_HOUR_TODAY;
-extern uint32_t MESSAGE_KEY_WEATHER_LO_HOUR_TODAY;
-extern uint32_t MESSAGE_KEY_WEATHER_HI_HOUR_TOMORROW;
-extern uint32_t MESSAGE_KEY_WEATHER_LO_HOUR_TOMORROW;
 extern uint32_t MESSAGE_KEY_SETTINGS_SHORT_DATE_FORMAT;
-extern uint32_t MESSAGE_KEY_SETTINGS_WEATHER_WINDOW;
-extern uint32_t MESSAGE_KEY_WEATHER_WIND_DIRECTION;
-extern uint32_t MESSAGE_KEY_WEATHER_WIND_SPEED;
-extern uint32_t MESSAGE_KEY_WEATHER_REQUEST;
-extern uint32_t MESSAGE_KEY_WEATHER_WANT_AQI;
 extern uint32_t MESSAGE_KEY_PLUGIN_INDEX;
 extern uint32_t MESSAGE_KEY_PLUGIN_PROPERTY;
 extern uint32_t MESSAGE_KEY_PLUGIN_TEXT;
@@ -276,15 +241,8 @@ extern uint32_t MESSAGE_KEY_SLOT_3_LABEL;
 extern uint32_t MESSAGE_KEY_SLOT_4_LABEL;
 extern uint32_t MESSAGE_KEY_SLOT_5_LABEL;
 extern uint32_t MESSAGE_KEY_SLOT_6_LABEL;
-extern uint32_t MESSAGE_KEY_SETTINGS_CRT_ABERRATION;
-extern uint32_t MESSAGE_KEY_SETTINGS_CRT_CURVATURE;
-extern uint32_t MESSAGE_KEY_SETTINGS_CRT_DEGAUSS;
-extern uint32_t MESSAGE_KEY_SETTINGS_CHIME_VOLUME;
-extern uint32_t MESSAGE_KEY_CHIME_TEST;
-extern uint32_t MESSAGE_KEY_WEATHER_FETCHED_AT;
 extern uint32_t MESSAGE_KEY_LONGITUDE;
 extern uint32_t MESSAGE_KEY_LATITUDE;
-extern uint32_t MESSAGE_KEY_SETTINGS_DEGAUSS_VOLUME;
 
 // Handler typedefs and result types, spelled as the SDK umbrella header has
 // them so prototypes below can match the SDK verbatim.
@@ -294,59 +252,6 @@ typedef void (*AppMessageOutboxSent)(DictionaryIterator* iterator, void* context
 typedef void (*AppMessageOutboxFailed)(DictionaryIterator* iterator, AppMessageResult reason,
                                        void* context);
 typedef void (*AppTimerCallback)(void* data);
-typedef void (*BacklightHandler)(bool on);
-typedef enum { ACCEL_AXIS_X = 0, ACCEL_AXIS_Y = 1, ACCEL_AXIS_Z = 2 } AccelAxisType;
-typedef void (*AccelTapHandler)(AccelAxisType axis, int32_t direction);
-// App Focus API surface used to silence the CRT strike while the face is
-// covered. Spelled as the SDK umbrella header has it.
-typedef void (*AppFocusHandler)(bool in_focus);
-typedef struct {
-  AppFocusHandler will_focus;
-  AppFocusHandler did_focus;
-} AppFocusHandlers;
-// Speaker API surface used by the CRT strike sound and the hourly chime.
-// Types stay child-sized: a note row and the waveforms the face picks among.
-#define PACKED
-
-typedef enum {
-  SpeakerWaveformSine = 0,
-  SpeakerWaveformSquare,
-  SpeakerWaveformTriangle,
-  SpeakerWaveformSawtooth,
-} SpeakerWaveform;
-
-typedef struct PACKED {
-  uint8_t midi_note;
-  uint8_t waveform;
-  uint16_t duration_ms;
-  uint8_t velocity;
-  uint8_t reserved;
-} SpeakerNote;
-
-bool speaker_is_muted(void);
-
-typedef enum {
-  SpeakerPcmFormat_8kHz_8bit = 0,
-  SpeakerPcmFormat_16kHz_8bit,
-  SpeakerPcmFormat_8kHz_16bit,
-  SpeakerPcmFormat_16kHz_16bit,
-} SpeakerPcmFormat;
-
-typedef struct {
-  const void* data;
-  uint32_t num_bytes;
-  SpeakerPcmFormat format;
-  uint8_t base_midi_note;
-  bool loop;
-} SpeakerSample;
-
-typedef struct {
-  const SpeakerNote* notes;
-  uint32_t num_notes;
-  const SpeakerSample* sample;
-} SpeakerTrack;
-
-bool speaker_play_tracks(const SpeakerTrack* tracks, uint32_t num_tracks, uint8_t volume);
 
 typedef void (*BatteryStateHandler)(BatteryChargeState charge);
 typedef void (*HealthEventHandler)(HealthEventType event, void* context);
@@ -370,18 +275,6 @@ AppMessageOutboxSent app_message_register_outbox_sent(AppMessageOutboxSent sent_
 AppMessageOutboxFailed app_message_register_outbox_failed(AppMessageOutboxFailed failed_callback);
 AppTimer* app_timer_register(uint32_t timeout_ms, AppTimerCallback callback, void* callback_data);
 void app_timer_cancel(AppTimer* timer);
-void backlight_service_subscribe(BacklightHandler handler);
-void backlight_service_unsubscribe(void);
-void accel_tap_service_subscribe(AccelTapHandler handler);
-void accel_tap_service_unsubscribe(void);
-void app_focus_service_subscribe_handlers(AppFocusHandlers handlers);
-void app_focus_service_unsubscribe(void);
-GBitmap* graphics_capture_frame_buffer(GContext* ctx);
-bool graphics_release_frame_buffer(GContext* ctx, GBitmap* buffer);
-uint8_t* gbitmap_get_data(const GBitmap* bitmap);
-GRect gbitmap_get_bounds(const GBitmap* bitmap);
-GBitmapDataRowInfo gbitmap_get_data_row_info(const GBitmap* bitmap, uint16_t y);
-uint16_t gbitmap_get_bytes_per_row(const GBitmap* bitmap);
 BatteryChargeState battery_state_service_peek(void);
 void battery_state_service_subscribe(BatteryStateHandler handler);
 void battery_state_service_unsubscribe(void);
@@ -456,13 +349,6 @@ extern uint32_t mock_app_message_open_outbound;
 // APP_LOG capture: the last formatted line and how many were logged.
 extern int mock_log_count;
 extern char mock_last_log[128];
-// How many times speaker_is_muted() was asked.
-extern int mock_speaker_muted_query_count;
-extern int mock_speaker_tone_count;
-extern uint16_t mock_speaker_tone_freq_hz;
-extern uint32_t mock_speaker_tone_duration_ms;
-extern uint8_t mock_speaker_tone_volume;
-extern SpeakerWaveform mock_speaker_tone_waveform;
 extern int mock_outbox_sends;
 extern int mock_mark_dirty_count;
 // Subscription recording: init()'s wiring is asserted, not assumed.
@@ -478,17 +364,6 @@ extern int mock_battery_unsubscribe_count;
 extern int mock_connection_unsubscribe_count;
 extern int mock_health_unsubscribe_count;
 extern int mock_unobstructed_unsubscribe_count;
-extern int mock_app_focus_unsubscribe_count;
-extern int mock_backlight_subscribe_count;
-extern int mock_backlight_unsubscribe_count;
-// The last handler registered; tests drive backlight transitions through it.
-extern BacklightHandler mock_backlight_handler;
-extern int mock_accel_tap_subscribe_count;
-extern int mock_accel_tap_unsubscribe_count;
-extern AccelTapHandler mock_accel_tap_handler;
-// The last focus handlers registered; tests drive coverage changes through
-// mock_app_focus_handlers.did_focus.
-extern AppFocusHandlers mock_app_focus_handlers;
 // app_timer_register records its last call so tests can fire a delayed
 // callback manually: invoke mock_timer_callback(NULL) and assert the timeout,
 // or fire one handle with mock_timer_fire (which also marks it dead).
@@ -501,17 +376,8 @@ extern int mock_timer_cancel_count;
 extern uint32_t mock_timer_last_ms;
 extern AppTimerCallback mock_timer_callback;
 void mock_timer_fire(AppTimer* timer);
-// The mock screen: capture/_release wrap this buffer, tests stage into and
-// assert out of it. GColor8 bytes, row-major, 200x228 like the glass.
-extern uint8_t mock_framebuffer[200 * 228];
-extern int mock_fb_capture_count;
-extern int mock_fb_release_count;
 extern int mock_window_set_bg_count;
 extern GColor mock_window_first_bg;
-extern bool mock_speaker_muted;
-extern int mock_speaker_play_tracks_count;
-extern uint32_t mock_speaker_last_num_tracks;
-extern uint8_t mock_speaker_last_volume;
 extern int mock_inbox_received_count;
 extern int mock_inbox_dropped_count;
 extern int mock_outbox_sent_count;
@@ -542,9 +408,6 @@ void mock_dict_add_cstring(uint32_t key, const char* str);
 // Outbound capture (writes between outbox_begin and outbox_send).
 int mock_outbox_write_count(void);
 bool mock_outbox_has(uint32_t key, uint8_t value);
-bool speaker_is_muted(void);
-bool speaker_play_tone(uint16_t frequency_hz, uint32_t duration_ms, uint8_t volume,
-                       SpeakerWaveform waveform);
 void tick_timer_service_subscribe(TimeUnits tick_units, TickHandler handler);
 void tick_timer_service_unsubscribe(void);
 void unobstructed_area_service_subscribe(UnobstructedAreaHandlers handlers, void* context);

@@ -3,7 +3,7 @@
 #include "theme.h"
 
 // All state lives here, sectioned. Everything is extern'd via data.h; tests
-// reset to these initials (the weather block via the messaging table).
+// reset to these initials.
 
 // System state — what the watch knows about itself.
 int s_battery_level = 100;
@@ -19,33 +19,10 @@ int s_sleep_seconds = -1;
 int s_heart_rate = 0;
 int s_active_minutes = -1;
 
-// Weather readings — pushed by the phone; messaging.c's field table owns the
-// wire contract for every one of them (keys, persistence, sentinels).
-int s_weather_temp = WEATHER_TEMP_NONE;
-int s_weather_cond_code = WEATHER_NONE;  // WMO weather code
-int s_weather_aqi = WEATHER_NONE;
-int s_weather_uv = WEATHER_NONE;
-int s_weather_humidity = WEATHER_NONE;
-int s_weather_wind_direction = WEATHER_NONE;  // meteo bearing, degrees FROM
-int s_weather_wind_speed = WEATHER_NONE;      // in the settings unit (mph/m/s)
-int s_weather_pcp = WEATHER_NONE;
-int s_precip_now = WEATHER_NONE;  // tenths of mm over the past hour
-int s_temp_high = WEATHER_TEMP_NONE;
-int s_temp_low = WEATHER_TEMP_NONE;
-int s_temp_high_tmrw = WEATHER_TEMP_NONE;
-int s_temp_low_tmrw = WEATHER_TEMP_NONE;
-int s_hi_hour_today = WEATHER_NONE;  // event hours 0-23
-int s_lo_hour_today = WEATHER_NONE;
-int s_hi_hour_tmrw = WEATHER_NONE;
-int s_lo_hour_tmrw = WEATHER_NONE;
-int s_weather_stamp = 0;
-
 // Clock-derived state.
-int s_wall_hour = 0;
 int s_date_day = 1;
 int s_beats = 0;
 int s_longitude = LONGITUDE_NONE;
-int s_solar_hour_angle = 0;
 int s_latitude = LATITUDE_NONE;
 int s_solar_elevation = 0;
 int s_week_number = 1;
@@ -57,27 +34,20 @@ char s_time_text[8] = "";
 bool s_quick_view_active = false;
 
 // Settings — persisted under messaging.h's PERSIST_KEY_SETTINGS_*.
-int s_settings_theme = 2;  // 1 = Turbo Vision, 2 = Norton, 3 = Dark, 4 = Navigator, 6 = Amber;
-                           // default is Norton; 0 was Auto
+int s_settings_theme = 3;              // 1 = Turbo Vision, 3 = Console (default)
 int s_settings_night_theme = 0;        // 0 = off: the day theme all day
-int s_settings_units = 0;              // UNITS_IMPERIAL; the JS defaults scrape parses this literal
 int s_settings_date_format = 0;        // DateFormat: 0 = ISO, 1 = DOS, 2 = Text, 3 = Short
 int s_settings_short_date_format = 0;  // 0 = Month-Day, 1 = Day-Month
 int s_settings_dow_position = 0;       // 0 = Before, 1 = After, 2 = Hidden
-int s_settings_weather_window = 12;    // hours ahead; 0 = in-progress hour only ("Now")
-int s_settings_crt_aberration = 0;     // 1 = RGB fringing on (default off)
-int s_settings_crt_curvature = 0;      // 1 = bent picture and dark corners on (default off)
-int s_settings_crt_degauss = 0;        // 1 = degauss strike at backlight-on (default off)
-int s_settings_degauss_volume = 10;    // 0-100, 0 = silent strike (default 10)
-int s_settings_chime_volume = 0;       // 0-100, 0 = no POST beep on the hour
 
 ComplicationSlot s_complication_slots[NUM_SLOTS] = {
-    [SLOT_IDX_TOP_LEFT] = {.box_rect = SLOT_RECT_TOP_LEFT, .source = DATA_SOURCE_WEATHER},
+    [SLOT_IDX_TOP_LEFT] = {.box_rect = SLOT_RECT_TOP_LEFT, .source = DATA_SOURCE_BLUETOOTH},
     [SLOT_IDX_TOP_RIGHT] = {.box_rect = SLOT_RECT_TOP_RIGHT, .source = DATA_SOURCE_SLEEP},
     [SLOT_IDX_BOTTOM_LEFT] = {.box_rect = SLOT_RECT_BOTTOM_LEFT, .source = DATA_SOURCE_STEPS},
     [SLOT_IDX_BOTTOM_CENTER] = {.box_rect = SLOT_RECT_BOTTOM_CENTER,
                                 .source = DATA_SOURCE_HEART_RATE},
-    [SLOT_IDX_BOTTOM_RIGHT] = {.box_rect = SLOT_RECT_BOTTOM_RIGHT, .source = DATA_SOURCE_BLUETOOTH},
+    [SLOT_IDX_BOTTOM_RIGHT] = {.box_rect = SLOT_RECT_BOTTOM_RIGHT,
+                               .source = DATA_SOURCE_QUIET_TIME},
     [SLOT_IDX_CENTER] = {.box_rect = SLOT_RECT_CENTER, .source = DATA_SOURCE_FULL_DATE}};
 
 PluginReading s_plugin[PLUGIN_COUNT] = {{.state = PLUGIN_STATE_NONE},
@@ -90,155 +60,6 @@ char s_slot_label[NUM_SLOTS][SLOT_LABEL_LEN];
 int plugin_index(ComplicationDataSource source) {
   int n = (int)source - DATA_SOURCE_PLUGIN_1;
   return n >= 0 && n < PLUGIN_COUNT ? n : -1;
-}
-
-// The face's temperature spelling, unit-aware by policy: imperial prints the
-// unit letter and signs negatives only, metric always signs and letters
-// (Celsius crosses zero as a matter of course).
-void format_temp(char* buf, size_t len, int temp, bool with_unit) {
-  if (temp == WEATHER_TEMP_NONE) {
-    snprintf(buf, len, "--");
-  } else if (s_settings_units == UNITS_METRIC) {
-    snprintf(buf, len, with_unit ? "%+dC" : "%+d", temp);
-  } else {
-    snprintf(buf, len, with_unit ? "%dF" : "%d", temp);
-  }
-}
-
-// WMO weather codes → the face's condition words, plus whether the family
-// precipitates (that facet gates the live-rate PCP readout). Ranges don't
-// overlap; anything unmapped reads "--" and counts as dry.
-typedef struct {
-  int from, to;
-  const char* word;
-  bool precipitating;
-} WmoCond;
-
-static const WmoCond s_wmo_conds[] = {
-    {0, 0, "SUN", false},   {1, 3, "CLDY", false},  {45, 48, "FOG", false},
-    {51, 57, "RAIN", true}, {61, 67, "RAIN", true}, {80, 82, "RAIN", true},
-    {71, 77, "SNOW", true}, {85, 86, "SNOW", true}, {95, 99, "TSTM", true},
-};
-
-static const WmoCond* wmo_cond(int code) {
-  for (unsigned i = 0; i < sizeof(s_wmo_conds) / sizeof(s_wmo_conds[0]); i++) {
-    if (code >= s_wmo_conds[i].from && code <= s_wmo_conds[i].to) return &s_wmo_conds[i];
-  }
-  return NULL;
-}
-
-const char* weather_cond_word(int code) {
-  if (code == 0 && location_known() && s_solar_elevation < SUNSET_ELEVATION) return "CLR";
-  const WmoCond* cond = wmo_cond(code);
-  return cond ? cond->word : "--";
-}
-
-bool weather_cond_precipitating(int code) {
-  const WmoCond* cond = wmo_cond(code);
-  return cond && cond->precipitating;
-}
-
-// While precipitating and metric, the PCP readout shows the observed rate
-// instead of the forecast probability — the guess is settled.
-bool weather_shows_precip_amount(void) {
-  if (s_settings_units != UNITS_METRIC || s_precip_now < 0) return false;
-  return weather_cond_precipitating(s_weather_cond_code);
-}
-
-// The eight arrows, clockwise from north. UTF-8 for U+2190..U+2199.
-static const char* s_wind_arrows[8] = {"\xE2\x86\x91", "\xE2\x86\x97", "\xE2\x86\x92",
-                                       "\xE2\x86\x98", "\xE2\x86\x93", "\xE2\x86\x99",
-                                       "\xE2\x86\x90", "\xE2\x86\x96"};
-
-const char* wind_direction_arrow(int deg) {
-  if (deg < 0) return "--";
-  // The meteo bearing is the direction the wind blows FROM; the face points
-  // the way it goes, half a compass around.
-  int toward = (deg % 360 + 180) % 360;
-  return s_wind_arrows[(toward + 22) / 45 % 8];
-}
-
-void format_wind_speed(char* buf, size_t len, bool with_unit) {
-  if (s_weather_wind_speed < 0) {
-    buf[0] = '\0';
-    return;
-  }
-  int speed = s_weather_wind_speed > 999 ? 999 : s_weather_wind_speed;
-  if (with_unit) {
-    snprintf(buf, len, "%d %s", speed, s_settings_units == UNITS_METRIC ? "m/s" : "mph");
-  } else {
-    snprintf(buf, len, "%d", speed);
-  }
-}
-
-// Canonical wind readout: arrow, air, speed, air, unit. Narrow windows drop
-// the unit (with_unit=false); the arrow alone, the number alone, and "--"
-// for nothing are all legal.
-void format_wind(char* buf, size_t len, bool with_unit) {
-  const char* arrow =
-      s_weather_wind_direction < 0 ? NULL : wind_direction_arrow(s_weather_wind_direction);
-  char speed_buf[16];
-  format_wind_speed(speed_buf, sizeof(speed_buf), with_unit);
-  if (arrow && speed_buf[0]) {
-    snprintf(buf, len, "%s %s", arrow, speed_buf);
-  } else if (arrow || speed_buf[0]) {
-    snprintf(buf, len, "%s", arrow ? arrow : speed_buf);
-  } else {
-    snprintf(buf, len, "--");
-  }
-}
-
-void format_strip_temp(char* buf, int buf_size) {
-  format_temp(buf, buf_size, s_weather_temp, true);
-}
-
-// An extreme "has passed" when its own event hour has ended — during that
-// hour the face's now-reading can still equal it (a 14:00 high is true at
-// 14:30), so the roll waits for the hour to be over. From then on the cell
-// shows tomorrow's value, keeping the readout about the next occurrence.
-// Unknown hours (-1) count as not passed.
-static bool extreme_passed(int event_hour) {
-  return event_hour >= 0 && s_wall_hour > event_hour;
-}
-
-// Which cell leads, hours only: the sooner event goes left. A tie, or
-// unknown hours (nothing to sort by), keeps LO first — the usual shape of a
-// day. Shared by the formatter and its label so they can never disagree.
-bool high_low_hi_leads(void) {
-  if (s_lo_hour_today < 0 || s_hi_hour_today < 0 || s_lo_hour_tmrw < 0 || s_hi_hour_tmrw < 0) {
-    return false;
-  }
-  int lo_key = extreme_passed(s_lo_hour_today) ? 24 + s_lo_hour_tmrw : s_lo_hour_today;
-  int hi_key = extreme_passed(s_hi_hour_today) ? 24 + s_hi_hour_tmrw : s_hi_hour_today;
-  return hi_key < lo_key;
-}
-
-int high_low_displayed_high(void) {
-  return extreme_passed(s_hi_hour_today) ? s_temp_high_tmrw : s_temp_high;
-}
-
-void format_high_low(char* buf, size_t len) {
-  // Either pair incomplete sinks the readout: a half-number reads as data.
-  if (s_temp_high == WEATHER_TEMP_NONE || s_temp_low == WEATHER_TEMP_NONE ||
-      s_temp_high_tmrw == WEATHER_TEMP_NONE || s_temp_low_tmrw == WEATHER_TEMP_NONE) {
-    snprintf(buf, len, "-- --");
-    return;
-  }
-  // Each cell shows the next occurrence of its kind: today's value until
-  // the extreme's own hour begins, then tomorrow's.
-  int lo_val = extreme_passed(s_lo_hour_today) ? s_temp_low_tmrw : s_temp_low;
-  int hi_val = extreme_passed(s_hi_hour_today) ? s_temp_high_tmrw : s_temp_high;
-  // Chronological left to right — the sooner event leads. Every number
-  // carries its unit letter; the air between halves is what the frame-stub
-  // captions above register to.
-  bool lo_left = !high_low_hi_leads();
-  int left = lo_left ? lo_val : hi_val;
-  int right = lo_left ? hi_val : lo_val;
-  if (s_settings_units == UNITS_METRIC) {
-    snprintf(buf, len, "%+dC %+dC", left, right);
-  } else {
-    snprintf(buf, len, "%dF %dF", left, right);
-  }
 }
 
 // Swatch Internet Time: the BMT (UTC+1, no DST) day split into 1000 beats of
@@ -294,17 +115,6 @@ static int solar_time_since_noon(time_t utc, int yday, int longitude_centi) {
   int b2 = (2 * b) % TRIG_MAX_ANGLE;
   int eot = (987 * sin_fine(b2) - 753 * cos_fine(b) - 150 * sin_fine(b)) / TRIG_MAX_RATIO;
   return minute_of_day * 100 + longitude_centi * 4 + eot - 12 * 60 * 100;
-}
-
-// The sun's local hour angle in whole degrees, (-180, 180], negative before
-// solar noon. The date is worked out by hand: gmtime() shares its buffer with
-// localtime(), which callers hold.
-int compute_solar_hour_angle(time_t utc, int longitude_centi) {
-  int since_noon = solar_time_since_noon(utc, utc_year_day(utc), longitude_centi);
-  // Shifting by 179° and a half degree before the modulo rounds to the
-  // nearest degree and lands the range on [-179, 180].
-  int wrapped = ((since_noon + 200 + 179 * 400) % 144000 + 144000) % 144000;
-  return wrapped / 400 - 179;
 }
 
 static int32_t ratio_mul(int32_t a, int32_t b) {

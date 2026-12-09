@@ -1,49 +1,25 @@
 'use strict';
 
-// Norton Commander skin for the Clay page, injected by index.js's customFn.
+// DOS skin for the Clay page, injected by index.js's customFn.
 // Colours are per-theme palettes of role-named custom properties, selected by
-// body[data-theme] (the SETTINGS_THEME value; Norton is also the fallback).
+// body[data-theme] (the SETTINGS_THEME value; Console is also the fallback).
 // Clay hides the <select> under an opacity-0 overlay and draws span.value
 // instead; browsers with customizable selects get the real, styled control.
 module.exports = [
   '@font-face{font-family:"Px437 IBM VGA";src:url(data:font/ttf;base64,$$FONT$$) format("truetype")}',
-  // Norton
-  'body,body[data-theme="2"]{' +
-      '--bg:#0000AA;--frame:#55FFFF;--frame-ink:#0000AA;--heading:#55FFFF;' +
-      '--text:#55FFFF;--hilite:#FFFFFF;--mark:#FFFF55;--muted:#AAAAAA;' +
-      '--disabled:#AAAAAA;--dim:#00AAAA;--control-bg:#00AAAA;--control-ink:#000000;' +
-      '--cursor-bg:#000000;--cursor-ink:#FFFFFF;--button-bg:#FFFFFF;--danger-bg:#AA0000;' +
-      '--danger-ink:#FFFFFF;--shadow:#000000;--bar-bg:#000000;--bar-hint:#AAAAAA;' +
-      '--bar-key:#FFFFFF}',
-  // Turbo Vision
-  'body[data-theme="1"]{' +
-      '--bg:#AAAAAA;--frame:#555555;--frame-ink:#FFFFFF;--heading:#000000;' +
-      '--text:#000000;--hilite:#000000;--mark:#AA0000;--muted:#000000;' +
-      '--disabled:#555555;--dim:#555555;--control-bg:#00AA00;--control-ink:#000000;' +
-      '--cursor-bg:#000000;--cursor-ink:#FFFFFF;--button-bg:#FFFFFF;--danger-bg:#AA0000;' +
-      '--danger-ink:#FFFFFF;--shadow:#000000;--bar-bg:#000000;--bar-hint:#AAAAAA;' +
-      '--bar-key:#FFFFFF}',
   // Console
-  'body[data-theme="3"]{' +
+  'body,body[data-theme="3"]{' +
       '--bg:#000000;--frame:#555555;--frame-ink:#FFFFFF;--heading:#AAAAAA;' +
       '--text:#AAAAAA;--hilite:#FFFFFF;--mark:#FFFF55;--muted:#AAAAAA;' +
       '--disabled:#555555;--dim:#555555;--control-bg:#AAAAAA;--control-ink:#000000;' +
       '--cursor-bg:#000000;--cursor-ink:#FFFFFF;--button-bg:#FFFFFF;--danger-bg:#AA0000;' +
       '--danger-ink:#FFFFFF;--shadow:#555555;--bar-bg:#000000;--bar-hint:#AAAAAA;' +
       '--bar-key:#FFFFFF}',
-  // Navigator
-  'body[data-theme="4"]{' +
-      '--bg:#555555;--frame:#FFFFFF;--frame-ink:#555555;--heading:#FFFFFF;' +
-      '--text:#FFFFFF;--hilite:#FFFF55;--mark:#55FFFF;--muted:#FFFFFF;' +
-      '--disabled:#AAAAAA;--dim:#AAAAAA;--control-bg:#AAAAAA;--control-ink:#000000;' +
-      '--cursor-bg:#000000;--cursor-ink:#FFFFFF;--button-bg:#FFFFFF;--danger-bg:#AA0000;' +
-      '--danger-ink:#FFFFFF;--shadow:#000000;--bar-bg:#000000;--bar-hint:#AAAAAA;' +
-      '--bar-key:#FFFFFF}',
-  // Amber
-  'body[data-theme="6"]{' +
-      '--bg:#550000;--frame:#FFAA00;--frame-ink:#550000;--heading:#FFAA00;' +
-      '--text:#FFAA00;--hilite:#FFFFFF;--mark:#FFFF55;--muted:#AAAAAA;' +
-      '--disabled:#AAAAAA;--dim:#AA5500;--control-bg:#FFAA00;--control-ink:#000000;' +
+  // Turbo Vision
+  'body[data-theme="1"]{' +
+      '--bg:#AAAAAA;--frame:#555555;--frame-ink:#FFFFFF;--heading:#000000;' +
+      '--text:#000000;--hilite:#000000;--mark:#AA0000;--muted:#000000;' +
+      '--disabled:#555555;--dim:#555555;--control-bg:#00AA00;--control-ink:#000000;' +
       '--cursor-bg:#000000;--cursor-ink:#FFFFFF;--button-bg:#FFFFFF;--danger-bg:#AA0000;' +
       '--danger-ink:#FFFFFF;--shadow:#000000;--bar-bg:#000000;--bar-hint:#AAAAAA;' +
       '--bar-key:#FFFFFF}',
@@ -95,21 +71,6 @@ module.exports = [
   '.component-toggle label:has(input:checked):before{content:"[X]";' +
       'background:linear-gradient(90deg,var(--text) 1ch,var(--mark) 1ch 2ch,var(--text) 2ch);' +
       '-webkit-background-clip:text;background-clip:text;color:transparent}',
-  '.component-slider label{display:block;padding:0;color:var(--hilite)}',
-  '.component-slider .label-container{padding:0}', '.component-slider .label{padding:0}',
-  '.component-slider .value-wrap,.component-slider .input{display:none}',
-  '.nc-slider{display:flex;align-items:center;gap:1ch}',
-  '.nc-slider .nc-step{width:1ch;height:1em;line-height:1em;margin:0;padding:0;text-align:left;' +
-      'box-shadow:none;transform:none}',
-  '.nc-next{text-indent:.125ch}',
-  '.nc-slider .nc-step:active{background:var(--cursor-bg);color:var(--control-bg);transform:none}',
-  '.nc-bar{display:flex;flex:none;line-height:2em;color:var(--dim);touch-action:pan-y}',
-  '.nc-bar span{flex:none;width:1ch}', '.nc-bar .on{color:var(--text)}',
-  '.nc-value{flex:none;width:4ch;text-align:right;line-height:2em;color:var(--mark)}',
-  '.component-slider.disabled>*{opacity:1}',
-  '.component-slider.disabled .label,.component-slider.disabled .nc-bar span,' +
-      '.component-slider.disabled .nc-value{color:var(--disabled)}',
-  '.component-slider.disabled .nc-step{background:none;color:var(--disabled)}',
   '.description{color:var(--muted);padding:0;font-size:inherit}',
   '.component-button{margin-bottom:0!important}',
   'button,button[type=submit]{font:inherit;text-transform:none;background:var(--control-bg);color:var(--control-ink);border:0;' +

@@ -6,32 +6,14 @@ typedef enum {
   DATA_SOURCE_BATTERY = 0,
   DATA_SOURCE_STEPS = 1,
   DATA_SOURCE_SLEEP = 2,
-  DATA_SOURCE_WEATHER_TEMP = 3,
-  DATA_SOURCE_WEATHER_COND = 4,
-  DATA_SOURCE_WEATHER = 5,
   DATA_SOURCE_HEART_RATE = 6,
   DATA_SOURCE_DATE = 7,
   DATA_SOURCE_BLUETOOTH = 9,
   DATA_SOURCE_ACTIVE_MINUTES = 10,
-  DATA_SOURCE_AQI = 16,
-  DATA_SOURCE_UV = 17,
-  DATA_SOURCE_AQI_UV = 18,
   DATA_SOURCE_BEATS = 21,
   DATA_SOURCE_SHORT_DATE = 22,
   DATA_SOURCE_FULL_DATE = 23,
-  DATA_SOURCE_STEPS_BAR = 24,
-  DATA_SOURCE_BATTERY_BAR = 25,
-  DATA_SOURCE_HUMIDITY = 26,
-  DATA_SOURCE_WEATHER_FULL = 27,
-  DATA_SOURCE_WEATHER_PCP = 28,
-  DATA_SOURCE_TEMP_HIGH_LOW = 30,
   DATA_SOURCE_QUIET_TIME = 31,
-  DATA_SOURCE_BT_QT = 32,
-  DATA_SOURCE_WIND = 34,
-  DATA_SOURCE_HUM_PCP = 35,
-  DATA_SOURCE_SOLAR_HOUR_ANGLE = 36,
-  DATA_SOURCE_SOLAR_ELEVATION = 37,
-  DATA_SOURCE_SOLAR_POSITION = 38,
   DATA_SOURCE_WEEK_NUMBER = 33,
   // The user's Pebble complications (Pebble app: Settings, Plugins,
   // Complications), entry 1 to 5 of that list.
@@ -42,6 +24,11 @@ typedef enum {
   DATA_SOURCE_PLUGIN_5 = 43,
   // Retired ids: 8 (DAY_NAME), 11 (SUNRISE), 12 (SUNSET), 13 (HIGH_TEMP),
   // 14 (LOW_TEMP), 15 (HIGH_LOW_TEMP), 19 (UTC_OFFSET), 29 (SUN_TIMES).
+  // Daybreak retired the built-in weather: 3 (WEATHER_TEMP), 4 (WEATHER_COND),
+  // 5 (WEATHER), 16 (AQI), 17 (UV), 18 (AQI_UV), 26 (HUMIDITY), 27
+  // (WEATHER_FULL), 28 (WEATHER_PCP), 30 (TEMP_HIGH_LOW), 34 (WIND), 35
+  // (HUM_PCP). Daybreak also retired 24 (STEPS_BAR), 25 (BATTERY_BAR), 32
+  // (BT_QT), 36 (SOLAR_HOUR_ANGLE), 37 (SOLAR_ELEVATION), 38 (SOLAR_POSITION).
   DATA_SOURCE_EMPTY = 20
 } ComplicationDataSource;
 
@@ -69,54 +56,6 @@ extern int s_sleep_seconds;
 extern int s_heart_rate;
 extern int s_active_minutes;
 
-// --- Weather readings; the wire contract is messaging.c's field table ---
-// No-data sentinels: temperatures read WEATHER_TEMP_NONE, every other weather
-// reading (including the extreme hours) WEATHER_NONE. Formatters render both
-// as "--".
-#define WEATHER_TEMP_NONE (-999)
-#define WEATHER_NONE (-1)
-extern int s_weather_temp;
-extern int s_weather_cond_code;  // WMO weather code; WEATHER_NONE indicates no data
-extern int s_weather_aqi;
-extern int s_weather_uv;
-extern int s_weather_humidity;
-extern int s_weather_wind_direction;
-extern int s_weather_wind_speed;
-extern int s_weather_pcp;
-extern int s_precip_now;
-// UTC epoch seconds (int32, as on the wire) the weather above was fetched at;
-// 0 when there is none.
-extern int s_weather_stamp;
-
-// While precipitating and metric, the PCP readout shows the observed rate
-// instead of the forecast probability — the guess is settled.
-bool weather_shows_precip_amount(void);
-// The face's word for a WMO weather code ("--" when unmapped), and whether
-// the code's family precipitates.
-const char* weather_cond_word(int code);
-bool weather_cond_precipitating(int code);
-extern int s_temp_high;
-extern int s_temp_low;
-extern int s_temp_high_tmrw;  // tomorrow's daily max; WEATHER_TEMP_NONE indicates no data
-extern int s_temp_low_tmrw;   // tomorrow's daily min; WEATHER_TEMP_NONE indicates no data
-// Location-local hours of each day's extremes, 0-23; WEATHER_NONE unknown.
-extern int s_hi_hour_today;
-extern int s_lo_hour_today;
-extern int s_hi_hour_tmrw;
-extern int s_lo_hour_tmrw;
-// Watch-local wall hour 0-23, refreshed in refresh_state(); drives the rollover.
-extern int s_wall_hour;
-// Unit-aware temperature spelling (imperial prints the letter and signs
-// negatives only; metric always signs and letters). The registry's temp
-// formatters and format_strip_temp share it.
-void format_temp(char* buf, size_t len, int temp, bool with_unit);
-
-// The HI/LO pair as shown: each cell is the next occurrence of its kind,
-// sooner event left. Colors and the frame stub swap read the same helpers
-// below, so value, color, and captions never disagree.
-void format_high_low(char* buf, size_t len);
-int high_low_displayed_high(void);
-bool high_low_hi_leads(void);
 // Timeline Quick View: true while the system overlay covers the bottom slot
 // row. Written only by the UnobstructedArea handler in main.c.
 extern bool s_quick_view_active;
@@ -125,13 +64,10 @@ extern int s_date_day;
 extern int s_beats;
 extern int s_week_number;
 // Where the watch is, in hundredths of a degree east of Greenwich, as the
-// phone last reported it; LONGITUDE_NONE until it has. Not a weather reading:
-// a position doesn't go stale, so it is persisted and kept apart from the
-// weather cache and its expiry.
+// phone last reported it; LONGITUDE_NONE until it has. A position doesn't go
+// stale, so it is persisted and never expires.
 #define LONGITUDE_NONE (-99999)
 extern int s_longitude;
-// Meaningful only while s_longitude is known.
-extern int s_solar_hour_angle;
 // Degrees north, in hundredths; kept like s_longitude.
 #define LATITUDE_NONE (-99999)
 extern int s_latitude;
@@ -149,31 +85,11 @@ extern char s_short_date_display[16];
 // 12h style has no leading zero.
 extern char s_time_text[8];
 
-// Units option values; Clay sends them as strings, messaging.c's
-// tuple_get_int parses them to ints.
-#define UNITS_IMPERIAL 0
-#define UNITS_METRIC 1
-
 extern int s_settings_theme;
 extern int s_settings_night_theme;  // 0 = off, else a theme setting value
-extern int s_settings_units;
 extern int s_settings_date_format;
 extern int s_settings_short_date_format;
 extern int s_settings_dow_position;
-// The CRT overlay's effects, each its own switch (1 = on); visual only — they
-// never change what any slot monitors. Aberration is the RGB fringing;
-// curvature bends the picture and darkens the corners; degauss is the strike
-// at backlight-on, which always shows its own fringing and wobble.
-extern int s_settings_crt_aberration;
-extern int s_settings_crt_curvature;
-extern int s_settings_crt_degauss;
-// The degauss strike's sound, 0-100; 0 = silent. Needs the strike itself on.
-extern int s_settings_degauss_volume;
-// Sent with every weather request: the phone sizes the UV/PCP maxima's
-// reduction window with it, which happens before the wire.
-extern int s_settings_weather_window;
-// The hourly POST beep, 0-100; 0 = off.
-extern int s_settings_chime_volume;
 
 // Face geometry (margins, slot rects, TIME window, clock layer) lives in
 // layout.h.
@@ -225,16 +141,6 @@ extern char s_slot_label[NUM_SLOTS][SLOT_LABEL_LEN];
 // Which list entry (0-based) a source shows; -1 for every other source.
 int plugin_index(ComplicationDataSource source);
 
-// The single arrow for a wind blowing FROM `deg` (meteo bearing); the face
-// points the way the wind goes. "--" on any negative bearing.
-const char* wind_direction_arrow(int deg);
-// The wind readout: "↗ 12 m/s" / "↗ 45 mph" wide; narrow windows pass
-// with_unit=false and drop the unit. Either half may be absent; "--" when
-// neither exists.
-void format_wind(char* buf, size_t len, bool with_unit);
-// Speed portion alone: "N", "N m/s", or "N mph"; "" when there is no
-// reading. Owns the display clamp and the unit label for every consumer.
-void format_wind_speed(char* buf, size_t len, bool with_unit);
 // One of the four DateFormat bodies with the weekday attached per
 // `dow_position`. `short_format` only matters for DATE_FORMAT_SHORT.
 void format_date_string(int format, int short_format, int dow_position, struct tm* tick_time,
@@ -244,12 +150,6 @@ void format_date_string(int format, int short_format, int dow_position, struct t
 // short date complication renders.
 void format_short_date_string(int short_format, int dow_position, struct tm* tick_time,
                               char* buffer, int buf_size);
-
-// The centre strip's temperature chip spends its fixed cells differently per
-// unit: metric always signs and drops the unit letter to fund the sign cell;
-// imperial keeps the letter (below-zero F is rare, so its sign is no extra
-// column in practice). Sentinel renders like the atomic source.
-void format_strip_temp(char* buf, int buf_size);
 
 // Weekdays are always the 3-letter abbreviation strftime's %a produces.
 #define DOW_LEN 3
@@ -282,7 +182,6 @@ int date_dow_offset(int dow_position, const char* formatted);
 // narrow to carry both.
 void date_strip_dow(int dow_position, const char* formatted, char* out, int out_size);
 int compute_beats(time_t utc);
-int compute_solar_hour_angle(time_t utc, int longitude_centi);
 int compute_solar_elevation(time_t utc, int latitude_centi, int longitude_centi);
 int iso_week_number(int year, int yday, int wday);
 void to_upper_str(char* str);
