@@ -38,11 +38,6 @@ typedef enum {
 #define BATTERY_LOW_PCT 24
 #define BATTERY_CRIT_PCT 14
 
-// Goals are constants, not settings (AGENTS.md: few settings).
-#define STEP_GOAL 10000
-#define SLEEP_GOAL_S (8 * 3600)
-#define ACTIVE_MINUTES_GOAL 30
-
 // --- System state ---
 extern int s_battery_level;
 extern bool s_battery_charging;
@@ -147,13 +142,10 @@ typedef struct {
   char unit[PLUGIN_UNIT_LEN];
   char label[PLUGIN_LABEL_LEN];  // from the property's name
   int32_t value;                 // hundredths, valid with has_value
-  int32_t min;                   // hundredths, valid with has_range
-  int32_t max;
-  int32_t time;   // epoch seconds, 0 for none
-  int32_t stamp;  // when the watch last heard it, 0 for never
-  int8_t state;   // PLUGIN_STATE_NONE, 0 or 1
+  int32_t time;                  // epoch seconds, 0 for none
+  int32_t stamp;                 // when the watch last heard it, 0 for never
+  int8_t state;                  // PLUGIN_STATE_NONE, 0 or 1
   bool has_value;
-  bool has_range;
 } PluginReading;
 extern PluginReading s_plugin[PLUGIN_COUNT];
 extern char s_slot_label[NUM_SLOTS][SLOT_LABEL_LEN];

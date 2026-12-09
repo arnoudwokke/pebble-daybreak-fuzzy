@@ -363,80 +363,63 @@ void test_registry_health_metrics_match_the_reads_table(void) {
 
 void test_get_source_data_should_format_battery(void) {
   char buf[16];
-  int percent = 0;
 
   s_battery_level = 85;
-  get_source_data(DATA_SOURCE_BATTERY, buf, sizeof(buf), &percent);
+  get_source_data(DATA_SOURCE_BATTERY, buf, sizeof(buf));
   TEST_ASSERT_EQUAL_STRING("85%", buf);
-  TEST_ASSERT_EQUAL_INT(85, percent);
 
   // Edge values — format stays unpadded
   s_battery_level = 0;
-  get_source_data(DATA_SOURCE_BATTERY, buf, sizeof(buf), &percent);
+  get_source_data(DATA_SOURCE_BATTERY, buf, sizeof(buf));
   TEST_ASSERT_EQUAL_STRING("0%", buf);
-  TEST_ASSERT_EQUAL_INT(0, percent);
 
   s_battery_level = 100;
-  get_source_data(DATA_SOURCE_BATTERY, buf, sizeof(buf), &percent);
+  get_source_data(DATA_SOURCE_BATTERY, buf, sizeof(buf));
   TEST_ASSERT_EQUAL_STRING("100%", buf);
-  TEST_ASSERT_EQUAL_INT(100, percent);
 }
 
 void test_get_source_data_should_format_steps(void) {
   char buf[16];
-  int percent = 0;
 
   // No data
   s_step_count = -1;
-  get_source_data(DATA_SOURCE_STEPS, buf, sizeof(buf), &percent);
+  get_source_data(DATA_SOURCE_STEPS, buf, sizeof(buf));
   TEST_ASSERT_EQUAL_STRING("--", buf);
-  TEST_ASSERT_EQUAL_INT(0, percent);
 
   // Normal steps
   s_step_count = 5000;
-  get_source_data(DATA_SOURCE_STEPS, buf, sizeof(buf), &percent);
+  get_source_data(DATA_SOURCE_STEPS, buf, sizeof(buf));
   TEST_ASSERT_EQUAL_STRING("5000", buf);
-  TEST_ASSERT_EQUAL_INT(50, percent);
 
-  // > 10k steps format. The percent is NOT clamped to 100 — beating the goal is
-  // worth seeing, and the progress bar clamps its own fill separately.
+  // > 10k steps format.
   s_step_count = 12500;
-  get_source_data(DATA_SOURCE_STEPS, buf, sizeof(buf), &percent);
+  get_source_data(DATA_SOURCE_STEPS, buf, sizeof(buf));
   TEST_ASSERT_EQUAL_STRING("12.5k", buf);
-  TEST_ASSERT_EQUAL_INT(125, percent);
 }
 
 void test_get_source_data_should_format_sleep(void) {
   char buf[16];
-  int percent = 0;
 
   // No data
   s_sleep_seconds = -1;
-  get_source_data(DATA_SOURCE_SLEEP, buf, sizeof(buf), &percent);
+  get_source_data(DATA_SOURCE_SLEEP, buf, sizeof(buf));
   TEST_ASSERT_EQUAL_STRING("--", buf);
-  TEST_ASSERT_EQUAL_INT(0, percent);
 
   // Normal sleep (7h 30m)
   s_sleep_seconds = (7 * 3600) + (30 * 60);
-  get_source_data(DATA_SOURCE_SLEEP, buf, sizeof(buf), &percent);
+  get_source_data(DATA_SOURCE_SLEEP, buf, sizeof(buf));
   TEST_ASSERT_EQUAL_STRING("7h 30m", buf);
-  TEST_ASSERT_EQUAL_INT((s_sleep_seconds * 100) / SLEEP_GOAL_S, percent);
-
-  // Over goal
-  s_sleep_seconds = 10 * 3600;  // 10 hours
-  get_source_data(DATA_SOURCE_SLEEP, buf, sizeof(buf), &percent);
-  TEST_ASSERT_EQUAL_INT(100, percent);  // capped at 100%
 }
 
 void test_get_source_data_should_format_heart_rate(void) {
   char buf[16];
 
   s_heart_rate = 0;
-  get_source_data(DATA_SOURCE_HEART_RATE, buf, sizeof(buf), NULL);
+  get_source_data(DATA_SOURCE_HEART_RATE, buf, sizeof(buf));
   TEST_ASSERT_EQUAL_STRING("--", buf);
 
   s_heart_rate = 120;
-  get_source_data(DATA_SOURCE_HEART_RATE, buf, sizeof(buf), NULL);
+  get_source_data(DATA_SOURCE_HEART_RATE, buf, sizeof(buf));
   TEST_ASSERT_EQUAL_STRING("120", buf);
 }
 
@@ -494,23 +477,20 @@ void test_get_source_data_should_format_date_and_day(void) {
   char buf[16];
 
   s_date_day = 15;
-  get_source_data(DATA_SOURCE_DATE, buf, sizeof(buf), NULL);
+  get_source_data(DATA_SOURCE_DATE, buf, sizeof(buf));
   TEST_ASSERT_EQUAL_STRING("15", buf);
 }
 
 void test_get_source_data_should_format_bluetooth(void) {
   char buf[16];
-  int percent = 0;
 
   s_connected = true;
-  get_source_data(DATA_SOURCE_BLUETOOTH, buf, sizeof(buf), &percent);
+  get_source_data(DATA_SOURCE_BLUETOOTH, buf, sizeof(buf));
   TEST_ASSERT_EQUAL_STRING("[x]", buf);
-  TEST_ASSERT_EQUAL_INT(100, percent);
 
   s_connected = false;
-  get_source_data(DATA_SOURCE_BLUETOOTH, buf, sizeof(buf), &percent);
+  get_source_data(DATA_SOURCE_BLUETOOTH, buf, sizeof(buf));
   TEST_ASSERT_EQUAL_STRING("[ ]", buf);
-  TEST_ASSERT_EQUAL_INT(0, percent);
 
   s_active_theme = &s_theme_ink;
   TEST_ASSERT_EQUAL_HEX(s_theme_ink.text_primary, get_source_color(DATA_SOURCE_BLUETOOTH));
@@ -520,19 +500,16 @@ void test_get_source_data_should_format_bluetooth(void) {
 
 void test_get_source_data_should_format_quiet_time(void) {
   char buf[16];
-  int percent = 0;
 
   // The standalone window shows one checkbox from the same state the
   // combined window inks in its second box.
   s_quiet_time_active = true;
-  get_source_data(DATA_SOURCE_QUIET_TIME, buf, sizeof(buf), &percent);
+  get_source_data(DATA_SOURCE_QUIET_TIME, buf, sizeof(buf));
   TEST_ASSERT_EQUAL_STRING("[z]", buf);
-  TEST_ASSERT_EQUAL_INT(100, percent);
 
   s_quiet_time_active = false;
-  get_source_data(DATA_SOURCE_QUIET_TIME, buf, sizeof(buf), &percent);
+  get_source_data(DATA_SOURCE_QUIET_TIME, buf, sizeof(buf));
   TEST_ASSERT_EQUAL_STRING("[ ]", buf);
-  TEST_ASSERT_EQUAL_INT(0, percent);
 
   s_active_theme = &s_theme_ink;
   TEST_ASSERT_EQUAL_HEX(s_theme_ink.text_primary, get_source_color(DATA_SOURCE_QUIET_TIME));
@@ -542,23 +519,19 @@ void test_get_source_data_should_format_quiet_time(void) {
 
 void test_get_source_data_should_format_active_minutes(void) {
   char buf[16];
-  int percent = 0;
 
   // No data reads like steps and sleep: "--", never a fake "0m"
   s_active_minutes = -1;
-  get_source_data(DATA_SOURCE_ACTIVE_MINUTES, buf, sizeof(buf), &percent);
+  get_source_data(DATA_SOURCE_ACTIVE_MINUTES, buf, sizeof(buf));
   TEST_ASSERT_EQUAL_STRING("--", buf);
-  TEST_ASSERT_EQUAL_INT(0, percent);
 
   s_active_minutes = 15;
-  get_source_data(DATA_SOURCE_ACTIVE_MINUTES, buf, sizeof(buf), &percent);
+  get_source_data(DATA_SOURCE_ACTIVE_MINUTES, buf, sizeof(buf));
   TEST_ASSERT_EQUAL_STRING("15m", buf);
-  TEST_ASSERT_EQUAL_INT(50, percent);
 
   s_active_minutes = 45;
-  get_source_data(DATA_SOURCE_ACTIVE_MINUTES, buf, sizeof(buf), &percent);
+  get_source_data(DATA_SOURCE_ACTIVE_MINUTES, buf, sizeof(buf));
   TEST_ASSERT_EQUAL_STRING("45m", buf);
-  TEST_ASSERT_EQUAL_INT(100, percent);
 }
 
 // Every theme, so a new one cannot be added without inheriting the guarantees
@@ -788,29 +761,27 @@ void test_iso_week_number_should_be_exact_iso_8601(void) {
 void test_get_source_data_should_format_the_iso_week(void) {
   s_week_number = 7;
   char buf[8];
-  get_source_data(DATA_SOURCE_WEEK_NUMBER, buf, sizeof(buf), NULL);
+  get_source_data(DATA_SOURCE_WEEK_NUMBER, buf, sizeof(buf));
   TEST_ASSERT_EQUAL_STRING("W07", buf);
 }
 
 void test_get_source_data_should_format_beats(void) {
   char buf[16];
-  int percent = -1;
 
   s_beats = 347;
-  get_source_data(DATA_SOURCE_BEATS, buf, sizeof(buf), &percent);
+  get_source_data(DATA_SOURCE_BEATS, buf, sizeof(buf));
   TEST_ASSERT_EQUAL_STRING("@347", buf);
-  TEST_ASSERT_EQUAL_INT(0, percent);  // not a progress source
 
   s_beats = 0;
-  get_source_data(DATA_SOURCE_BEATS, buf, sizeof(buf), NULL);
+  get_source_data(DATA_SOURCE_BEATS, buf, sizeof(buf));
   TEST_ASSERT_EQUAL_STRING("@000", buf);
 
   s_beats = 7;
-  get_source_data(DATA_SOURCE_BEATS, buf, sizeof(buf), NULL);
+  get_source_data(DATA_SOURCE_BEATS, buf, sizeof(buf));
   TEST_ASSERT_EQUAL_STRING("@007", buf);
 
   s_beats = 999;
-  get_source_data(DATA_SOURCE_BEATS, buf, sizeof(buf), NULL);
+  get_source_data(DATA_SOURCE_BEATS, buf, sizeof(buf));
   TEST_ASSERT_EQUAL_STRING("@999", buf);
 }
 
@@ -1428,14 +1399,14 @@ void test_update_health_info_should_read_heart_rate(void) {
   TEST_ASSERT_EQUAL_INT(72, s_heart_rate);
 
   char buf[16];
-  get_source_data(DATA_SOURCE_HEART_RATE, buf, sizeof(buf), NULL);
+  get_source_data(DATA_SOURCE_HEART_RATE, buf, sizeof(buf));
   TEST_ASSERT_EQUAL_STRING("72", buf);
 
   // No recent reading: 0 renders as the no-data state
   mock_heart_rate = 0;
   update_health_info();
   TEST_ASSERT_EQUAL_INT(0, s_heart_rate);
-  get_source_data(DATA_SOURCE_HEART_RATE, buf, sizeof(buf), NULL);
+  get_source_data(DATA_SOURCE_HEART_RATE, buf, sizeof(buf));
   TEST_ASSERT_EQUAL_STRING("--", buf);
 }
 
@@ -1902,9 +1873,9 @@ void test_minute_change_should_trip_the_render_gate(void) {
 
 void test_empty_and_unknown_sources_should_draw_nothing(void) {
   char buf[16];
-  get_source_data(DATA_SOURCE_EMPTY, buf, sizeof(buf), NULL);
+  get_source_data(DATA_SOURCE_EMPTY, buf, sizeof(buf));
   TEST_ASSERT_EQUAL_STRING("", buf);
-  get_source_data((ComplicationDataSource)99, buf, sizeof(buf), NULL);
+  get_source_data((ComplicationDataSource)99, buf, sizeof(buf));
   TEST_ASSERT_EQUAL_STRING("", buf);
 
   TEST_ASSERT_NULL(complication_spec(DATA_SOURCE_EMPTY)->draw);
@@ -2455,10 +2426,10 @@ void test_deinit_should_release_every_service_init_subscribed(void) {
 void test_steps_should_switch_to_the_k_form_at_ten_thousand(void) {
   char buf[16];
   s_step_count = 9999;
-  get_source_data(DATA_SOURCE_STEPS, buf, sizeof(buf), NULL);
+  get_source_data(DATA_SOURCE_STEPS, buf, sizeof(buf));
   TEST_ASSERT_EQUAL_STRING("9999", buf);
   s_step_count = 10000;
-  get_source_data(DATA_SOURCE_STEPS, buf, sizeof(buf), NULL);
+  get_source_data(DATA_SOURCE_STEPS, buf, sizeof(buf));
   TEST_ASSERT_EQUAL_STRING("10.0k", buf);
 }
 
@@ -2546,9 +2517,9 @@ static PluginReading plugin_reading(const char* text) {
   return reading;
 }
 
-static const char* plugin_shown(int* percent) {
+static const char* plugin_shown(void) {
   static char buf[PLUGIN_TEXT_LEN];
-  get_source_data(DATA_SOURCE_PLUGIN_1, buf, sizeof(buf), percent);
+  get_source_data(DATA_SOURCE_PLUGIN_1, buf, sizeof(buf));
   return buf;
 }
 
@@ -2559,14 +2530,12 @@ void test_inbox_should_take_and_persist_a_plugin_entry(void) {
   mock_dict_add_cstring(MESSAGE_KEY_PLUGIN_PROPERTY, "battery_level");
   mock_dict_add_cstring(MESSAGE_KEY_PLUGIN_TEXT, "87%");
   mock_dict_add_int(MESSAGE_KEY_PLUGIN_VALUE, 8700);
-  mock_dict_add_int(MESSAGE_KEY_PLUGIN_MIN, 0);
-  mock_dict_add_int(MESSAGE_KEY_PLUGIN_MAX, 10000);
   mock_dict_add_cstring(MESSAGE_KEY_PLUGIN_UNIT, "%");
   inbox_received_callback(NULL, NULL);
   TEST_ASSERT_EQUAL_STRING("87%", s_plugin[1].text);
   TEST_ASSERT_EQUAL_STRING("%", s_plugin[1].unit);
   TEST_ASSERT_EQUAL_STRING("BATT", s_plugin[1].label);
-  TEST_ASSERT_TRUE(s_plugin[1].has_value && s_plugin[1].has_range);
+  TEST_ASSERT_TRUE(s_plugin[1].has_value);
   TEST_ASSERT_EQUAL_INT(8700, s_plugin[1].value);
   TEST_ASSERT_EQUAL_INT(PLUGIN_STATE_NONE, s_plugin[1].state);
   TEST_ASSERT_EQUAL_STRING("", s_plugin[0].label);
@@ -2583,7 +2552,7 @@ void test_inbox_should_take_and_persist_a_plugin_entry(void) {
   load_settings();
   TEST_ASSERT_EQUAL_STRING("87%", s_plugin[1].text);
   TEST_ASSERT_EQUAL_STRING("BATT", s_plugin[1].label);
-  TEST_ASSERT_TRUE(s_plugin[1].has_range);
+  TEST_ASSERT_EQUAL_INT(8700, s_plugin[1].value);
 
   // A record of another size is from another layout.
   persist_write_data(PERSIST_KEY_PLUGIN_1, "87%", 4);
@@ -2604,12 +2573,10 @@ void test_inbox_plugin_entry_should_replace_the_whole_reading(void) {
   mock_dict_reset();
   mock_dict_add_int(MESSAGE_KEY_PLUGIN_INDEX, 0);
   mock_dict_add_int(MESSAGE_KEY_PLUGIN_VALUE, 500);
-  mock_dict_add_int(MESSAGE_KEY_PLUGIN_MIN, 0);
   inbox_received_callback(NULL, NULL);
   TEST_ASSERT_EQUAL_INT(PLUGIN_STATE_NONE, s_plugin[0].state);
   TEST_ASSERT_EQUAL_STRING("", s_plugin[0].text);
   TEST_ASSERT_TRUE(s_plugin[0].has_value);
-  TEST_ASSERT_FALSE(s_plugin[0].has_range);  // a minimum alone is no range
 }
 
 void test_plugin_label_should_be_the_property_s_first_word_in_four_capitals(void) {
@@ -2627,28 +2594,26 @@ void test_plugin_label_should_be_the_property_s_first_word_in_four_capitals(void
 }
 
 void test_plugin_reading_should_show_a_checkbox_then_text_number_and_time(void) {
-  int percent = 0;
   s_plugin[0] = plugin_reading("Wi-Fi");
   s_plugin[0].state = 1;
-  TEST_ASSERT_EQUAL_STRING("[x]", plugin_shown(&percent));
-  TEST_ASSERT_EQUAL_INT(-1, percent);
+  TEST_ASSERT_EQUAL_STRING("[x]", plugin_shown());
   s_plugin[0].state = 0;
-  TEST_ASSERT_EQUAL_STRING("[ ]", plugin_shown(&percent));
+  TEST_ASSERT_EQUAL_STRING("[ ]", plugin_shown());
 
   // The plugin's own text beats the number it rides with.
   s_plugin[0] = plugin_reading("18°C");
   s_plugin[0].has_value = true;
   s_plugin[0].value = 1800;
-  TEST_ASSERT_EQUAL_STRING("18°C", plugin_shown(&percent));
+  TEST_ASSERT_EQUAL_STRING("18°C", plugin_shown());
 
   s_plugin[0] = plugin_reading("");
   s_plugin[0].has_value = true;
   s_plugin[0].value = 6460;
   strcpy(s_plugin[0].unit, "%");
-  TEST_ASSERT_EQUAL_STRING("65%", plugin_shown(&percent));
+  TEST_ASSERT_EQUAL_STRING("65%", plugin_shown());
   s_plugin[0].value = -250;
   s_plugin[0].unit[0] = '\0';
-  TEST_ASSERT_EQUAL_STRING("-3", plugin_shown(&percent));
+  TEST_ASSERT_EQUAL_STRING("-3", plugin_shown());
 
   // A time follows the watch's clock style.
   struct tm at = {
@@ -2656,32 +2621,12 @@ void test_plugin_reading_should_show_a_checkbox_then_text_number_and_time(void) 
   s_plugin[0] = plugin_reading("");
   s_plugin[0].time = (int32_t)mktime(&at);
   mock_clock_24h = true;
-  TEST_ASSERT_EQUAL_STRING("09:05", plugin_shown(&percent));
+  TEST_ASSERT_EQUAL_STRING("09:05", plugin_shown());
   mock_clock_24h = false;
-  TEST_ASSERT_EQUAL_STRING("9:05", plugin_shown(&percent));
+  TEST_ASSERT_EQUAL_STRING("9:05", plugin_shown());
 
   s_plugin[0] = plugin_reading("");
-  TEST_ASSERT_EQUAL_STRING("--", plugin_shown(&percent));
-}
-
-void test_plugin_number_with_a_range_should_fill_within_it(void) {
-  int percent = 0;
-  s_plugin[0] = plugin_reading("5");
-  s_plugin[0].has_value = s_plugin[0].has_range = true;
-  s_plugin[0].min = 0;
-  s_plugin[0].max = 1100;
-  s_plugin[0].value = 500;
-  plugin_shown(&percent);
-  TEST_ASSERT_EQUAL_INT(45, percent);
-  s_plugin[0].value = 1400;
-  plugin_shown(&percent);
-  TEST_ASSERT_EQUAL_INT(100, percent);
-  s_plugin[0].value = -200;
-  plugin_shown(&percent);
-  TEST_ASSERT_EQUAL_INT(0, percent);
-  s_plugin[0].has_range = false;
-  plugin_shown(&percent);
-  TEST_ASSERT_EQUAL_INT(-1, percent);
+  TEST_ASSERT_EQUAL_STRING("--", plugin_shown());
 }
 
 void test_plugin_reading_should_go_blank_two_hours_after_the_phone_last_sent_it(void) {
@@ -2905,9 +2850,9 @@ void test_plugin_entry_change_should_pass_the_redraw_gate(void) {
   strcpy(s_plugin[0].text, "18°C");
   request_ui_redraw();
   TEST_ASSERT_EQUAL_INT(marks + 2, mock_mark_dirty_count);
-  s_plugin[0].has_value = s_plugin[0].has_range = true;
-  s_plugin[0].max = 100;
-  s_plugin[0].value = 50;
+  s_plugin[0].text[0] = '\0';
+  s_plugin[0].has_value = true;
+  s_plugin[0].value = 5000;
   request_ui_redraw();
   TEST_ASSERT_EQUAL_INT(marks + 3, mock_mark_dirty_count);
 }
@@ -3015,7 +2960,6 @@ int main(void) {
   RUN_TEST(test_inbox_plugin_entry_should_replace_the_whole_reading);
   RUN_TEST(test_plugin_label_should_be_the_property_s_first_word_in_four_capitals);
   RUN_TEST(test_plugin_reading_should_show_a_checkbox_then_text_number_and_time);
-  RUN_TEST(test_plugin_number_with_a_range_should_fill_within_it);
   RUN_TEST(test_plugin_reading_should_go_blank_two_hours_after_the_phone_last_sent_it);
   RUN_TEST(test_inbox_should_take_and_persist_window_titles);
   RUN_TEST(test_plugin_refresh_should_be_due_from_its_age_until_the_reading_goes_blank);

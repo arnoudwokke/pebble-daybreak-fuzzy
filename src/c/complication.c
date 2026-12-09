@@ -3,15 +3,14 @@
 #include "drawing.h"  // drawer prototypes the table references
 
 // Per-source value formatters, wired into the registry table below. Each
-// receives buf/len pre-cleared and percent pre-zeroed by get_source_data.
+// receives buf/len pre-cleared by get_source_data.
 // Shared helpers (dates) live back in data.c with the state they read.
 
-static void fmt_battery(char* buf, int len, int* percent) {
+static void fmt_battery(char* buf, int len) {
   snprintf(buf, len, "%d%%", s_battery_level);
-  if (percent) *percent = s_battery_level;
 }
 
-static void fmt_steps(char* buf, int len, int* percent) {
+static void fmt_steps(char* buf, int len) {
   if (s_step_count == -1) {
     snprintf(buf, len, "--");
   } else if (s_step_count >= 10000) {
@@ -21,15 +20,9 @@ static void fmt_steps(char* buf, int len, int* percent) {
   } else {
     snprintf(buf, len, "%d", s_step_count);
   }
-  if (percent) {
-    // True progress, deliberately not clamped to 100: beating the goal is
-    // worth seeing. Consumers clamp for their own needs — a progress bar
-    // can only fill to its end, but the reading beside it keeps counting.
-    *percent = s_step_count > 0 ? (s_step_count * 100) / STEP_GOAL : 0;
-  }
 }
 
-static void fmt_sleep(char* buf, int len, int* percent) {
+static void fmt_sleep(char* buf, int len) {
   if (s_sleep_seconds == -1) {
     snprintf(buf, len, "--");
   } else {
@@ -37,14 +30,9 @@ static void fmt_sleep(char* buf, int len, int* percent) {
     int mins = (s_sleep_seconds % 3600) / 60;
     snprintf(buf, len, "%dh %dm", hrs, mins);
   }
-  if (percent) {
-    *percent = s_sleep_seconds > 0 ? (s_sleep_seconds * 100) / SLEEP_GOAL_S : 0;
-    if (*percent > 100) *percent = 100;
-  }
 }
 
-static void fmt_heart_rate(char* buf, int len, int* percent) {
-  (void)percent;
+static void fmt_heart_rate(char* buf, int len) {
   if (s_heart_rate > 0) {
     snprintf(buf, len, "%d", s_heart_rate);
   } else {
@@ -52,61 +40,42 @@ static void fmt_heart_rate(char* buf, int len, int* percent) {
   }
 }
 
-static void fmt_date(char* buf, int len, int* percent) {
-  (void)percent;
+static void fmt_date(char* buf, int len) {
   snprintf(buf, len, "%d", s_date_day);
 }
 
-static void fmt_short_date(char* buf, int len, int* percent) {
-  (void)percent;
+static void fmt_short_date(char* buf, int len) {
   snprintf(buf, len, "%s", s_short_date_display);
 }
 
-static void fmt_bluetooth(char* buf, int len, int* percent) {
+static void fmt_bluetooth(char* buf, int len) {
   // A Turbo Vision checkbox: ticked while the phone is there.
   snprintf(buf, len, "%s", s_connected ? "[x]" : "[ ]");
-  if (percent) *percent = s_connected ? 100 : 0;
 }
 
-static void fmt_quiet_time(char* buf, int len, int* percent) {
+static void fmt_quiet_time(char* buf, int len) {
   snprintf(buf, len, "%s", s_quiet_time_active ? "[z]" : "[ ]");
-  if (percent) *percent = s_quiet_time_active ? 100 : 0;
 }
 
-static void fmt_active_minutes(char* buf, int len, int* percent) {
+static void fmt_active_minutes(char* buf, int len) {
   // No data reads like steps and sleep: "--", never a fake "0m".
   if (s_active_minutes == -1) {
     snprintf(buf, len, "--");
-    if (percent) *percent = 0;
     return;
   }
   snprintf(buf, len, "%dm", s_active_minutes);
-  if (percent) {
-    *percent = (s_active_minutes * 100) / ACTIVE_MINUTES_GOAL;
-    if (*percent > 100) *percent = 100;
-  }
 }
 
-static void fmt_beats(char* buf, int len, int* percent) {
-  (void)percent;
+static void fmt_beats(char* buf, int len) {
   snprintf(buf, len, "@%03d", s_beats);
 }
 
-static void fmt_week_number(char* buf, int len, int* percent) {
-  (void)percent;
+static void fmt_week_number(char* buf, int len) {
   snprintf(buf, len, "W%02d", s_week_number);
 }
 
-// Where the number sits in its range, 0-100, or -1 without one.
-static int plugin_fill(const PluginReading* reading) {
-  if (reading->state != PLUGIN_STATE_NONE || !reading->has_range) return -1;
-  int64_t fill = ((int64_t)reading->value - reading->min) * 100 / (reading->max - reading->min);
-  return fill < 0 ? 0 : fill > 100 ? 100 : (int)fill;
-}
-
-static void fmt_plugin(int n, char* buf, int len, int* percent) {
+static void fmt_plugin(int n, char* buf, int len) {
   const PluginReading* reading = &s_plugin[n];
-  if (percent) *percent = plugin_fill(reading);
   if (reading->state != PLUGIN_STATE_NONE) {
     snprintf(buf, len, "%s", reading->state ? "[x]" : "[ ]");
   } else if (reading->text[0]) {
@@ -123,9 +92,9 @@ static void fmt_plugin(int n, char* buf, int len, int* percent) {
   }
 }
 
-#define FMT_PLUGIN(n)                                            \
-  static void fmt_plugin_##n(char* buf, int len, int* percent) { \
-    fmt_plugin(n - 1, buf, len, percent);                        \
+#define FMT_PLUGIN(n)                              \
+  static void fmt_plugin_##n(char* buf, int len) { \
+    fmt_plugin(n - 1, buf, len);                   \
   }
 FMT_PLUGIN(1)
 FMT_PLUGIN(2)
@@ -258,8 +227,7 @@ const char* get_slot_label(int slot) {
   return s_slot_label[slot][0] ? s_slot_label[slot] : s_plugin[n].label;
 }
 
-void get_source_data(ComplicationDataSource source, char* val_buf, int val_len, int* percent) {
-  if (percent) *percent = 0;
+void get_source_data(ComplicationDataSource source, char* val_buf, int val_len) {
   val_buf[0] = '\0';
 
   const ComplicationSpec* spec = complication_spec(source);
@@ -270,7 +238,7 @@ void get_source_data(ComplicationDataSource source, char* val_buf, int val_len, 
     const ComplicationSpec* backing = complication_spec(spec->backs);
     if (backing) format = backing->format;
   }
-  if (format) format(val_buf, val_len, percent);
+  if (format) format(val_buf, val_len);
 }
 
 bool any_slot_backed_by(ComplicationDataSource source) {

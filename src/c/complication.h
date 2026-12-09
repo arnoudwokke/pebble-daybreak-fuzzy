@@ -2,7 +2,7 @@
 #include <pebble.h>
 #include "data.h"
 
-typedef void (*ComplicationFormatFn)(char* buf, int len, int* percent);
+typedef void (*ComplicationFormatFn)(char* buf, int len);
 typedef void (*ComplicationDrawFn)(GContext*, GRect, ComplicationDataSource);
 
 // What a complication source *is*, one row per source in complication.c's
@@ -28,7 +28,7 @@ typedef struct {
 
 const ComplicationSpec* complication_spec(ComplicationDataSource source);
 
-void get_source_data(ComplicationDataSource source, char* val_buf, int val_len, int* percent);
+void get_source_data(ComplicationDataSource source, char* val_buf, int val_len);
 const char* get_source_label(ComplicationDataSource source);
 // The title over a window: its source's label, or for a Pebble complication
 // the window's own title, else the entry's name.
