@@ -81,6 +81,14 @@ static const MessageField s_settings_fields[] = {
      &s_settings_short_date_format, 0},
     {&MESSAGE_KEY_SETTINGS_DOW_POSITION, PERSIST_KEY_SETTINGS_DOW_POSITION,
      &s_settings_dow_position, 0},
+    {&MESSAGE_KEY_SETTINGS_RING_DAY, PERSIST_KEY_SETTINGS_RING_DAY, &s_settings_ring_day, 0},
+    {&MESSAGE_KEY_SETTINGS_RING_NIGHT, PERSIST_KEY_SETTINGS_RING_NIGHT, &s_settings_ring_night, 0},
+    {&MESSAGE_KEY_SETTINGS_RING_SUNRISE, PERSIST_KEY_SETTINGS_RING_SUNRISE,
+     &s_settings_ring_sunrise, 0},
+    {&MESSAGE_KEY_SETTINGS_RING_SUNSET, PERSIST_KEY_SETTINGS_RING_SUNSET, &s_settings_ring_sunset,
+     0},
+    {&MESSAGE_KEY_SETTINGS_RING_SUN, PERSIST_KEY_SETTINGS_RING_SUN, &s_settings_ring_sun, 0},
+    {&MESSAGE_KEY_SETTINGS_RING_MOON, PERSIST_KEY_SETTINGS_RING_MOON, &s_settings_ring_moon, 0},
 };
 
 // Row i pairs SLOT_{i+1}'s keys; index is the slot (SLOT_IDX_*), target unused.

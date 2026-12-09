@@ -96,6 +96,15 @@ extern int s_settings_night_theme;  // 0 = off, else a theme setting value
 extern int s_settings_date_format;
 extern int s_settings_short_date_format;
 extern int s_settings_dow_position;
+// The ring's colours as 0xRRGGBB, the colour pickers' values: the sky by day
+// and by night, the sunrise and sunset markers, and the sun's disc by day and
+// by night.
+extern int s_settings_ring_day;
+extern int s_settings_ring_night;
+extern int s_settings_ring_sunrise;
+extern int s_settings_ring_sunset;
+extern int s_settings_ring_sun;
+extern int s_settings_ring_moon;
 
 // Face geometry (the ring, the windows, the clock and the date) lives in
 // ring.h and layout.h.

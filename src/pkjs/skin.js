@@ -4,19 +4,16 @@
 // styles: a plain list in the phone's font. Colours are per-theme palettes of
 // role-named custom properties, selected by body[data-theme] (the
 // SETTINGS_THEME value; Ink is also the fallback). The accent is the theme's
-// mark on the face; the sky roles are the ring's colours, the same on every
-// theme.
+// mark on the face. index.js sets the sky roles from the ring's colours.
 module.exports = [
   // Ink
   'body,body[data-theme="1"]{' +
       '--bg:#000000;--line:#555555;--text:#FFFFFF;--muted:#AAAAAA;--accent:#FFFF55;' +
-      '--on-accent:#000000;--sky-night:#0000AA;--sky-dawn:#FFAAAA;--sky-day:#00AAFF;' +
-      '--sky-dusk:#FFAA00}',
+      '--on-accent:#000000;--well:#808080}',
   // Paper
   'body[data-theme="2"]{' +
       '--bg:#FFFFFF;--line:#AAAAAA;--text:#000000;--muted:#555555;--accent:#AA0000;' +
-      '--on-accent:#FFFFFF;--sky-night:#0000AA;--sky-dawn:#FFAAAA;--sky-day:#00AAFF;' +
-      '--sky-dusk:#FFAA00}',
+      '--on-accent:#FFFFFF;--well:#808080}',
   'html,body{margin:0;padding:0;background:var(--bg);color:var(--text);' +
       'font:16px/1.35 Roboto,system-ui,sans-serif}',
   '*{transition:none!important;border-radius:0!important}',
@@ -44,6 +41,15 @@ module.exports = [
       'width:7px;height:7px;border:solid var(--muted);border-width:2px 2px 0 0;' +
       'transform:rotate(45deg);background:none}',
   '.component-select select{position:absolute;inset:0;width:100%;height:100%;opacity:0}',
+  '.component-color{border-bottom:1px solid var(--line)}',
+  '.component-color label{display:flex;align-items:center;justify-content:space-between;gap:12px;' +
+      'padding:12px 0;min-height:0}',
+  '.component-color .label{flex:none;padding:0;font-size:16px;color:var(--text)}',
+  '.component-color .value{width:44px;height:24px;margin:0;border:1px solid var(--line);' +
+      'box-shadow:none}',
+  '.component-color .picker-wrap .picker{background:var(--well);box-shadow:none}',
+  '.component-color .color-box-wrap .color-box-container .color-box.selected{transform:none;' +
+      'box-shadow:inset 0 0 0 2px var(--well),inset 0 0 0 4px var(--text)}',
   // Each window's place on the face, three on top and three at the bottom,
   // to the left of its reading and its label.
   '.section>.db-slot,.section>.db-title{position:relative;padding-left:66px}',

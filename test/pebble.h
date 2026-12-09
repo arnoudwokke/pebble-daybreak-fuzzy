@@ -57,6 +57,10 @@ typedef uint32_t GColor;
 #define GColorDarkCandyAppleRed 0xE0
 #define GColorMelon 0xFA
 
+// The SDK's macro: two bits per channel, opaque.
+#define GColorFromHEX(v) \
+  ((GColor)(0xC0 | (((v) >> 22) & 3) << 4 | (((v) >> 14) & 3) << 2 | (((v) >> 6) & 3)))
+
 typedef enum { GCornerNone = 0 } GCornerMask;
 
 typedef enum {
@@ -219,6 +223,12 @@ extern uint32_t MESSAGE_KEY_SLOT_5_LABEL;
 extern uint32_t MESSAGE_KEY_SLOT_6_LABEL;
 extern uint32_t MESSAGE_KEY_LONGITUDE;
 extern uint32_t MESSAGE_KEY_LATITUDE;
+extern uint32_t MESSAGE_KEY_SETTINGS_RING_DAY;
+extern uint32_t MESSAGE_KEY_SETTINGS_RING_NIGHT;
+extern uint32_t MESSAGE_KEY_SETTINGS_RING_SUNRISE;
+extern uint32_t MESSAGE_KEY_SETTINGS_RING_SUNSET;
+extern uint32_t MESSAGE_KEY_SETTINGS_RING_SUN;
+extern uint32_t MESSAGE_KEY_SETTINGS_RING_MOON;
 
 // Handler typedefs and result types, spelled as the SDK umbrella header has
 // them so prototypes below can match the SDK verbatim.

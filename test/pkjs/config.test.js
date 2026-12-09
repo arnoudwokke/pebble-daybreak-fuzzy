@@ -17,16 +17,17 @@ function findItem(messageKey) {
   return null;
 }
 
-test('config has two sections, submit, defaults, and cancel in order', () => {
-  assert.equal(config.length, 5);
-  for (const i of [0, 1]) assert.equal(config[i].type, 'section');
-  assert.equal(config[2].type, 'submit');
-  for (const i of [3, 4]) {
+test('config has three sections, submit, defaults, and cancel in order', () => {
+  assert.equal(config.length, 6);
+  for (const i of [0, 1, 2]) assert.equal(config[i].type, 'section');
+  assert.equal(config[3].type, 'submit');
+  for (const i of [4, 5]) {
     assert.equal(config[i].type, 'button');
     assert.equal(config[i].messageKey, undefined);
   }
   assert.equal(config[0].items.length, 6);   // heading + five settings
-  assert.equal(config[1].items.length, 13);  // heading + six slot selects, each with its title
+  assert.equal(config[1].items.length, 7);   // heading + six ring colours
+  assert.equal(config[2].items.length, 13);  // heading + six slot selects, each with its title
 });
 
 test('every messageKey appears exactly once and every default is valid', () => {
@@ -44,7 +45,7 @@ test('every messageKey appears exactly once and every default is valid', () => {
       }
     }
   }
-  assert.equal(seen.size, 17);
+  assert.equal(seen.size, 23);
 });
 
 test('shipped defaults match the C-side boots', () => {

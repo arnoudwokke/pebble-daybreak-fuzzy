@@ -79,14 +79,14 @@ function themeSettingValues() {
 }
 
 // The s_settings_* initializers in data.c, keyed like Clay messageKeys
-// (s_settings_theme → SETTINGS_THEME).
+// (s_settings_theme → SETTINGS_THEME), as decimal strings.
 function cBootSettings() {
   const src = readRepoFile('src/c/data.c');
   const boots = new Map();
-  for (const m of src.matchAll(/int (s_settings_[a-z_]+)\s*=\s*(\d+)\s*;/g)) {
-    boots.set(m[1].slice('s_'.length).toUpperCase(), m[2]);
+  for (const m of src.matchAll(/int (s_settings_[a-z_]+)\s*=\s*(0x[0-9A-Fa-f]+|\d+)\s*;/g)) {
+    boots.set(m[1].slice('s_'.length).toUpperCase(), String(Number(m[2])));
   }
-  assert.equal(boots.size, 5, 's_settings_* initializers not parsed — pattern drift?');
+  assert.equal(boots.size, 11, 's_settings_* initializers not parsed — pattern drift?');
   return boots;
 }
 

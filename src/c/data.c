@@ -34,11 +34,17 @@ char s_time_text[8] = "";
 bool s_quick_view_active = false;
 
 // Settings — persisted under messaging.h's PERSIST_KEY_SETTINGS_*.
-int s_settings_theme = 1;              // THEME_SETTING_INK
-int s_settings_night_theme = 0;        // 0 = off: the day theme all day
-int s_settings_date_format = 0;        // DATE_FORMAT_DAY_MON
-int s_settings_short_date_format = 0;  // 0 = Month-Day, 1 = Day-Month
-int s_settings_dow_position = 0;       // 0 = Before, 1 = After, 2 = Hidden
+int s_settings_theme = 1;                // THEME_SETTING_INK
+int s_settings_night_theme = 0;          // 0 = off: the day theme all day
+int s_settings_date_format = 0;          // DATE_FORMAT_DAY_MON
+int s_settings_short_date_format = 0;    // 0 = Month-Day, 1 = Day-Month
+int s_settings_dow_position = 0;         // 0 = Before, 1 = After, 2 = Hidden
+int s_settings_ring_day = 0x00AAFF;      // VividCerulean
+int s_settings_ring_night = 0x0000AA;    // DukeBlue
+int s_settings_ring_sunrise = 0xFFAAAA;  // Melon
+int s_settings_ring_sunset = 0xFFAA00;   // ChromeYellow
+int s_settings_ring_sun = 0xFFFF00;      // Yellow
+int s_settings_ring_moon = 0xFFFFFF;     // White
 
 ComplicationSlot s_complication_slots[NUM_SLOTS] = {
     [SLOT_IDX_TOP_LEFT] = {.box_rect = SLOT_RECT_TOP_LEFT, .source = DATA_SOURCE_BLUETOOTH},

@@ -32,6 +32,13 @@
 #define PERSIST_KEY_PLUGIN_3 42
 #define PERSIST_KEY_PLUGIN_4 43
 #define PERSIST_KEY_PLUGIN_5 44
+// The ring's colours.
+#define PERSIST_KEY_SETTINGS_RING_DAY 50
+#define PERSIST_KEY_SETTINGS_RING_NIGHT 51
+#define PERSIST_KEY_SETTINGS_RING_SUNRISE 52
+#define PERSIST_KEY_SETTINGS_RING_SUNSET 53
+#define PERSIST_KEY_SETTINGS_RING_SUN 54
+#define PERSIST_KEY_SETTINGS_RING_MOON 55
 
 // A Pebble complication's reading unheard for this long reads as no data. The
 // phone resends held readings well within it.
@@ -44,9 +51,9 @@
 // How far ahead of the watch clock a reading's stamp may claim to be.
 #define STAMP_FUTURE_SLACK_S 60
 
-// The settings page sends every setting in one message, the six window
-// titles included: about 380 bytes at most.
-#define APP_MESSAGE_INBOX_SIZE 512
+// The settings page sends every setting in one message: about 350 bytes,
+// and up to 750 when every window label takes 21 four-byte characters.
+#define APP_MESSAGE_INBOX_SIZE 1024
 // The Pebble complication request: a dictionary count byte plus one uint8
 // tuple of 7 header + 1 value bytes = 9 bytes.
 #define APP_MESSAGE_OUTBOX_SIZE 64

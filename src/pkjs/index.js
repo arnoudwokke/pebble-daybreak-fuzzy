@@ -26,6 +26,18 @@ function customFn() {
     head.className = 'db-head';
     head.innerHTML = '<h1>Daybreak<small>Watchface settings</small></h1><div class="db-sky"></div>';
     document.body.insertBefore(head, form);
+    // The strip under the header shows the ring's colours as picked.
+    [['--sky-day', 'SETTINGS_RING_DAY'], ['--sky-night', 'SETTINGS_RING_NIGHT'],
+     ['--sky-dawn', 'SETTINGS_RING_SUNRISE'], ['--sky-dusk', 'SETTINGS_RING_SUNSET']]
+        .forEach(function(pair) {
+          var item = clayConfig.getItemByMessageKey(pair[1]);
+          function syncSky() {
+            var hex = ('00000' + item.get().toString(16)).slice(-6);
+            document.body.style.setProperty(pair[0], '#' + hex);
+          }
+          item.on('change', syncSky);
+          syncSky();
+        });
     // Each window's place among the face's seven cells: three on top, the
     // clock, three at the bottom.
     [1, 2, 3, 4, 5, 6].forEach(function(n) {

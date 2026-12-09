@@ -51,6 +51,18 @@ function slotSelect(messageKey, label, defaultValue, values) {
   return select(messageKey, label, defaultValue, optionsFor(values));
 }
 
+// A ring colour, 0xRRGGBB, shown as picked rather than through Clay's
+// sunlight simulation, like the rest of the page.
+function ringColor(messageKey, label, defaultValue) {
+  return {
+    type: 'color',
+    messageKey: messageKey,
+    label: label,
+    defaultValue: defaultValue,
+    sunlight: false,
+  };
+}
+
 // The window's title on the face; empty keeps the reading's own. Hidden by
 // index.js's customFn while the window is empty.
 function slotTitle(messageKey) {
@@ -86,6 +98,22 @@ module.exports = [
             select('SETTINGS_DOW_POSITION', 'Day of week', '0', labeledOptions([
                      ['0', 'Before the date'], ['1', 'After the date'], ['2', 'Hidden']
                    ])),
+          ],
+  },
+  {
+    type : 'section',
+    items :
+          [
+            {
+              type : 'heading',
+              defaultValue : 'Ring',
+            },
+            ringColor('SETTINGS_RING_DAY', 'Day', 0x00AAFF),
+            ringColor('SETTINGS_RING_NIGHT', 'Night', 0x0000AA),
+            ringColor('SETTINGS_RING_SUNRISE', 'Sunrise', 0xFFAAAA),
+            ringColor('SETTINGS_RING_SUNSET', 'Sunset', 0xFFAA00),
+            ringColor('SETTINGS_RING_SUN', 'Sun', 0xFFFF00),
+            ringColor('SETTINGS_RING_MOON', 'Moon', 0xFFFFFF),
           ],
   },
   {

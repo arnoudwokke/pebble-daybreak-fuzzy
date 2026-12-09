@@ -18,6 +18,7 @@ Daybreak starts from [Nostalgic Commander](https://github.com/bemyak/nostalgic_c
 - The "31 DEC" date format, now the default.
 - The Paper theme (white).
 - A custom label for any window, not only a Pebble complication's.
+- The ring's colours can be picked: day, night, sunrise, sunset, sun and moon.
 
 ### Changed
 

@@ -56,8 +56,12 @@ test('no raw hex colour remains outside the palette blocks', () => {
   assert.doesNotMatch(skin.replace(PALETTE, ''), /#[0-9a-fA-F]{3,8}\b/);
 });
 
-test('every custom property used is defined by the palettes', () => {
-  const defined = new Set((palettes()['1'] || []).map(([name]) => name));
+test('every custom property used is defined by the palettes or by index.js', () => {
+  const index = require('node:fs').readFileSync(
+      require('node:path').join(__dirname, '..', '..', 'src/pkjs/index.js'), 'utf8');
+  const scripted = [...index.matchAll(/\['(--[a-z-]+)', 'SETTINGS_/g)].map(m => m[1]);
+  assert.equal(scripted.length, 4);
+  const defined = new Set([...(palettes()['1'] || []).map(([name]) => name), ...scripted]);
   const used = new Set([...skin.matchAll(/var\((--[a-z-]+)/g)].map(m => m[1]));
   for (const name of used) assert.ok(defined.has(name), `${name} is used but not defined`);
 });

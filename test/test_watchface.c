@@ -45,6 +45,12 @@ static void reset_all_state(void) {
   s_settings_date_format = 0;
   s_settings_short_date_format = 0;
   s_settings_dow_position = 0;
+  s_settings_ring_day = 0x00AAFF;
+  s_settings_ring_night = 0x0000AA;
+  s_settings_ring_sunrise = 0xFFAAAA;
+  s_settings_ring_sunset = 0xFFAA00;
+  s_settings_ring_sun = 0xFFFF00;
+  s_settings_ring_moon = 0xFFFFFF;
 
   s_battery_level = 100;
   s_battery_charging = false;
@@ -2011,6 +2017,42 @@ void test_sun_should_be_white_at_night(void) {
   TEST_ASSERT_EQUAL_INT(GColorWhite, fill_color_at(100, 222));
 }
 
+void test_ring_should_wear_the_colours_from_the_settings(void) {
+  test_apply_theme();
+  s_settings_ring_day = 0xFF0000;
+  s_settings_ring_night = 0x00FF00;
+  s_settings_ring_sunrise = 0xFF00FF;
+  s_settings_ring_sunset = 0x00FFFF;
+  s_settings_ring_sun = 0x5500AA;
+  s_settings_ring_moon = 0xAA5500;
+  mock_clock_to(local_time_at(1, 15, 12, 0));
+  set_daylight_six_to_six();
+  render_canvas();
+  TEST_ASSERT_EQUAL_INT(GColorFromHEX(0xFF0000), fill_color_at(30, 5));
+  TEST_ASSERT_EQUAL_INT(GColorFromHEX(0x00FF00), fill_color_at(100, 222));
+  TEST_ASSERT_EQUAL_INT(GColorFromHEX(0xFF00FF), fill_color_at(6, 114));
+  TEST_ASSERT_EQUAL_INT(GColorFromHEX(0x00FFFF), fill_color_at(194, 114));
+  TEST_ASSERT_EQUAL_INT(GColorFromHEX(0x5500AA), fill_color_at(100, 6));
+  TEST_ASSERT_EQUAL_INT(0, fills_of(GColorVividCerulean) + fills_of(GColorDukeBlue));
+
+  mock_clock_to(local_time_at(1, 15, 0, 0));
+  render_canvas();
+  TEST_ASSERT_EQUAL_INT(GColorFromHEX(0xAA5500), fill_color_at(100, 222));
+}
+
+void test_a_ring_colour_change_should_pass_the_redraw_gate(void) {
+  main_window_load(NULL);
+  request_ui_redraw();
+  int marks = mock_mark_dirty_count;
+  int* colours[] = {&s_settings_ring_day,    &s_settings_ring_night, &s_settings_ring_sunrise,
+                    &s_settings_ring_sunset, &s_settings_ring_sun,   &s_settings_ring_moon};
+  for (unsigned i = 0; i < sizeof(colours) / sizeof(colours[0]); i++) {
+    *colours[i] ^= 0x550000;
+    request_ui_redraw();
+    TEST_ASSERT_EQUAL_INT(marks + 1 + (int)i, mock_mark_dirty_count);
+  }
+}
+
 void test_ring_should_be_all_day_or_all_night_with_no_markers_in_polar_days(void) {
   test_apply_theme();
   mock_clock_to(local_time_at(1, 15, 12, 0));
@@ -2976,6 +3018,8 @@ int main(void) {
   RUN_TEST(test_ring_should_split_day_and_night_at_sunrise_and_sunset);
   RUN_TEST(test_marker_in_a_corner_should_keep_its_inner_edge);
   RUN_TEST(test_sun_should_be_white_at_night);
+  RUN_TEST(test_ring_should_wear_the_colours_from_the_settings);
+  RUN_TEST(test_a_ring_colour_change_should_pass_the_redraw_gate);
   RUN_TEST(test_ring_should_be_all_day_or_all_night_with_no_markers_in_polar_days);
   RUN_TEST(test_status_squares_should_fill_while_connected_or_quiet);
   RUN_TEST(test_value_should_pick_out_its_unit_unless_it_wants_attention);

@@ -38,6 +38,8 @@ on 8 December.
   which the phone sends when the face starts and every 30 minutes. A marker
   shows each, and the ring is day between them. Until the first location
   arrives the ring is all night; in a polar day or night it is all one colour.
+  Its colours are yours to pick: the day and night sky, both markers, and the
+  sun by day and by night.
 - **A big clock** in rectangle digits after LECO's, 24h or 12h as the watch is
   set, with the date below it.
 - **Six windows**, three on top and three at the bottom, each showing one of:
@@ -63,6 +65,7 @@ Open the watchface's settings in the Pebble app:
 | Date format | 31 DEC (default), 1970-12-31, 31-12-1970, DEC 31st, 1970, short date |
 | Short date format | 12-31 (default), 31-12 |
 | Day of week | Before the date (default), after it, hidden |
+| Ring | A colour each for day, night, sunrise, sunset, the sun and the moon |
 | Windows 1–6 | A reading per window, or Empty, and an optional custom label |
 
 The default windows are Bluetooth, battery and Quiet Time on top; steps,
