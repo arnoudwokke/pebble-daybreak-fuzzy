@@ -20,13 +20,15 @@ function findItem(messageKey) {
 test('config has three sections, submit, defaults, and cancel in order', () => {
   assert.equal(config.length, 6);
   for (const i of [0, 1, 2]) assert.equal(config[i].type, 'section');
+  for (const i of [0, 2]) assert.equal(config[i].capabilities, undefined);
   assert.equal(config[3].type, 'submit');
   for (const i of [4, 5]) {
     assert.equal(config[i].type, 'button');
     assert.equal(config[i].messageKey, undefined);
   }
-  assert.equal(config[0].items.length, 6);   // heading + five settings
-  assert.equal(config[1].items.length, 7);   // heading + six ring colours
+  assert.equal(config[0].items.length, 6);  // heading + five settings
+  assert.equal(config[1].items.length, 7);  // heading + six ring colours
+  assert.deepEqual(config[1].capabilities, ['COLOR']);
   assert.equal(config[2].items.length, 13);  // heading + six slot selects, each with its title
 });
 

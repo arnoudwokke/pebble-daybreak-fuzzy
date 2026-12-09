@@ -100,8 +100,10 @@ module.exports = [
                    ])),
           ],
   },
+  // A black-and-white watch draws the ring in its own colours.
   {
     type : 'section',
+    capabilities : ['COLOR'],
     items :
           [
             {

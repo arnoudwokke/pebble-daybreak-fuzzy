@@ -26,11 +26,16 @@ function customFn() {
     head.className = 'db-head';
     head.innerHTML = '<h1>Daybreak<small>Watchface settings</small></h1><div class="db-sky"></div>';
     document.body.insertBefore(head, form);
-    // The strip under the header shows the ring's colours as picked.
+    // The strip under the header shows the ring's colours as picked, where
+    // they can be (config.js leaves them out on a black-and-white watch).
+    if (!clayConfig.getItemByMessageKey('SETTINGS_RING_DAY')) {
+      head.removeChild(head.querySelector('.db-sky'));
+    }
     [['--sky-day', 'SETTINGS_RING_DAY'], ['--sky-night', 'SETTINGS_RING_NIGHT'],
      ['--sky-dawn', 'SETTINGS_RING_SUNRISE'], ['--sky-dusk', 'SETTINGS_RING_SUNSET']]
         .forEach(function(pair) {
           var item = clayConfig.getItemByMessageKey(pair[1]);
+          if (!item) return;
           function syncSky() {
             var hex = ('00000' + item.get().toString(16)).slice(-6);
             document.body.style.setProperty(pair[0], '#' + hex);
