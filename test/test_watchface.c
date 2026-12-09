@@ -1495,8 +1495,8 @@ void test_health_handler_should_refresh_again_after_the_throttle_window(void) {
   TEST_ASSERT_EQUAL_INT(2, mock_health_accessible_count);
 }
 
-// A posted HR reading is already fresh — stale BPM is worse than a redraw
-// (ISSUES.md), so heart-rate events bypass the throttle.
+// A posted HR reading is already fresh — stale BPM is worse than a redraw —
+// so heart-rate events bypass the throttle.
 void test_health_handler_should_not_throttle_heart_rate_updates(void) {
   set_slots(kSlotsBoot);
 

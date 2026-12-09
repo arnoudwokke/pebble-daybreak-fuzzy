@@ -1,124 +1,90 @@
-# Nostalgic Commander
+# Daybreak
 
-A Norton Commander-styled watchface for Pebble: time, date, and the data you
-care about, in exact EGA colors — cyan frames over panel blue, the dimmed
-shadow of it after dark. Text over icons, contrast over decoration, utility
-over hand-holding.
+A watchface for the Pebble Time 2 that shows the whole day at a glance: a
+24-hour ring round the screen's edge, sky blue from sunrise to sunset and dark
+blue otherwise, with the sun moving along it. Inside, a big clock, the date,
+and six small windows for the readings you want.
 
-![Nostalgic Commander](screenshot_current.png)
+![Daybreak](screenshots/ink.png)
 
-Built for the modern Pebble lineup; currently targets **emery**
-(Pebble Time 2).
+Daybreak targets **emery** (Pebble Time 2) only.
 
-Nostalgic Commander is forked from
-[tuiface](https://github.com/lizwinn/tuiface) by Elizardbeth and reworked
-hard toward the DOS aesthetic: VGA bitmap font, EGA palettes, block-glyph
-progress bars, .beat time. The backbone — the complication system, weather
-pipeline, test harness, much of the runtime — is upstream's work. See
-[License](#license); the upstream copyright notice ships unchanged.
+It is a fork of [Nostalgic Commander](https://github.com/bemyak/nostalgic_commander)
+by bemyak, itself a fork of [tuiface](https://github.com/lizwinn/tuiface) by
+Elizardbeth. The complication system, the Pebble complications, the settings
+plumbing, the test harness and much of the runtime are their work. See
+[License](#license).
+
+The look follows [Halcyon](https://github.com/freakified/halcyon) by
+freakified: a 24-hour ring round the screen's edge with noon at the top and
+the sun moving along it, in Halcyon's day and night colours, with a LECO
+clock and Gothic text. Daybreak shares no code with it.
 
 ## Gallery
 
-| Minimal | Time & system | Weather |
+| Ink | Paper | Ink, at night |
 |---|---|---|
-| ![Minimal layout](screenshots/00_minimal.png) | ![Time and system complications](screenshots/01_time_system.png) | ![Weather complications](screenshots/02_weather.png) |
+| ![Ink theme](screenshots/ink.png) | ![Paper theme](screenshots/paper.png) | ![Ink theme at night](screenshots/night.png) |
 
-| Dark | Navigator |
-|---|---|
-| ![Dark theme](screenshots/04_theme_dark.png) | ![Navigator theme](screenshots/05_theme_navigator.png) |
-
-The captures are scripted: `make screenshots` rebuilds all of them from the
-emulator (`tools/update_screenshots.sh`).
+Emulator captures (`pebble screenshot --no-correction`) at 52.37° N, 4.90° E
+on 8 December.
 
 ## Features
 
-- **Big, legible time** in an IBM VGA 8x16 bitmap font at 4x, with your choice
-  of date formats (`1970-12-31`, `31-12-1970`, `DEC 31st, 1970`, or the
-  year-less short form), and the weekday before, after, or hidden.
-- **Six complication slots** (two wide on top, three below, one wide in the
-  middle), each filled from the curated complication set or left empty. The
-  set is maintained in one place — `OPTION_LABELS` in `src/pkjs/config.js` —
-  so the settings page and this file can't drift apart.
-- **The middle slot** holds the date, a full-weather strip (condition,
-  current temp, humidity and precipitation as captioned status chips), or a
-  DOS progress bar for steps or battery — `█` blocks against a `░` track,
-  with the percentage after it.
-- **Five themes, Norton by default.** Turbo Vision (the menu bar,
-  black frames and captions, red hotkey letters on light grey), Norton (the
-  Commander panel, cyan frames, white entries over EGA blue), Dark (the
-  same panel dimmed to grey chrome on black, the way Turbo Vision faked
-  it), Navigator (dark grey ground, white chrome, yellow titles, cyan
-  marks), and Amber (an amber monochrome monitor's glowing maroon glass,
-  white values, amber chrome). The DOS themes use exact EGA colors, since Pebble's
-  display uses the same channel steps.
-- **Colors only when something needs attention**: temperature runs
-  red-hot / blue-cold, AQI and UV go yellow then red past their thresholds,
-  battery goes yellow then red as it drains — and green on the charger.
-- **CRT effects** (each off by default): chromatic aberration, a pincushion
-  warp with vignette, and a degauss strike on wake with an optional sound.
-- **Hourly chime** (off by default): the IBM BIOS POST beep on the hour, at a
-  volume you pick. It stays silent while the watch is muted or in Quiet Time.
-- **Weather without an API key** — data comes from
-  [Open-Meteo](https://open-meteo.com) via your phone's location, refreshed
-  every 30 minutes.
+- **The 24-hour ring.** Noon is at the top, midnight at the bottom, six hours
+  to a side, each whole hour level with its tick on the panel's frame. The
+  hour centred on each corner runs a little faster, to take the corner.
+- **Sunrise and sunset worked out on the watch** from your phone's location,
+  which the phone sends when the face starts and every 30 minutes. A marker
+  shows each, and the ring is day between them. Until the first location
+  arrives the ring is all night; in a polar day or night it is all one colour.
+- **A big clock** in rectangle digits after LECO's, 24h or 12h as the watch is
+  set, with the date below it.
+- **Six windows**, three on top and three at the bottom, each showing one of:
+  battery, steps, sleep, heart rate, active minutes, Bluetooth, Quiet Time,
+  the short date, .beat time, the week number, or one of five **Pebble
+  complications** (Pebble app → Settings → Plugins → Complications), or
+  nothing. A Pebble complication's window can have a title of your own.
+- **Colour only when something needs attention:** the battery goes yellow
+  below 25%, red below 15%, and green on the charger. Otherwise a reading's
+  unit is picked out in the accent colour. Bluetooth and Quiet Time are
+  squares, filled while connected or quiet.
+- **Two themes:** Ink (black) and Paper (white), and an optional night theme
+  from sunset to sunrise.
 
 ## Configuration
 
-Open the watchface settings in the Pebble mobile app. Settings are
-deliberately few:
+Open the watchface's settings in the Pebble app:
 
 | Setting | Options |
 |---------|---------|
-| Theme | Norton (default), Turbo Vision, Dark, Navigator, Amber |
-| Units | Imperial, Metric |
-| Forecast window | Now, 2, 8, 12 (default), 24 hours |
-| Date format | ISO, DOS, full text, short |
-| Short date format | Month-Day, Day-Month |
-| Day of week | Before date, after date, hidden |
-| Chromatic aberration | On, off (default) |
-| Screen curvature | On, off (default) |
-| Degauss on wake | On, off (default) |
-| Degauss volume | 0-100%, 0 = silent (default 10%) |
-| Hourly chime | 0-100%, 0 = off (default) |
-| Speaker test | Button: closes the page and beeps the watch at the saved chime volume |
-| Slots 1–6 | Data source per slot, or Empty |
+| Theme | Ink (default), Paper |
+| Night theme | Off (default), Ink, Paper |
+| Date format | 31 DEC (default), 1970-12-31, 31-12-1970, DEC 31st, 1970, no year |
+| Short date format | 12-31 (default), 31-12 |
+| Day of week | Before the date (default), after it, hidden |
+| Windows 1–6 | A reading per window, or Empty; a title for a Pebble complication |
 
-That's the whole surface. Good defaults over knobs; if a behavior isn't
-configurable, that's a decision, not an oversight.
-
-## Philosophy
-
-Inherited from upstream, held to more strictly, not less:
-
-- **TUI-like, but legible.** The terminal aesthetic serves readability on a
-  small e-paper-style screen; where the two conflict, legibility wins.
-- **High-contrast themes.** Every palette keeps text sharply readable; muted,
-  low-contrast color schemes are out of scope.
-- **Curated complications.** Ever scrolled a settings page with a hundred
-  complications trying to find the three you actually care about? Data sources
-  are added deliberately and selectively.
-- **Utility first.** When usefulness and approachability pull in different
-  directions, useful wins.
-- **Minimal configuration.** Every setting has to earn its place.
-- **Fork-friendly.** This face only exists because upstream lives by that
-  value. It applies here too: fork it, make it yours.
+The default windows are Bluetooth, battery and Quiet Time on top; steps,
+heart rate and sleep below.
 
 ## Building from source
 
-Requires the [Pebble SDK](https://developer.repebble.com):
+Requires the [Pebble SDK](https://developer.repebble.com) 4.44 or later (the
+Pebble complications need it):
 
 ```sh
+git clone --recurse-submodules <repo>    # test/unity is a submodule
 pip install pebble-tool                  # CLI and emulators
 pebble sdk install latest                # one-time SDK + toolchain
-npm ci                                   # Clay, for the pkjs bundle
-pebble build                          # build for all targetPlatforms
-pebble install --emulator emery       # run on the emery emulator
-pebble install --phone <ip>           # install to a paired phone
+npm ci                                   # Clay, for the settings page
+pebble build
+pebble install --emulator emery          # run on the emery emulator
+pebble install --phone <ip>              # install to a paired phone
 ```
 
-Run the unit tests (host-only, no SDK needed — requires `clang-format`,
-`gcc`, and node 24 (what CI runs) for `node --test`; `test/unity` is a
-submodule, so clone with `--recurse-submodules`):
+Run the unit tests (host-only, no SDK needed; requires `clang-format` 21,
+`gcc`, and node 24 for `node --test`):
 
 ```sh
 make test
@@ -126,38 +92,25 @@ make test
 
 ## Development
 
-- [AGENTS.md](AGENTS.md) / [CONTRIBUTING.md](CONTRIBUTING.md) — upstream's
-  notes for agents and contributors; conventions here also apply
-- [ISSUES.md](ISSUES.md) — known bugs · [TODOs.md](TODOs.md) — planned work ·
-  [IDEAS.md](IDEAS.md) — undecided ideas
-
-Full SDK docs, tutorials, and API reference: <https://developer.repebble.com>
+[AGENTS.md](AGENTS.md) holds the module map and the hard rules;
+[CONTRIBUTING.md](CONTRIBUTING.md) the conventions. Full SDK docs, tutorials
+and API reference: <https://developer.repebble.com>.
 
 ## AI disclosure
 
-Upstream tuiface was developed with assistance from AI coding agents —
-Google's **Gemini** and Anthropic's **Claude** — and this fork continues the
-same practice, under human direction and review. This includes code, tests,
-and documentation.
-
-If you'd rather not use a watchface built with AI assistance, that's
-completely fair — no hard feelings.
+Daybreak is written with Anthropic's **Claude**, under human direction and
+review, as were Nostalgic Commander and tuiface (which also used Google's
+**Gemini**). This includes code, tests and documentation.
 
 ## License
 
-This project is licensed, like upstream, under the
-[PolyForm Noncommercial License 1.0.0](LICENSE.md). In short: you may fork it,
-modify it, and redistribute your own versions freely — for any
-**noncommercial** purpose. Selling this watchface or a derivative of it is
-not permitted. Upstream's required copyright notice ("Copyright Elizardbeth")
-is retained in [LICENSE.md](LICENSE.md).
+Daybreak is licensed, like its upstreams, under the
+[PolyForm Noncommercial License 1.0.0](LICENSE.md): you may fork it, modify
+it and share your own versions for any **noncommercial** purpose. Selling it
+or a derivative is not permitted. The required copyright notices of
+Elizardbeth, bemyak and Tim Wienk are kept in [LICENSE.md](LICENSE.md).
 
-The bundled font is [Px437 IBM VGA 8x16](https://int10h.org/oldschool-pc-fonts/)
-by VileR, with four diagonal arrows added, under
-[CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) — see
+The settings page uses the [Px437 IBM VGA 8x16](https://int10h.org/oldschool-pc-fonts/)
+font by VileR, with four diagonal arrows added, under
+[CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). See
 [docs/LICENSES.md](docs/LICENSES.md) for the full dependency audit.
-
-Weather, UV, and air-quality data is provided by
-[Open-Meteo.com](https://open-meteo.com/) (CC BY 4.0, free for non-commercial
-use). See [docs/LICENSES.md](docs/LICENSES.md) for a full audit of upstream
-dependency licenses.

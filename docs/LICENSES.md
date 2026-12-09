@@ -1,7 +1,8 @@
 # Upstream dependency license audit
 
-Audited 2026-06-10. Every upstream dependency of this project, how it is used,
-and its license.
+Audited 2026-06-10 for Nostalgic Commander; brought up to date for Daybreak on
+2026-12-08. Every upstream dependency of this project, how it is used, and its
+license.
 
 ## Code dependencies
 
@@ -20,32 +21,30 @@ this project, not copies of SDK code.
 |---|---|---|---|
 | [Px437 IBM VGA 8x16](https://int10h.org/oldschool-pc-fonts/) by VileR | Bundled TTF (`resources/fonts/`); the settings page embeds it | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) | Modified: four diagonal arrows (U+2196–2199) added as new glyphs, drawn on the font's own 8x16 grid; every original glyph is untouched. Attribution per the license: this file's table plus the README License section. |
 
-The system fonts PebbleOS draws outside the watchface app area are firmware
-assets (Apache 2.0), not bundled here.
+The face draws its text in the firmware's Gothic system fonts, which are
+firmware assets (Apache 2.0), not bundled here. The clock's digits are drawn
+as rectangles after the shapes of the firmware's LECO font; no font data is
+copied.
 
 ## Data / service dependencies
 
-| Service | How it's used | License / terms |
-|---|---|---|
-| [Open-Meteo Weather API](https://open-meteo.com/en/licence) | `src/pkjs/index.js` fetches current weather + UV index | API data is CC BY 4.0. Free tier is **non-commercial use only** (up to 10,000 calls/day) with attribution required. |
-| [Open-Meteo Air Quality API](https://open-meteo.com/en/licence) | `src/pkjs/index.js` fetches US AQI | Same terms as above. |
+None. The phone sends only its location and the Pebble complications'
+readings; Daybreak fetches nothing from the Internet.
 
-Open-Meteo's CC BY 4.0 attribution: include "Weather data by
-[Open-Meteo.com](https://open-meteo.com/)" where people encounter the work.
-Today that's the README (the settings page deliberately carries no
-about/credits section). **If Nostalgic Commander ever ships to the Rebble store, put the
-attribution in the store listing description** — end users don't see the
-README.
+## Design
+
+The look follows [Halcyon](https://github.com/freakified/halcyon) by
+freakified (MIT): the 24-hour ring round the screen's edge with the sun on
+it, Halcyon's day and night colours as the ring's defaults, and a LECO clock
+with Gothic text. Only the design and the colour values are taken; no code or
+assets are copied.
 
 ## Compatibility conclusion
 
 All code dependencies are permissive (MIT / Apache 2.0), so this project is
 free to choose any license it wants, including a noncommercial one — there is
 no copyleft (GPL/AGPL) code anywhere in the tree that would force a particular
-outbound license. The Open-Meteo free tier being non-commercial-only actually
-*reinforces* a noncommercial project license: a commercial fork would violate
-the API terms as well.
+outbound license.
 
 This project is licensed under the
-[PolyForm Noncommercial License 1.0.0](../LICENSE.md) — see the README for the
-rationale.
+[PolyForm Noncommercial License 1.0.0](../LICENSE.md), like its upstreams.

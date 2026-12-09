@@ -225,7 +225,7 @@ static void health_handler(HealthEventType event, void* context) {
   // SignificantUpdate = the applib health cache was invalidated (day
   // rollover, subscribe); rare, load-bearing, never throttled. HeartRateUpdate
   // bypasses the throttle too: a posted reading is already fresh, and stale
-  // BPM is worse than a redraw (see ISSUES.md).
+  // BPM is worse than a redraw.
   if (event == HealthEventSignificantUpdate) {
     update_health_info();
     request_ui_redraw();

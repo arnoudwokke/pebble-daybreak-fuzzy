@@ -38,8 +38,7 @@ typedef enum {
 #define BATTERY_LOW_PCT 24
 #define BATTERY_CRIT_PCT 14
 
-// Goals are constants, not settings — the face has an opinion (AGENTS.md),
-// and every progress readout shares these.
+// Goals are constants, not settings (AGENTS.md: few settings).
 #define STEP_GOAL 10000
 #define SLEEP_GOAL_S (8 * 3600)
 #define ACTIVE_MINUTES_GOAL 30
