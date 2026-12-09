@@ -2,12 +2,12 @@
 
 // DOS skin for the Clay page, injected by index.js's customFn.
 // Colours are per-theme palettes of role-named custom properties, selected by
-// body[data-theme] (the SETTINGS_THEME value; Console is also the fallback).
+// body[data-theme] (the SETTINGS_THEME value; Ink is also the fallback).
 // Clay hides the <select> under an opacity-0 overlay and draws span.value
 // instead; browsers with customizable selects get the real, styled control.
 module.exports = [
   '@font-face{font-family:"Px437 IBM VGA";src:url(data:font/ttf;base64,$$FONT$$) format("truetype")}',
-  // Console
+  // Ink
   'body,body[data-theme="3"]{' +
       '--bg:#000000;--frame:#555555;--frame-ink:#FFFFFF;--heading:#AAAAAA;' +
       '--text:#AAAAAA;--hilite:#FFFFFF;--mark:#FFFF55;--muted:#AAAAAA;' +
@@ -15,13 +15,13 @@ module.exports = [
       '--cursor-bg:#000000;--cursor-ink:#FFFFFF;--button-bg:#FFFFFF;--danger-bg:#AA0000;' +
       '--danger-ink:#FFFFFF;--shadow:#555555;--bar-bg:#000000;--bar-hint:#AAAAAA;' +
       '--bar-key:#FFFFFF}',
-  // Turbo Vision
-  'body[data-theme="1"]{' +
-      '--bg:#AAAAAA;--frame:#555555;--frame-ink:#FFFFFF;--heading:#000000;' +
-      '--text:#000000;--hilite:#000000;--mark:#AA0000;--muted:#000000;' +
-      '--disabled:#555555;--dim:#555555;--control-bg:#00AA00;--control-ink:#000000;' +
-      '--cursor-bg:#000000;--cursor-ink:#FFFFFF;--button-bg:#FFFFFF;--danger-bg:#AA0000;' +
-      '--danger-ink:#FFFFFF;--shadow:#000000;--bar-bg:#000000;--bar-hint:#AAAAAA;' +
+  // Paper
+  'body[data-theme="7"]{' +
+      '--bg:#FFFFFF;--frame:#AAAAAA;--frame-ink:#000000;--heading:#000000;' +
+      '--text:#000000;--hilite:#000000;--mark:#AA0000;--muted:#555555;' +
+      '--disabled:#AAAAAA;--dim:#AAAAAA;--control-bg:#AAAAAA;--control-ink:#000000;' +
+      '--cursor-bg:#000000;--cursor-ink:#FFFFFF;--button-bg:#AAAAAA;--danger-bg:#AA0000;' +
+      '--danger-ink:#FFFFFF;--shadow:#AAAAAA;--bar-bg:#000000;--bar-hint:#AAAAAA;' +
       '--bar-key:#FFFFFF}',
   'html,body{margin:0;font:20px/1 "Px437 IBM VGA",monospace;-webkit-font-smoothing:none}',
   'body{background:var(--bg);color:var(--text)}', 'html,body{height:100%;overflow:hidden}',

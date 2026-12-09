@@ -3,27 +3,26 @@
 
 const WatchTheme* s_active_theme = NULL;
 
-// Grey on black, as DOS-era Turbo Vision drew a panel in shadow. Three grey
+// Ink: grey on black, as DOS-era Turbo Vision drew a panel in shadow. Three grey
 // tiers (55 chrome, AA titles, FF values) keep the hierarchy intact.
-const WatchTheme s_theme_console = {.center_bg = GColorBlack,
-                                    .frame = GColorDarkGray,
-                                    .text_primary = GColorWhite,
-                                    .text_secondary = GColorLightGray,
-                                    .mark = GColorIcterine,
-                                    .status_green = GColorScreaminGreen,
-                                    .status_yellow = GColorIcterine,
-                                    .status_red = GColorSunsetOrange};
+const WatchTheme s_theme_ink = {.center_bg = GColorBlack,
+                                .frame = GColorDarkGray,
+                                .text_primary = GColorWhite,
+                                .text_secondary = GColorLightGray,
+                                .mark = GColorIcterine,
+                                .status_green = GColorScreaminGreen,
+                                .status_yellow = GColorIcterine,
+                                .status_red = GColorSunsetOrange};
 
-// The Turbo Vision dialog box — text attribute 0x70, black on light grey, the
-// palette NC used for its own menus. On a light ground everything drawn as text
-// has to be a low-intensity color to stay legible, brown standing in as the
-// palette's dark yellow (CGA has none).
-// Turbo Vision highlighted hotkeys with 0x7E, yellow on grey — too faint to
-// read on a watch, so the mark takes the dark red instead.
-const WatchTheme s_theme_turbo = {.center_bg = GColorLightGray,
-                                  .frame = GColorDarkGray,
+// Paper: black on white, the frame a step lighter. On a light ground everything drawn
+// as text has to be a low-intensity color to stay legible, brown standing in as
+// the palette's dark yellow (CGA has none). The mark is the dark red. Titles in
+// Gothic 14 are thin, so they are black too; their size sets them apart from
+// the values.
+const WatchTheme s_theme_paper = {.center_bg = GColorWhite,
+                                  .frame = GColorLightGray,
                                   .text_primary = GColorBlack,
-                                  .text_secondary = GColorDarkGray,
+                                  .text_secondary = GColorBlack,
                                   .mark = GColorDarkCandyAppleRed,
                                   .status_green = GColorIslamicGreen,
                                   .status_yellow = GColorWindsorTan,
@@ -31,10 +30,10 @@ const WatchTheme s_theme_turbo = {.center_bg = GColorLightGray,
 
 const WatchTheme* determine_theme(int theme_setting) {
   switch (theme_setting) {
-    case THEME_SETTING_TURBO:
-      return &s_theme_turbo;
-    default:  // anything unrecognized, a stale 0 included, falls back to Console
-      return &s_theme_console;
+    case THEME_SETTING_PAPER:
+      return &s_theme_paper;
+    default:  // anything unrecognized, a stale 0 included, falls back to Ink
+      return &s_theme_ink;
   }
 }
 

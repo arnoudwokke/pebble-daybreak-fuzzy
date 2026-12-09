@@ -16,15 +16,15 @@ typedef struct {
 extern const WatchTheme* s_active_theme;
 
 // The themes keep to the canonical CGA/EGA 16.
-extern const WatchTheme s_theme_console;  // grey on black
-extern const WatchTheme s_theme_turbo;    // the Turbo Vision dialog box
+extern const WatchTheme s_theme_ink;    // grey on black
+extern const WatchTheme s_theme_paper;  // black on white
 
 // The theme setting's values, equal to the option values of the theme select in
-// src/pkjs/config.js. Anything else falls back to Console. 2 (Norton),
-// 4 (Navigator) and 6 (Amber) are retired.
+// src/pkjs/config.js. Anything else falls back to Ink. 1 (Turbo Vision),
+// 2 (Norton), 4 (Navigator), 5 (Phosphor) and 6 (Amber) are retired.
 enum {
-  THEME_SETTING_TURBO = 1,
-  THEME_SETTING_CONSOLE = 3,
+  THEME_SETTING_INK = 3,
+  THEME_SETTING_PAPER = 7,
 };
 const WatchTheme* determine_theme(int theme_setting);
 

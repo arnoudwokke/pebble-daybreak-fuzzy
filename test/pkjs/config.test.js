@@ -68,10 +68,10 @@ test('the slot curation sets are exactly the pinned ones', () => {
   }
 });
 
-test('the theme radiogroup offers Console and Turbo Vision, Console first and by default', () => {
+test('the theme radiogroup offers Ink and Paper, Ink first and by default', () => {
   const theme = findItem('SETTINGS_THEME');
-  assert.deepEqual(theme.options.map(o => String(o.value)), ['3', '1']);
-  assert.equal(theme.options[0].label, 'Console (black)');
+  assert.deepEqual(theme.options.map(o => String(o.value)), ['3', '7']);
+  assert.equal(theme.options[0].label, 'Ink (black)');
   assert.equal(String(theme.defaultValue), '3');
 });
 

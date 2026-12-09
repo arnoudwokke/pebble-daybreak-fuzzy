@@ -35,7 +35,7 @@ char s_time_text[8] = "";
 bool s_quick_view_active = false;
 
 // Settings — persisted under messaging.h's PERSIST_KEY_SETTINGS_*.
-int s_settings_theme = 3;        // 1 = Turbo Vision, 3 = Console (default)
+int s_settings_theme = 3;        // 3 = Ink (default), 7 = Paper
 int s_settings_night_theme = 0;  // 0 = off: the day theme all day
 int s_settings_date_format = 4;  // DateFormat: 0 = ISO, 1 = DOS, 2 = Text, 3 = Short, 4 = Day Mon
 int s_settings_short_date_format = 0;  // 0 = Month-Day, 1 = Day-Month

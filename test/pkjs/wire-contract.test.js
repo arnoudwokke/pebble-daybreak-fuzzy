@@ -162,13 +162,13 @@ test('the Clay label ↔ enum name join holds on both sides', () => {
 // THEME_SETTING_* enum below; which palette each id names stays hand-maintained.
 const EXPECTED_SETTINGS_OPTIONS = {
   SETTINGS_THEME: [
-    ['3', 'Console (black)'],
-    ['1', 'Turbo Vision (light grey)'],
+    ['3', 'Ink (black)'],
+    ['7', 'Paper (white)'],
   ],
   SETTINGS_NIGHT_THEME: [
     ['0', 'Off'],
-    ['3', 'Console (black)'],
-    ['1', 'Turbo Vision (light grey)'],
+    ['3', 'Ink (black)'],
+    ['7', 'Paper (white)'],
   ],
   SETTINGS_DATE_FORMAT: [
     ['4', '31 DEC'],
