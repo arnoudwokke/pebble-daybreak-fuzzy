@@ -67,20 +67,6 @@
           "name": "IMAGE_MENU_ICON",
           "file": "icon.png",
           "menuIcon": true
-        },
-        {
-          "type": "font",
-          "name": "FONT_VGA_16",
-          "file": "fonts/Px437_IBM_VGA_8x16.ttf",
-          "characterRegex": "[\\x20-\\x7E°░♥←↑→↓↖↗↘↙]",
-          "size": 16
-        },
-        {
-          "type": "font",
-          "name": "FONT_VGA_64",
-          "file": "fonts/Px437_IBM_VGA_8x16.ttf",
-          "characterRegex": "[0-9:]",
-          "size": 64
         }
       ]
     }

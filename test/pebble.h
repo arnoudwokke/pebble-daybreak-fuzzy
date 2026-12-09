@@ -57,6 +57,7 @@ typedef uint32_t GColor;
 #define GColorYellow 0xFC
 #define GColorLimerick 0xE8
 #define GColorDukeBlue 0xC2
+#define GColorVividCerulean 0xCB
 #define GColorOxfordBlue 0xC1
 #define GColorTiffanyBlue 0xCA
 #define GColorElectricBlue 0xDF
@@ -91,12 +92,12 @@ typedef void* ResHandle;
 typedef struct GTextAttributes GTextAttributes;
 typedef int32_t HealthValue;
 
+#define FONT_KEY_GOTHIC_14 "FONT_KEY_GOTHIC_14"
 #define FONT_KEY_GOTHIC_14_BOLD "FONT_KEY_GOTHIC_14_BOLD"
 #define FONT_KEY_GOTHIC_18_BOLD "FONT_KEY_GOTHIC_18_BOLD"
+#define FONT_KEY_GOTHIC_24_BOLD "FONT_KEY_GOTHIC_24_BOLD"
 #define FONT_KEY_ROBOTO_BOLD_SUBSET_49 "FONT_KEY_ROBOTO_BOLD_SUBSET_49"
 #define FONT_KEY_LECO_60_NUMBERS_AM_PM "font"
-#define RESOURCE_ID_FONT_VGA_16 1
-#define RESOURCE_ID_FONT_VGA_64 2
 
 typedef enum {
   APP_MSG_OK = 0,
@@ -287,8 +288,12 @@ Tuple* dict_find(const DictionaryIterator* iter, const uint32_t key);
 DictionaryResult dict_write_uint8(DictionaryIterator* iter, const uint32_t key,
                                   const uint8_t value);
 ResHandle resource_get_handle(uint32_t resource_id);
-GFont fonts_load_custom_font(ResHandle handle);
-void fonts_unload_custom_font(GFont font);
+GFont fonts_get_system_font(const char* font_key);
+// MOCK_TEXT_CHAR_W pixels a character, whatever the font.
+#define MOCK_TEXT_CHAR_W 7
+GSize graphics_text_layout_get_content_size(const char* text, GFont const font, const GRect box,
+                                            const GTextOverflowMode overflow_mode,
+                                            const GTextAlignment alignment);
 bool grect_equal(const GRect* const rect_a, const GRect* const rect_b);
 void graphics_context_set_fill_color(GContext* ctx, GColor color);
 void graphics_context_set_text_color(GContext* ctx, GColor color);
@@ -383,7 +388,7 @@ extern int mock_inbox_dropped_count;
 extern int mock_outbox_sent_count;
 extern int mock_outbox_failed_count;
 extern int mock_wordwrap_calls;
-#define MOCK_MAX_FILL_RECTS 128
+#define MOCK_MAX_FILL_RECTS 1024
 extern GRect mock_fill_rects[MOCK_MAX_FILL_RECTS];
 extern GColor mock_fill_rect_colors[MOCK_MAX_FILL_RECTS];
 extern int mock_fill_rect_count;

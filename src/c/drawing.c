@@ -1,153 +1,112 @@
 #include <pebble.h>
 #include "drawing.h"
-#include "data.h"
 #include "complication.h"
+#include "data.h"
+#include "digits.h"
+#include "layout.h"
+#include "ring.h"
 #include "status.h"
 #include "theme.h"
 
-// Borders as filled rects — graphics_draw_line is anti-aliased with round
-// caps, which softens the corners; fill rects stay pixel-sharp. Every border
-// is drawn inside the rect, so the frame stays within w x h. The top line
-// drops so the title centres on it; the verticals start there too, or they
-// would stick up past the corners. Draws the two verticals and the bottom in
-// the frame color; the caller draws its own top line.
-static void draw_frame_sides(GContext* ctx, GRect rect) {
-  int x = rect.origin.x;
-  int y = rect.origin.y;
-  int w = rect.size.w;
-  int h = rect.size.h;
-  int top = y + TITLE_BORDER_DROP;
-  int side_h = h - TITLE_BORDER_DROP;
+// Halcyon's sky, the same on every theme.
+#define SKY_DAY GColorVividCerulean
+#define SKY_NIGHT GColorDukeBlue
+#define SKY_DAWN GColorMelon
+#define SKY_DUSK GColorChromeYellow
 
-  graphics_context_set_fill_color(ctx, s_active_theme->frame);
-  graphics_fill_rect(ctx, GRect(x, top, WINDOW_BORDER_PX, side_h), 0, GCornerNone);
-  graphics_fill_rect(ctx, GRect(x + w - WINDOW_BORDER_PX, top, WINDOW_BORDER_PX, side_h), 0,
-                     GCornerNone);
-  graphics_fill_rect(ctx, GRect(x, y + h - WINDOW_BORDER_PX, w, WINDOW_BORDER_PX), 0, GCornerNone);
+// -------------------------------------------------------------------------
+// Text: system fonts, centred by measured width, a run at a time so a span
+// (a unit, a weekday) can take its own color.
+// -------------------------------------------------------------------------
+
+// A font with the height of one line of it, so an ellipsis cut never wraps.
+typedef struct {
+  const char* key;
+  int line_h;
+} Font;
+
+static const Font TITLE_FONT = {FONT_KEY_GOTHIC_14, 18};
+static const Font VALUE_FONT = {FONT_KEY_GOTHIC_18_BOLD, 22};
+static const Font DATE_FONT = {FONT_KEY_GOTHIC_24_BOLD, 30};
+
+typedef struct {
+  const char* text;
+  int len;
+  GColor color;
+} TextRun;
+
+static int run_width(const char* text, int len, const Font* font) {
+  char buf[64];
+  snprintf(buf, sizeof(buf), "%.*s", len, text);
+  return graphics_text_layout_get_content_size(buf, fonts_get_system_font(font->key),
+                                               GRect(0, 0, SCREEN_W, font->line_h),
+                                               GTextOverflowModeFill, GTextAlignmentLeft)
+      .w;
 }
 
-// The 16px title cell straddling the top line of the window whose origin row
-// is `y`.
-static GRect title_cell_rect(int x, int y, int w) {
-  return GRect(x, y - VGA16_CELL_H / 2, w, VGA16_CELL_H);
-}
-
-void draw_ascii_window(GContext* ctx, GRect rect, const char* title) {
-  int x = rect.origin.x;
-  int y = rect.origin.y;
-  int w = rect.size.w;
-  int top = y + TITLE_BORDER_DROP;
-
-  // A window title the user typed may be wider than this window holds.
-  char fitted[SLOT_LABEL_LEN];
-  snprintf(fitted, sizeof(fitted), "%s", title);
-  fit_to_cells(fitted, (w - 10 - 4) / VGA16_CHAR_W);  // the width clamp and padding below
-  title = fitted;
-
-  draw_frame_sides(ctx, rect);
-
-  // Top border (solid, with title gap)
-  int title_width = strlen(title) * VGA16_CHAR_W + 4;  // one cell per char + padding
-  if (title_width > w - 10) title_width = w - 10;
-
-  int x_mid = x + w / 2;
-  int gap_left = x_mid - title_width / 2 - 3;
-  int gap_right = x_mid + title_width / 2 + 3;
-
-  graphics_fill_rect(ctx, GRect(x, top, gap_left - x, WINDOW_BORDER_PX), 0, GCornerNone);
-  graphics_fill_rect(ctx, GRect(gap_right, top, x + w - gap_right, WINDOW_BORDER_PX), 0,
-                     GCornerNone);
-
-  // Title cell straddles the top border
-  graphics_context_set_text_color(ctx, s_active_theme->text_secondary);
-  graphics_draw_text(ctx, title, vga_font_16(), title_cell_rect(gap_left, y, gap_right - gap_left),
-                     GTextOverflowModeFill, GTextAlignmentCenter, NULL);
-}
-
-// The rect `cells` glyph cells wide, centred in the span [x, x + w) on the
-// shared value row of the window at `box_rect`.
-static GRect value_row_rect(GRect box_rect, int x, int w, int cells) {
-  return GRect(x + (w - cells * VGA16_CHAR_W) / 2, box_rect.origin.y + VALUE_ROW_DY,
-               cells * VGA16_CHAR_W, VALUE_ROW_H);
-}
-
-// Glyph cells in a UTF-8 string: the degree sign and arrows are several bytes
-// but one cell each.
-static int utf8_cells(const char* text) {
-  int cells = 0;
-  for (; *text; text++) {
-    if ((*text & 0xC0) != 0x80) cells++;
+// Draws the runs side by side, centred on `cx`. Text wider than `max_w` is
+// drawn whole in the first run's color, cut short with an ellipsis.
+static void draw_runs(GContext* ctx, const Font* font, int cx, int y, int max_w,
+                      const TextRun* runs, int count) {
+  GFont face = fonts_get_system_font(font->key);
+  int widths[3];
+  int total = 0;
+  for (int i = 0; i < count; i++) {
+    widths[i] = run_width(runs[i].text, runs[i].len, font);
+    total += widths[i];
   }
-  return cells;
+  if (total > max_w) {
+    char buf[64];
+    snprintf(buf, sizeof(buf), "%s", runs[0].text);
+    graphics_context_set_text_color(ctx, runs[0].color);
+    graphics_draw_text(ctx, buf, face, GRect(cx - max_w / 2, y, max_w, font->line_h),
+                       GTextOverflowModeTrailingEllipsis, GTextAlignmentCenter, NULL);
+    return;
+  }
+  int x = cx - total / 2;
+  for (int i = 0; i < count; i++) {
+    if (runs[i].len <= 0) continue;
+    char buf[64];
+    snprintf(buf, sizeof(buf), "%.*s", runs[i].len, runs[i].text);
+    graphics_context_set_text_color(ctx, runs[i].color);
+    graphics_draw_text(ctx, buf, face, GRect(x, y, widths[i] + 2, font->line_h),
+                       GTextOverflowModeFill, GTextAlignmentLeft, NULL);
+    x += widths[i];
+  }
 }
 
-// The centred rect a monospace value occupies inside its window: a whole number
-// of glyph cells wide, sitting on the shared value row.
-static GRect vga16_value_rect(GRect box_rect, const char* value) {
-  return value_row_rect(box_rect, box_rect.origin.x, box_rect.size.w, strlen(value));
-}
-
-// A status band spans the whole cell, the way a DOS list highlights a row,
-// inset so the fill never touches the frame. Because it is not tied to glyph
-// cells, the font's spacing column stops showing as slack on one side.
-static GRect status_band_rect(GRect box_rect) {
-  int inset = WINDOW_BORDER_PX + STATUS_BAND_PAD;
-  return GRect(box_rect.origin.x + inset,
-               box_rect.origin.y + VALUE_ROW_DY + (VALUE_ROW_H - VGA16_CELL_H) / 2,
-               box_rect.size.w - 2 * inset, VGA16_CELL_H);
-}
-
-// -------------------------------------------------------------------------
-// The value row: the primitives every complication reads its pixels through.
-//   layout   vga16_value_rect / status_band_rect — where a value sits
-//   runs     draw_run / draw_accented_value / draw_shade_run — one color, or
-//            one span picked out, or a multi-byte glyph repeated
-//   idioms   draw_shortkey_complication / draw_plain_complication — quiet
-//            readings, hint or none; draw_status_field / draw_banded_value —
-//            a severity band behind the text
-// The bespoke painters below compose these; the registry's draw field
-// in complication.c pick among them. canvas_update_proc() paints frames,
-// captions, then values; request_ui_redraw() at the bottom is the change
-// gate.
-// -------------------------------------------------------------------------
-
-// Draws `len` characters of `text` starting `cell` glyph cells into `row`.
-static void draw_run(GContext* ctx, GRect row, int cell, const char* text, int len, GColor color) {
-  if (len <= 0) return;
-
-  char buf[32];
-  if (len > (int)sizeof(buf) - 1) len = sizeof(buf) - 1;
-  memcpy(buf, text, len);
-  buf[len] = '\0';
-
-  graphics_context_set_text_color(ctx, color);
-  graphics_draw_text(
-      ctx, buf, vga_font_16(),
-      GRect(row.origin.x + cell * VGA16_CHAR_W, row.origin.y, len * VGA16_CHAR_W, row.size.h),
-      GTextOverflowModeFill, GTextAlignmentLeft, NULL);
-}
-
-// Draws a value with one run picked out in `accent` and the rest in `base`.
-// Monospace, so splitting it is pure cell arithmetic and each run lands back
-// on its own glyph column. `at < 0` accents nothing.
-static void draw_accented_value(GContext* ctx, GRect row, const char* text, int at, int len,
-                                GColor base, GColor accent) {
+// `text` with the `len` characters from `at` picked out in `accent`; `at < 0`
+// picks out nothing.
+static void draw_accented(GContext* ctx, const Font* font, int cx, int y, int max_w,
+                          const char* text, int at, int len, GColor base, GColor accent) {
   int total = strlen(text);
   if (at < 0 || at >= total || len <= 0) {
-    draw_run(ctx, row, 0, text, total, base);
+    TextRun run = {text, total, base};
+    draw_runs(ctx, font, cx, y, max_w, &run, 1);
     return;
   }
   if (at + len > total) len = total - at;
-
-  draw_run(ctx, row, 0, text, at, base);
-  draw_run(ctx, row, at, text + at, len, accent);
-  draw_run(ctx, row, at + len, text + at + len, total - at - len, base);
+  TextRun runs[3] = {
+      {text, at, base}, {text + at, len, accent}, {text + at + len, total - at - len, base}};
+  draw_runs(ctx, font, cx, y, max_w, runs, 3);
 }
 
-// The trailing unit run of a reading — C/F, mm, mph, k, the final m of
-// "7h 30m". NC menus dress a word's shortkey letter; "%" is a symbol, not a
-// letter, so percent chips stay plain. Ends in a digit or bracket → no hint,
-// sentinels like "--" included.
+static int box_cx(GRect box) {
+  return box.origin.x + box.size.w / 2;
+}
+
+// A window's value, centred under its title.
+static void draw_value(GContext* ctx, GRect box, const char* text, int at, int len, GColor base) {
+  draw_accented(ctx, &VALUE_FONT, box_cx(box), box.origin.y + WINDOW_VALUE_DY, box.size.w, text, at,
+                len, base, s_active_theme->mark);
+}
+
+// -------------------------------------------------------------------------
+// Value painters, bound per source in complication.c's registry.
+// -------------------------------------------------------------------------
+
+// The trailing unit of a reading (k, m, the final m of "7h 30m") takes the
+// accent. Ends in a digit or bracket → none, sentinels like "--" included.
 static bool trailing_unit_span(const char* text, int* at, int* len) {
   int total = strlen(text);
   int i = total;
@@ -162,114 +121,62 @@ static bool trailing_unit_span(const char* text, int* at, int* len) {
   return true;
 }
 
-// Plain rails: chips with no band of their own. The value's color still
-// shifts with get_source_color (cold temp blues, a hot high reddens), and
-// the trailing unit carries its shortkey accent.
-void draw_shortkey_complication(GContext* ctx, GRect box_rect, ComplicationDataSource source) {
+// A reading in its status color when it wants attention — then all of it —
+// and otherwise plain with its unit picked out.
+void draw_value_complication(GContext* ctx, GRect box_rect, ComplicationDataSource source) {
   char buf[32];
   get_source_data(source, buf, sizeof(buf), NULL);
   int at = 0, len = 0;
-  bool has_unit = trailing_unit_span(buf, &at, &len);
-  draw_accented_value(ctx, vga16_value_rect(box_rect, buf), buf, has_unit ? at : -1, len,
-                      get_source_color(source), s_active_theme->mark);
+  bool accent = !source_needs_attention(source) && trailing_unit_span(buf, &at, &len);
+  draw_value(ctx, box_rect, buf, accent ? at : -1, len, get_source_color(source));
 }
 
-// A plain single-run value: no unit hint to find (the checkbox brackets are
-// not letters, the day number is digits) or none wanted (a lone condition
-// word would hint its whole self). Color still follows get_source_color.
 void draw_plain_complication(GContext* ctx, GRect box_rect, ComplicationDataSource source) {
   char buf[32];
   get_source_data(source, buf, sizeof(buf), NULL);
-  draw_run(ctx, vga16_value_rect(box_rect, buf), 0, buf, strlen(buf), get_source_color(source));
+  draw_value(ctx, box_rect, buf, -1, 0, get_source_color(source));
 }
 
-void fit_to_cells(char* text, int cells) {
-  int count = 0;
-  int i = 0;
-  for (; text[i]; i++) {
-    if ((text[i] & 0xC0) == 0x80) continue;
-    if (count == cells) break;
-    count++;
-  }
-  while (i > 0 && text[i - 1] == ' ') i--;
-  text[i] = '\0';
+// BT and QT as squares: filled while the phone is connected (in the value
+// color) or Quiet Time is on (in the accent), hollow otherwise.
+void draw_status_square_complication(GContext* ctx, GRect box_rect, ComplicationDataSource source) {
+  bool on = source == DATA_SOURCE_QUIET_TIME ? s_quiet_time_active : s_connected;
+  GColor fill = !on                                ? s_active_theme->center_bg
+                : source == DATA_SOURCE_QUIET_TIME ? s_active_theme->mark
+                                                   : s_active_theme->text_primary;
+  GRect square = GRect(box_cx(box_rect) - STATUS_SQUARE / 2, box_rect.origin.y + STATUS_SQUARE_DY,
+                       STATUS_SQUARE, STATUS_SQUARE);
+  graphics_context_set_fill_color(ctx, s_active_theme->frame);
+  graphics_fill_rect(ctx, square, 0, GCornerNone);
+  graphics_context_set_fill_color(ctx, fill);
+  graphics_fill_rect(
+      ctx, GRect(square.origin.x + 2, square.origin.y + 2, STATUS_SQUARE - 4, STATUS_SQUARE - 4), 0,
+      GCornerNone);
 }
 
-// A date with its weekday picked out. Shared by the DATE window and the
-// year-less slot complication, which order their weekday the same way.
-static void draw_date_value(GContext* ctx, GRect box_rect, const char* text, int at) {
-  if (!text[0]) return;
-
-  draw_accented_value(ctx, vga16_value_rect(box_rect, text), text, at, DOW_LEN,
-                      s_active_theme->text_primary, s_active_theme->mark);
+void draw_beats_complication(GContext* ctx, GRect box_rect, ComplicationDataSource source) {
+  char buf[8];
+  get_source_data(source, buf, sizeof(buf), NULL);
+  draw_value(ctx, box_rect, buf, 0, 1, s_active_theme->text_primary);
 }
 
-static void draw_date_text(GContext* ctx, GRect box_rect, const char* text) {
-  draw_date_value(ctx, box_rect, text, date_dow_offset(s_settings_dow_position, text));
-}
-
-void draw_full_date_complication(GContext* ctx, GRect box_rect, ComplicationDataSource source) {
+void draw_short_date_complication(GContext* ctx, GRect box_rect, ComplicationDataSource source) {
   (void)source;  // bound to one source; see the registry row
-  draw_date_text(ctx, box_rect, s_date_display);
-}
-
-// CP437 light shade, as UTF-8. FONT_VGA_16's characterRegex admits it plus
-// U+2665 BLACK HEART SUIT (the heart rate window's chrome); the 64pt clock
-// draws neither.
-#define BAR_TRACK "\xE2\x96\x91"  // U+2591 LIGHT SHADE
-#define BAR_VALUE_CELLS 4         // three digits plus '%'
-
-// Repeats a shade glyph across `cells`. Byte length is not cell count here, so
-// this cannot go through draw_run — the caller states the cell span instead.
-static void draw_shade_run(GContext* ctx, GRect row, int cell, int cells, const char* glyph,
-                           GColor color) {
-  if (cells <= 0) return;
-
-  char buf[3 * 32 + 1];
-  int n = 0;
-  for (int i = 0; i < cells && n + 3 < (int)sizeof(buf); i++, n += 3) {
-    memcpy(buf + n, glyph, 3);
+  const char* text = s_short_date_display;
+  char bare[sizeof(s_short_date_display)];
+  // A window too narrow for the weekday too keeps the date.
+  if (run_width(text, strlen(text), &VALUE_FONT) > box_rect.size.w) {
+    date_strip_dow(s_settings_dow_position, text, bare, sizeof(bare));
+    draw_value(ctx, box_rect, bare, -1, 0, s_active_theme->text_primary);
+    return;
   }
-  buf[n] = '\0';
-
-  graphics_context_set_text_color(ctx, color);
-  graphics_draw_text(
-      ctx, buf, vga_font_16(),
-      GRect(row.origin.x + cell * VGA16_CHAR_W, row.origin.y, cells * VGA16_CHAR_W, row.size.h),
-      GTextOverflowModeFill, GTextAlignmentLeft, NULL);
+  draw_value(ctx, box_rect, text, date_dow_offset(s_settings_dow_position, text), DOW_LEN,
+             s_active_theme->text_primary);
 }
 
-// A DOS progress bar: full blocks for the filled part, light shade for the
-// track, and `value` right-aligned in the last `value_cells` after it. Keeping
-// the reading outside the bar means nothing has to stay legible on top of a
-// fill.
-static void draw_bar(GContext* ctx, GRect box_rect, int fill_percent, const char* value,
-                     int value_cells, GColor fill) {
-  GRect band = status_band_rect(box_rect);
-  int cells = band.size.w / VGA16_CHAR_W;
-  int bar_cells = cells - value_cells - 1;  // one cell of gap before the value
-  if (bar_cells < 1) return;
-
-  int filled = (fill_percent * bar_cells) / 100;
-
-  GRect row = value_row_rect(box_rect, band.origin.x, band.size.w, cells);
-
-  // The fill is a solid block: one rect, not a glyph run. The track stays
-  // glyphs — ░ is a dither pattern, not a color.
-  if (filled > 0) {
-    graphics_context_set_fill_color(ctx, fill);
-    graphics_fill_rect(ctx, GRect(row.origin.x, band.origin.y, filled * VGA16_CHAR_W, VGA16_CELL_H),
-                       0, GCornerNone);
-  }
-  draw_shade_run(ctx, row, filled, bar_cells - filled, BAR_TRACK, s_active_theme->frame);
-  draw_run(ctx, row, cells - utf8_cells(value), value, strlen(value), s_active_theme->text_primary);
-}
-
-#define PLUGIN_BAR_MIN_CELLS 8
-
-// The span of a reading's own unit that takes the shortkey accent: the whole
-// unit, where the text ends with it ("18days", "5°C", "12km/h"). A unit without
-// a letter ("%") stays plain, as on the built-in windows.
+// The span of a reading's own unit that takes the accent: the whole unit,
+// where the text ends with it ("18days", "5°C", "12km/h"). A unit without a
+// letter ("%") stays plain, as on the built-in windows.
 static bool plugin_unit_span(const char* text, const char* unit, int* at, int* len) {
   int text_len = strlen(text);
   int unit_len = strlen(unit);
@@ -286,134 +193,189 @@ static bool plugin_unit_span(const char* text, const char* unit, int* at, int* l
   return false;
 }
 
-// Text from a plugin, fitted to this window's width and centred by glyph
-// cells (a degree sign is two bytes but one cell). A reading with a range
-// draws as a bar where there is room for one beside the text.
 void draw_plugin_complication(GContext* ctx, GRect box_rect, ComplicationDataSource source) {
   char buf[PLUGIN_TEXT_LEN];
-  int fill = -1;
-  get_source_data(source, buf, sizeof(buf), &fill);
-  fit_to_cells(buf, (box_rect.size.w - 2 * WINDOW_BORDER_PX) / VGA16_CHAR_W);
-  int text_cells = utf8_cells(buf);
-  int value_cells = text_cells > BAR_VALUE_CELLS ? text_cells : BAR_VALUE_CELLS;
-  int bar_cells = status_band_rect(box_rect).size.w / VGA16_CHAR_W - value_cells - 1;
-  if (fill >= 0 && bar_cells >= PLUGIN_BAR_MIN_CELLS) {
-    draw_bar(ctx, box_rect, fill, buf, value_cells, s_active_theme->text_primary);
-    return;
-  }
-  GRect row = value_row_rect(box_rect, box_rect.origin.x, box_rect.size.w, text_cells);
-  GColor base = get_source_color(source);
+  get_source_data(source, buf, sizeof(buf), NULL);
   int at = 0, len = 0;
-  if (plugin_unit_span(buf, s_plugin[source - DATA_SOURCE_PLUGIN_1].unit, &at, &len)) {
-    char lead[PLUGIN_TEXT_LEN];
-    snprintf(lead, sizeof(lead), "%.*s", at, buf);
-    draw_run(ctx, row, 0, buf, at, base);
-    draw_run(ctx, row, utf8_cells(lead), buf + at, len, s_active_theme->mark);
-    return;
+  bool accent = plugin_unit_span(buf, s_plugin[source - DATA_SOURCE_PLUGIN_1].unit, &at, &len);
+  draw_value(ctx, box_rect, buf, accent ? at : -1, len, get_source_color(source));
+}
+
+// -------------------------------------------------------------------------
+// The ring: day and night by the sun's times, sunrise and sunset markers,
+// and the sun.
+// -------------------------------------------------------------------------
+
+// Seconds into the local day.
+static int local_seconds(time_t utc) {
+  return (int)(((utc - time_start_of_today()) % 86400 + 86400) % 86400);
+}
+
+typedef struct {
+  SunDayKind kind;
+  int rise;  // local seconds; for SUN_RISES_AND_SETS
+  int set;
+} Daylight;
+
+static Daylight todays_daylight(void) {
+  Daylight d = {.kind = s_sun_times.kind};
+  if (d.kind == SUN_RISES_AND_SETS) {
+    d.rise = local_seconds(s_sun_times.rise);
+    d.set = local_seconds(s_sun_times.set);
   }
-  draw_run(ctx, row, 0, buf, strlen(buf), base);
+  return d;
 }
 
-void draw_short_date_complication(GContext* ctx, GRect box_rect, ComplicationDataSource source) {
-  (void)source;  // bound to one source; see the registry row
-  // The narrow bottom slots can't hold the weekday too; the date is the part
-  // worth keeping.
-  if (utf8_cells(s_short_date_display) * VGA16_CHAR_W > box_rect.size.w - 2 * WINDOW_BORDER_PX) {
-    char bare[sizeof(s_short_date_display)];
-    date_strip_dow(s_settings_dow_position, s_short_date_display, bare, sizeof(bare));
-    draw_date_value(ctx, box_rect, bare, -1);
-    return;
+// Without a location the sky is night.
+static bool is_day(const Daylight* d, int seconds) {
+  if (d->kind == SUN_ALWAYS_UP) return true;
+  if (d->kind != SUN_RISES_AND_SETS) return false;
+  if (d->rise < d->set) return seconds > d->rise && seconds < d->set;
+  return seconds > d->rise || seconds < d->set;
+}
+
+static void fill(GContext* ctx, GRect rect, GColor color) {
+  graphics_context_set_fill_color(ctx, color);
+  graphics_fill_rect(ctx, rect, 0, GCornerNone);
+}
+
+// One row of ring pixels from x0 to x1 (exclusive), a rect per run of sky.
+static void draw_ring_row(GContext* ctx, const Daylight* d, int y, int x0, int x1) {
+  int start = x0;
+  bool day = is_day(d, ring_pixel_seconds(x0, y));
+  for (int x = x0 + 1; x <= x1; x++) {
+    bool here = x < x1 && is_day(d, ring_pixel_seconds(x, y));
+    if (x < x1 && here == day) continue;
+    fill(ctx, GRect(start, y, x - start, 1), day ? SKY_DAY : SKY_NIGHT);
+    start = x;
+    day = here;
   }
-  draw_date_text(ctx, box_rect, s_short_date_display);
 }
 
-// One field of the band: `w` pixels from `x`, filled when there is a reading,
-// with the value centred inside it so the fill never sits lopsided around the
-// text. The `--` sentinel draws plain rather than as a band of whatever "no
-// data" happens to color as.
-static void draw_status_field(GContext* ctx, GRect box_rect, int x, int w, const char* text,
-                              bool banded, GColor band) {
-  int len = strlen(text);
-  GRect row = value_row_rect(box_rect, x, w, len);
-
-  if (banded) {
-    GRect fill = status_band_rect(box_rect);
-    fill.origin.x = x;
-    fill.size.w = w;
-    graphics_context_set_fill_color(ctx, band);
-    graphics_fill_rect(ctx, fill, 0, GCornerNone);
+// The marker's colour, with the frame's color on its two sides along the
+// ring. The screen's edge closes the outer side; the inner one is the panel's
+// frame line, drawn on along the marker so a marker reaching into a corner
+// stays closed where the frame stops.
+static void draw_marker(GContext* ctx, int seconds, GColor color) {
+  GRect m = ring_marker_rect(seconds / 60);
+  GColor edge = s_active_theme->frame;
+  fill(ctx, m, edge);
+  if (m.size.w < m.size.h) {
+    fill(ctx, GRect(m.origin.x, m.origin.y + 2, m.size.w, m.size.h - 4), color);
+    int x = m.origin.x == 0 ? RING_W : RING_SCREEN_W - RING_W - PANEL_FRAME_PX;
+    fill(ctx, GRect(x, m.origin.y, PANEL_FRAME_PX, m.size.h), edge);
+  } else {
+    fill(ctx, GRect(m.origin.x + 2, m.origin.y, m.size.w - 4, m.size.h), color);
+    int y = m.origin.y == 0 ? RING_W : RING_SCREEN_H - RING_W - PANEL_FRAME_PX;
+    fill(ctx, GRect(m.origin.x, y, m.size.w, PANEL_FRAME_PX), edge);
   }
-  draw_run(ctx, row, 0, text, len,
-           banded ? s_active_theme->status_ink : s_active_theme->text_primary);
 }
 
-// A lone reading fills the whole band. Centring in the band is the same as
-// centring in the box, since the band is itself centred.
-static void draw_banded_value(GContext* ctx, GRect box_rect, const char* text, bool banded,
-                              GColor band) {
-  // Quiet on the ground: the trailing unit keeps its shortkey accent. On a
-  // band everything is ink — a mark run on its own fill is mud.
-  int at = 0, len = 0;
-  if (!banded && trailing_unit_span(text, &at, &len)) {
-    draw_accented_value(ctx, vga16_value_rect(box_rect, text), text, at, len,
-                        s_active_theme->text_primary, s_active_theme->mark);
-    return;
+// The sun's 10px disc, row by row: its outer and inner spans, as the mockups'
+// ellipse draws them.
+static const int8_t s_sun_outer[10] = {3, 2, 1, 0, 0, 0, 0, 1, 2, 3};
+static const int8_t s_sun_inner[10] = {5, 3, 2, 1, 1, 1, 1, 2, 3, 5};
+
+static void draw_sun(GContext* ctx, const Daylight* d, int seconds) {
+  GRect box = ring_sun_rect(seconds / 60);
+  GColor body = is_day(d, seconds) ? GColorYellow : GColorWhite;
+  for (int row = 0; row < 10; row++) {
+    int outer = s_sun_outer[row];
+    int inner = s_sun_inner[row];
+    int y = box.origin.y + row;
+    fill(ctx, GRect(box.origin.x + outer, y, 10 - 2 * outer, 1), GColorBlack);
+    if (inner < 5) fill(ctx, GRect(box.origin.x + inner, y, 10 - 2 * inner, 1), body);
   }
-  GRect b = status_band_rect(box_rect);
-  draw_status_field(ctx, box_rect, b.origin.x, b.size.w, text, banded, band);
 }
 
-void draw_heart_rate_complication(GContext* ctx, GRect box_rect, ComplicationDataSource source) {
-  (void)source;  // bound to one source; see the registry row
-  char buf[8];
-  get_source_data(DATA_SOURCE_HEART_RATE, buf, sizeof(buf), NULL);
-  if (s_heart_rate <= 0) {
-    // No reading: plain dashed value, no heart — the icon only decorates a
-    // live number.
-    draw_run(ctx, vga16_value_rect(box_rect, buf), 0, buf, strlen(buf),
-             get_source_color(DATA_SOURCE_HEART_RATE));
-    return;
+static void draw_ring(GContext* ctx) {
+  Daylight d = todays_daylight();
+  for (int y = 0; y < RING_SCREEN_H; y++) {
+    if (y < RING_W || y >= RING_SCREEN_H - RING_W) {
+      draw_ring_row(ctx, &d, y, 0, RING_SCREEN_W);
+    } else {
+      draw_ring_row(ctx, &d, y, 0, RING_W);
+      draw_ring_row(ctx, &d, y, RING_SCREEN_W - RING_W, RING_SCREEN_W);
+    }
   }
-  // A mark heart cell fused to the right of the digits — the accent rides
-  // the tail like the units do; only words lead. The heart is multi-byte,
-  // so — like the bar's shade runs — it takes an explicit one-cell span
-  // instead of draw_run.
-  int cells = (int)strlen(buf) + 1;
-  GRect row = value_row_rect(box_rect, box_rect.origin.x, box_rect.size.w, cells);
-  draw_run(ctx, row, 0, buf, strlen(buf), get_source_color(DATA_SOURCE_HEART_RATE));
-  graphics_context_set_text_color(ctx, s_active_theme->mark);
-  graphics_draw_text(
-      ctx, "\xE2\x99\xA5" /* U+2665 BLACK HEART SUIT */, vga_font_16(),
-      GRect(row.origin.x + (int)strlen(buf) * VGA16_CHAR_W, row.origin.y, VGA16_CHAR_W, row.size.h),
-      GTextOverflowModeFill, GTextAlignmentLeft, NULL);
+  if (d.kind == SUN_RISES_AND_SETS) {
+    draw_marker(ctx, d.rise, SKY_DAWN);
+    draw_marker(ctx, d.set, SKY_DUSK);
+  }
+  draw_sun(ctx, &d, local_seconds(time(NULL)));
 }
 
-void draw_beats_complication(GContext* ctx, GRect box_rect, ComplicationDataSource source) {
-  (void)source;  // bound to one source; see the registry row
-  char buf[8];
-  get_source_data(DATA_SOURCE_BEATS, buf, sizeof(buf), NULL);
+// -------------------------------------------------------------------------
+// The panel: frame, hour ticks, windows, clock and date.
+// -------------------------------------------------------------------------
 
-  // "@" prefix in DOS yellow, beat count in primary text
-  draw_accented_value(ctx, vga16_value_rect(box_rect, buf), buf, 0, 1, s_active_theme->text_primary,
-                      s_active_theme->mark);
+#define IN_X0 (RING_W + PANEL_FRAME_PX)
+#define IN_Y0 (RING_W + PANEL_FRAME_PX)
+#define IN_X1 (RING_SCREEN_W - RING_W - PANEL_FRAME_PX)
+#define IN_Y1 (RING_SCREEN_H - RING_W - PANEL_FRAME_PX)
+
+static void draw_frame(GContext* ctx) {
+  GRect p = PANEL_RECT;
+  GColor c = s_active_theme->frame;
+  fill(ctx, GRect(p.origin.x, p.origin.y, p.size.w, PANEL_FRAME_PX), c);
+  fill(ctx, GRect(p.origin.x, p.origin.y + p.size.h - PANEL_FRAME_PX, p.size.w, PANEL_FRAME_PX), c);
+  fill(ctx, GRect(p.origin.x, p.origin.y, PANEL_FRAME_PX, p.size.h), c);
+  fill(ctx, GRect(p.origin.x + p.size.w - PANEL_FRAME_PX, p.origin.y, PANEL_FRAME_PX, p.size.h), c);
 }
 
-void draw_battery_complication(GContext* ctx, GRect box_rect, ComplicationDataSource source) {
-  (void)source;  // bound to one source; see the registry row
-  char buf[8];
-  get_source_data(DATA_SOURCE_BATTERY, buf, sizeof(buf), NULL);
-
-  // A healthy charge just shows the ground. Below that — or whenever the
-  // charger is in — it wears exactly the color the bar paints, so the two can
-  // never disagree about the same reading.
-  draw_banded_value(ctx, box_rect, buf, source_needs_attention(DATA_SOURCE_BATTERY),
-                    get_source_color(DATA_SOURCE_BATTERY));
+// Hours point into the panel: 4px, and 7px in the title color for 0, 6, 12
+// and 18. 3, 9, 15 and 21 are diagonals in the corners, three pixels a row.
+static void draw_ticks(GContext* ctx) {
+  for (int k = 0; k < 5; k++) {
+    bool major = k == 2;
+    int n = major ? 7 : 4;
+    GColor c = major ? s_active_theme->text_secondary : s_active_theme->frame;
+    int x = RING_X_TICKS[k];
+    int y = RING_Y_TICKS[k];
+    fill(ctx, GRect(x, IN_Y0, 2, n), c);
+    fill(ctx, GRect(x, IN_Y1 - n, 2, n), c);
+    fill(ctx, GRect(IN_X0, y, n, 2), c);
+    fill(ctx, GRect(IN_X1 - n, y, n, 2), c);
+  }
+  const struct {
+    int x, y, dx, dy;
+  } corners[] = {{IN_X0, IN_Y0, 1, 1},
+                 {IN_X1 - 1, IN_Y0, -1, 1},
+                 {IN_X1 - 1, IN_Y1 - 1, -1, -1},
+                 {IN_X0, IN_Y1 - 1, 1, -1}};
+  for (unsigned c = 0; c < 4; c++) {
+    for (int j = 0; j < 5; j++) {
+      int from = j > 0 ? j - 1 : 0;
+      int w = j + 2 - from;
+      int x = corners[c].dx > 0 ? corners[c].x + from : corners[c].x - (j + 1);
+      fill(ctx, GRect(x, corners[c].y + corners[c].dy * j, w, 1), s_active_theme->frame);
+    }
+  }
 }
 
-// The bottom slot row is what Timeline Quick View covers; while it is up
-// these slots simply stop drawing — honest occlusion, no reflow.
+// Timeline Quick View covers the bottom row; while it is up those windows
+// simply stop drawing.
 static bool quick_view_covers_slot(int index) {
   return index >= SLOT_IDX_BOTTOM_LEFT && index <= SLOT_IDX_BOTTOM_RIGHT;
+}
+
+static void draw_window(GContext* ctx, int index) {
+  ComplicationSlot* slot = &s_complication_slots[index];
+  if (slot->source == DATA_SOURCE_EMPTY) return;
+  const ComplicationSpec* spec = complication_spec(slot->source);
+  GRect box = slot->box_rect;
+  const char* title = get_slot_label(index);
+  draw_accented(ctx, &TITLE_FONT, box_cx(box), box.origin.y, box.size.w, title, -1, 0,
+                s_active_theme->text_secondary, s_active_theme->text_secondary);
+  if (spec && spec->draw) spec->draw(ctx, box, slot->source);
+}
+
+static void draw_clock_and_date(GContext* ctx) {
+  graphics_context_set_fill_color(ctx, s_active_theme->text_primary);
+  digits_draw(ctx, GPoint(FACE_CENTER_X - digits_width(s_time_text) / 2, CLOCK_INK_Y), s_time_text);
+  draw_accented(ctx, &DATE_FONT, FACE_CENTER_X, DATE_Y, PANEL_RECT.size.w - 2 * PANEL_FRAME_PX,
+                s_date_display, date_dow_offset(s_settings_dow_position, s_date_display), DOW_LEN,
+                s_active_theme->text_primary, s_active_theme->mark);
 }
 
 void canvas_deinit(void) {
@@ -425,24 +387,14 @@ void canvas_update_proc(Layer* layer, GContext* ctx) {
   // window->background_color on every render pass (PebbleOS
   // window_do_layer_update_proc), and apply_theme() keeps it at center_bg.
   (void)layer;
-
-  // TIME is fixed; the centre row is the sixth slot, so the loop below draws
-  // its frame and title from whatever source it holds.
-  draw_ascii_window(ctx, TIME_WINDOW_RECT, "TIME");
-  graphics_context_set_text_color(ctx, s_active_theme->text_primary);
-  graphics_draw_text(ctx, s_time_text, vga_font_64(), CLOCK_RECT, GTextOverflowModeFill,
-                     GTextAlignmentCenter, NULL);
-
-  // Draw parameterized ASCII windows
+  draw_ring(ctx);
+  draw_frame(ctx);
+  draw_ticks(ctx);
   for (int i = 0; i < NUM_SLOTS; i++) {
-    ComplicationSlot* slot = &s_complication_slots[i];
     if (s_quick_view_active && quick_view_covers_slot(i)) continue;
-    if (slot->source != DATA_SOURCE_EMPTY) {
-      const ComplicationSpec* spec = complication_spec(slot->source);
-      draw_ascii_window(ctx, slot->box_rect, get_slot_label(i));
-      if (spec && spec->draw) spec->draw(ctx, slot->box_rect, slot->source);
-    }
+    draw_window(ctx, i);
   }
+  draw_clock_and_date(ctx);
 }
 
 // The output-purity contract: every drawn pixel derives from these fields;
@@ -454,23 +406,30 @@ typedef struct {
   char label[NUM_SLOTS][SLOT_LABEL_LEN];
   char text[NUM_SLOTS][40];
   int percent[NUM_SLOTS];
-  // Charging flips the battery band without touching its text or fill ratio;
-  // per battery slot so the gate hears charge-state changes on their own.
+  // Charging turns the battery green without touching its text; per battery
+  // slot so the gate hears charge-state changes on their own.
   bool battery_charging[NUM_SLOTS];
+  // The BT and QT squares fill without any text changing.
+  bool connected;
+  bool quiet_time_active;
   // Obstruction is display state: the bottom row vanishing must pass the
   // memcmp gate even when no string or fill changed.
   bool quick_view_active;
   // The clock is drawn on the canvas: the minute turning is display state.
+  // It also moves the sun.
   char time_text[sizeof(s_time_text)];
+  char date_text[sizeof(s_date_display)];
+  // The ring's day and its markers.
+  SunTimes sun_times;
 } UiSnapshot;
 
 // What the last scheduled render will draw. Compared whole; build_snapshot
 // memsets first so padding and string slack can't poison the memcmp.
 static UiSnapshot s_shown_ui;
 
-// Everything on screen is derived from slot contents and the theme: values
-// and bar fills come out of get_source_data's text and percent, bands and
-// accents out of theme colors and the thresholds it reads. A change nothing
+// Everything on screen is derived from slot contents, the clock, the sun and
+// the theme: values come out of get_source_data's text, colors and accents
+// out of theme colors and the thresholds it reads. A change nothing
 // displays (e.g. battery with no battery slot) never shows up here — which
 // is exactly the gate.
 static void build_snapshot(UiSnapshot* s) {
@@ -478,11 +437,14 @@ static void build_snapshot(UiSnapshot* s) {
   s->theme = s_active_theme;
   s->quick_view_active = s_quick_view_active;
   memcpy(s->time_text, s_time_text, sizeof(s->time_text));
+  memcpy(s->date_text, s_date_display, sizeof(s->date_text));
+  memcpy(&s->sun_times, &s_sun_times, sizeof(s->sun_times));
+  s->connected = s_connected;
+  s->quiet_time_active = s_quiet_time_active;
   for (int i = 0; i < NUM_SLOTS; i++) {
     ComplicationSlot* slot = &s_complication_slots[i];
-    // The label and frame follow the configured source; the value follows
-    // whatever the drawer actually reads (for the bars, through the
-    // registry's .backs chain to the plain counterpart).
+    // The title follows the configured source; the value follows whatever the
+    // drawer actually reads, through the registry's .backs chain.
     s->source[i] = slot->source;
     strncpy(s->label[i], get_slot_label(i), sizeof(s->label[i]) - 1);
     get_source_data(slot->source, s->text[i], sizeof(s->text[i]), &s->percent[i]);

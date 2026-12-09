@@ -128,7 +128,6 @@ const EXPECTED_SOURCE_LABELS = [
   ['DATA_SOURCE_SLEEP', 'Sleep'],
   ['DATA_SOURCE_HEART_RATE', 'Heart rate'],
   ['DATA_SOURCE_ACTIVE_MINUTES', 'Active minutes'],
-  ['DATA_SOURCE_FULL_DATE', 'Date'],
   ['DATA_SOURCE_BLUETOOTH', 'Bluetooth status'],
   ['DATA_SOURCE_QUIET_TIME', 'Quiet time'],
   ['DATA_SOURCE_WEEK_NUMBER', 'Week number'],
@@ -172,6 +171,7 @@ const EXPECTED_SETTINGS_OPTIONS = {
     ['1', 'Turbo Vision (light grey)'],
   ],
   SETTINGS_DATE_FORMAT: [
+    ['4', '31 DEC'],
     ['0', '1970-12-31'],
     ['1', '31-12-1970'],
     ['2', 'DEC 31st, 1970'],

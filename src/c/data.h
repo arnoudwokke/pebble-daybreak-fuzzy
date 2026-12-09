@@ -12,7 +12,6 @@ typedef enum {
   DATA_SOURCE_ACTIVE_MINUTES = 10,
   DATA_SOURCE_BEATS = 21,
   DATA_SOURCE_SHORT_DATE = 22,
-  DATA_SOURCE_FULL_DATE = 23,
   DATA_SOURCE_QUIET_TIME = 31,
   DATA_SOURCE_WEEK_NUMBER = 33,
   // The user's Pebble complications (Pebble app: Settings, Plugins,
@@ -28,7 +27,8 @@ typedef enum {
   // 5 (WEATHER), 16 (AQI), 17 (UV), 18 (AQI_UV), 26 (HUMIDITY), 27
   // (WEATHER_FULL), 28 (WEATHER_PCP), 30 (TEMP_HIGH_LOW), 34 (WIND), 35
   // (HUM_PCP). Daybreak also retired 24 (STEPS_BAR), 25 (BATTERY_BAR), 32
-  // (BT_QT), 36 (SOLAR_HOUR_ANGLE), 37 (SOLAR_ELEVATION), 38 (SOLAR_POSITION).
+  // (BT_QT), 36 (SOLAR_HOUR_ANGLE), 37 (SOLAR_ELEVATION), 38 (SOLAR_POSITION),
+  // 23 (FULL_DATE: the date has its own place under the clock).
   DATA_SOURCE_EMPTY = 20
 } ComplicationDataSource;
 
@@ -112,8 +112,8 @@ extern int s_settings_date_format;
 extern int s_settings_short_date_format;
 extern int s_settings_dow_position;
 
-// Face geometry (margins, slot rects, TIME window, clock layer) lives in
-// layout.h.
+// Face geometry (the ring, the windows, the clock and the date) lives in
+// ring.h and layout.h.
 
 #define NUM_SLOTS 6
 // Slot positions double as the persisted SLOT_* identities; never reorder.
@@ -136,11 +136,11 @@ extern ComplicationSlot s_complication_slots[NUM_SLOTS];
 // picks one to show (complication.c's fmt_plugin). A window's title
 // (s_slot_label) overrides the entry's label.
 #define PLUGIN_COUNT 5
-// 22 cells (a centre window), two bytes for a degree sign.
+// Room for a long text and multi-byte glyphs; the window cuts it short.
 #define PLUGIN_TEXT_LEN 48
 #define PLUGIN_UNIT_LEN 8
 #define PLUGIN_LABEL_LEN 8
-// The centre window's title width in cells, and a NUL.
+// A title as the settings page takes it, and a NUL.
 #define SLOT_LABEL_LEN 24
 #define PLUGIN_STATE_NONE -1
 typedef struct {
@@ -177,10 +177,11 @@ void format_short_date_string(int short_format, int dow_position, struct tm* tic
 
 // SETTINGS_DATE_FORMAT — the date body, examples for Thursday 31 Dec 1970.
 typedef enum {
-  DATE_FORMAT_ISO = 0,    // 1970-12-31
-  DATE_FORMAT_DOS = 1,    // 31-12-1970
-  DATE_FORMAT_TEXT = 2,   // DECEMBER 31st, 1970
-  DATE_FORMAT_SHORT = 3,  // the year-less short form
+  DATE_FORMAT_ISO = 0,      // 1970-12-31
+  DATE_FORMAT_DOS = 1,      // 31-12-1970
+  DATE_FORMAT_TEXT = 2,     // DECEMBER 31st, 1970
+  DATE_FORMAT_SHORT = 3,    // the year-less short form
+  DATE_FORMAT_DAY_MON = 4,  // 31 DEC
 } DateFormat;
 
 // SETTINGS_SHORT_DATE_FORMAT — the order of the year-less form.

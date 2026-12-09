@@ -281,15 +281,22 @@ ResHandle resource_get_handle(uint32_t resource_id) {
   return (ResHandle)(uintptr_t)resource_id;
 }
 
-// Stable one-to-one with the handle, like the SDK's font cache, so tests can
-// tell the two baked sizes apart.
-GFont fonts_load_custom_font(ResHandle handle) {
-  static char s_mock_fonts[8];
-  return (GFont)&s_mock_fonts[(uintptr_t)handle % 8];
+GFont fonts_get_system_font(const char* font_key) {
+  return (GFont)font_key;
 }
 
-void fonts_unload_custom_font(GFont font) {
+GSize graphics_text_layout_get_content_size(const char* text, GFont const font, const GRect box,
+                                            const GTextOverflowMode overflow_mode,
+                                            const GTextAlignment alignment) {
   (void)font;
+  (void)box;
+  (void)overflow_mode;
+  (void)alignment;
+  int chars = 0;
+  for (const char* c = text; *c; c++) {
+    if ((*c & 0xC0) != 0x80) chars++;
+  }
+  return (GSize){chars * MOCK_TEXT_CHAR_W, 18};
 }
 
 bool grect_equal(const GRect* const rect_a, const GRect* const rect_b) {

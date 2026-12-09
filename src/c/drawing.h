@@ -2,50 +2,20 @@
 #include <pebble.h>
 #include "data.h"  // ComplicationDataSource for the drawer prototypes
 
-// Frame stroke. Neighbours in a row overlap by this much so their borders
-// coincide into a single shared divider instead of stacking into a double one.
-#define WINDOW_BORDER_PX 2
-
-// The title's 16px cell renders its ink in the lower 10 rows, so its centre
-// line sits below the box origin. Dropping the top border by this much puts the
-// line through the middle of the title instead of along its top edge.
-#define TITLE_BORDER_DROP 2
-
-// Metrics of the VGA 8x16 bitmap font at size 16.
-#define VGA16_CHAR_W 8
-#define VGA16_CELL_H 16
-
-// Where a value sits inside its window, measured from the box origin. Shared
-// by every slot's canvas value run.
-#define VALUE_ROW_DY 10
-#define VALUE_ROW_H 24
-
-// Clearance between a status band and the frame it sits in. Matches the gap
-// left below the band, so the fill is inset evenly on three sides — above it
-// there is more room, because the value row sits low to clear the title.
-#define STATUS_BAND_PAD 4
-
 // The canvas main.c creates and everything draws on; request_ui_redraw()
-// marks it dirty. s_main_window and the clock layer live over in main.h.
+// marks it dirty. s_main_window lives over in main.h.
 extern Layer* s_canvas_layer;
 
-void draw_ascii_window(GContext* ctx, GRect rect, const char* title);
-
-// Value painters. The three idioms cover the atomic sources; the rest are
-// bespoke per source. These exist to populate ComplicationSpec.draw — not
-// general API; the canvas reaches them through the registry
-// (complication.c), never directly.
-void draw_shortkey_complication(GContext* ctx, GRect box_rect, ComplicationDataSource source);
+// Value painters. These exist to populate ComplicationSpec.draw — not general
+// API; the canvas reaches them through the registry (complication.c), never
+// directly. Each draws its source's value in the window at `box_rect`, below
+// the title the canvas draws.
+void draw_value_complication(GContext* ctx, GRect box_rect, ComplicationDataSource source);
 void draw_plain_complication(GContext* ctx, GRect box_rect, ComplicationDataSource source);
-void draw_plugin_complication(GContext* ctx, GRect box_rect, ComplicationDataSource source);
-// Shortens UTF-8 `text` in place to at most `cells` glyph cells, dropping a
-// space left at the end.
-void fit_to_cells(char* text, int cells);
-void draw_battery_complication(GContext* ctx, GRect box_rect, ComplicationDataSource source);
-void draw_heart_rate_complication(GContext* ctx, GRect box_rect, ComplicationDataSource source);
+void draw_status_square_complication(GContext* ctx, GRect box_rect, ComplicationDataSource source);
 void draw_beats_complication(GContext* ctx, GRect box_rect, ComplicationDataSource source);
 void draw_short_date_complication(GContext* ctx, GRect box_rect, ComplicationDataSource source);
-void draw_full_date_complication(GContext* ctx, GRect box_rect, ComplicationDataSource source);
+void draw_plugin_complication(GContext* ctx, GRect box_rect, ComplicationDataSource source);
 
 void canvas_update_proc(Layer* layer, GContext* ctx);
 // Build a snapshot of all displayed state and schedule the one full-tree
@@ -62,7 +32,3 @@ void reset_ui_snapshot(void);
 // clears s_canvas_layer, so a late event cannot dirty a freed layer.
 // Idempotent.
 void canvas_deinit(void);
-
-// Two baked sizes of the same VGA 8x16 bitmap TTF, loaded once at init.
-GFont vga_font_16(void);
-GFont vga_font_64(void);

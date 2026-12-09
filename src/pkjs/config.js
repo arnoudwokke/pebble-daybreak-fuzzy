@@ -14,7 +14,6 @@ var OPTION_LABELS = {
   2: 'Sleep',
   6: 'Heart rate',
   10: 'Active minutes',
-  23: 'Date',
   9: 'Bluetooth status',
   31: 'Quiet time',
   33: 'Week number',
@@ -27,10 +26,9 @@ var OPTION_LABELS = {
 
 var PLUGIN_VALUES = ['39', '40', '41', '42', '43'];
 
-// Every window is a single reading now; the centre also holds the full date.
+// Every window offers the same single readings.
 var SLOT_VALUES =
     ['20', '0', '9', '31', '22', '21', '1', '2', '6', '10', '33'].concat(PLUGIN_VALUES);
-var CENTER_VALUES = ['23'].concat(SLOT_VALUES);
 
 function optionsFor(values) {
   return values.map(function(value) { return {value: value, label: OPTION_LABELS[value]}; });
@@ -95,9 +93,9 @@ module.exports = [
             select('SETTINGS_NIGHT_THEME', 'Night theme', '0', labeledOptions([
                      ['0', 'Off'], ['3', 'Console (black)'], ['1', 'Turbo Vision (light grey)']
                    ])),
-            radiogroup('SETTINGS_DATE_FORMAT', 'Date format', '0', labeledOptions([
-                         ['0', '1970-12-31'], ['1', '31-12-1970'], ['2', 'DEC 31st, 1970'],
-                         ['3', 'No year']
+            radiogroup('SETTINGS_DATE_FORMAT', 'Date format', '4', labeledOptions([
+                         ['4', '31 DEC'], ['0', '1970-12-31'], ['1', '31-12-1970'],
+                         ['2', 'DEC 31st, 1970'], ['3', 'No year']
                        ])),
             radiogroup(
                 'SETTINGS_SHORT_DATE_FORMAT', 'Short date format', '0',
@@ -117,15 +115,15 @@ module.exports = [
             },
             slotSelect('SLOT_1', 'Top left ↖', '9', SLOT_VALUES),
             slotTitle('SLOT_1_LABEL'),
-            slotSelect('SLOT_2', 'Top right ↗', '2', SLOT_VALUES),
-            slotTitle('SLOT_2_LABEL'),
-            slotSelect('SLOT_6', 'Middle ■', '23', CENTER_VALUES),
+            slotSelect('SLOT_6', 'Top middle ↑', '0', SLOT_VALUES),
             slotTitle('SLOT_6_LABEL'),
+            slotSelect('SLOT_2', 'Top right ↗', '31', SLOT_VALUES),
+            slotTitle('SLOT_2_LABEL'),
             slotSelect('SLOT_3', 'Bottom left ↙', '1', SLOT_VALUES),
             slotTitle('SLOT_3_LABEL'),
             slotSelect('SLOT_4', 'Bottom middle ↓', '6', SLOT_VALUES),
             slotTitle('SLOT_4_LABEL'),
-            slotSelect('SLOT_5', 'Bottom right ↘', '31', SLOT_VALUES),
+            slotSelect('SLOT_5', 'Bottom right ↘', '2', SLOT_VALUES),
             slotTitle('SLOT_5_LABEL'),
           ],
   },
