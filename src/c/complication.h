@@ -18,7 +18,7 @@ typedef void (*ComplicationDrawFn)(GContext*, GRect, ComplicationDataSource);
 typedef struct {
   ComplicationDataSource source;
   const char* label;
-  ComplicationFormatFn format;  // NULL: no text (EMPTY)
+  ComplicationFormatFn format;  // NULL: no text (EMPTY, BT and QT)
   ComplicationDrawFn draw;      // NULL draws no value (EMPTY)
   int health_metric;
 } ComplicationSpec;

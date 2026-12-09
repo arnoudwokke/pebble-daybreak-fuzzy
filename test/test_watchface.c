@@ -21,15 +21,15 @@ static const ComplicationDataSource kSlotsBoot[NUM_SLOTS] = {
     DATA_SOURCE_BLUETOOTH,  DATA_SOURCE_QUIET_TIME, DATA_SOURCE_STEPS,
     DATA_SOURCE_HEART_RATE, DATA_SOURCE_SLEEP,      DATA_SOURCE_BATTERY};
 static const ComplicationDataSource kSlotsNoHealth[NUM_SLOTS] = {
-    DATA_SOURCE_DATE,       DATA_SOURCE_BLUETOOTH,   DATA_SOURCE_BEATS,
-    DATA_SOURCE_SHORT_DATE, DATA_SOURCE_WEEK_NUMBER, DATA_SOURCE_DATE};
+    DATA_SOURCE_QUIET_TIME, DATA_SOURCE_BLUETOOTH,   DATA_SOURCE_BEATS,
+    DATA_SOURCE_SHORT_DATE, DATA_SOURCE_WEEK_NUMBER, DATA_SOURCE_EMPTY};
 static const ComplicationDataSource kSlotsOnlySteps[NUM_SLOTS] = {
-    DATA_SOURCE_STEPS,      DATA_SOURCE_BLUETOOTH, DATA_SOURCE_BEATS,
-    DATA_SOURCE_SHORT_DATE, DATA_SOURCE_DATE,      DATA_SOURCE_WEEK_NUMBER};
+    DATA_SOURCE_STEPS,      DATA_SOURCE_BLUETOOTH,  DATA_SOURCE_BEATS,
+    DATA_SOURCE_SHORT_DATE, DATA_SOURCE_QUIET_TIME, DATA_SOURCE_WEEK_NUMBER};
 
 static const ComplicationDataSource kSlotsAllHealth[NUM_SLOTS] = {
     DATA_SOURCE_STEPS,          DATA_SOURCE_SLEEP,     DATA_SOURCE_HEART_RATE,
-    DATA_SOURCE_ACTIVE_MINUTES, DATA_SOURCE_BLUETOOTH, DATA_SOURCE_DATE};
+    DATA_SOURCE_ACTIVE_MINUTES, DATA_SOURCE_BLUETOOTH, DATA_SOURCE_QUIET_TIME};
 
 static void set_slots(const ComplicationDataSource* sources) {
   for (int i = 0; i < NUM_SLOTS; i++) s_complication_slots[i].source = sources[i];
@@ -55,7 +55,6 @@ static void reset_all_state(void) {
   s_heart_rate = 0;
   s_active_minutes = -1;
 
-  s_date_day = 1;
   s_beats = 0;
   s_longitude = LONGITUDE_NONE;
   s_latitude = LATITUDE_NONE;
@@ -283,8 +282,6 @@ void test_get_source_label_should_return_correct_labels(void) {
   TEST_ASSERT_EQUAL_STRING("STEP", get_source_label(DATA_SOURCE_STEPS));
   TEST_ASSERT_EQUAL_STRING("BEAT", get_source_label(DATA_SOURCE_BEATS));
   TEST_ASSERT_EQUAL_STRING("WEEK", get_source_label(DATA_SOURCE_WEEK_NUMBER));
-  // Both date sources title the same window; one shows the day, one the date.
-  TEST_ASSERT_EQUAL_STRING("DATE", get_source_label(DATA_SOURCE_DATE));
   TEST_ASSERT_EQUAL_STRING("DATE", get_source_label(DATA_SOURCE_SHORT_DATE));
   TEST_ASSERT_EQUAL_STRING("BT", get_source_label(DATA_SOURCE_BLUETOOTH));
   TEST_ASSERT_EQUAL_STRING("QT", get_source_label(DATA_SOURCE_QUIET_TIME));
@@ -293,9 +290,9 @@ void test_get_source_label_should_return_correct_labels(void) {
 
 void test_registry_rows_should_be_unique_and_resolve(void) {
   // One row per source, no shadowing duplicates, and a formatter on every row
-  // but EMPTY's.
+  // that draws text: all but EMPTY and the BT and QT squares.
   const int count = (int)(sizeof(s_complication_specs) / sizeof(s_complication_specs[0]));
-  TEST_ASSERT_EQUAL_INT(17, count);  // one row per live enum value
+  TEST_ASSERT_EQUAL_INT(16, count);  // one row per live enum value
   for (int i = 0; i < count; i++) {
     const ComplicationSpec* row = &s_complication_specs[i];
     TEST_ASSERT_NOT_NULL(row->label);
@@ -303,7 +300,9 @@ void test_registry_rows_should_be_unique_and_resolve(void) {
     for (int j = i + 1; j < count; j++) {
       TEST_ASSERT_NOT_EQUAL(row->source, s_complication_specs[j].source);
     }
-    if (row->source != DATA_SOURCE_EMPTY) TEST_ASSERT_NOT_NULL(row->format);
+    if (row->source != DATA_SOURCE_EMPTY && row->draw != draw_status_square_complication) {
+      TEST_ASSERT_NOT_NULL(row->format);
+    }
     // EMPTY is the one source allowed to draw nothing at all. Everything
     // else resolves a drawer directly off the row.
     if (row->source == DATA_SOURCE_EMPTY) {
@@ -469,44 +468,22 @@ void test_top_middle_slot_should_be_the_sixth_and_default_to_the_battery(void) {
   TEST_ASSERT_EQUAL_INT(FACE_CENTER_X, top_middle.origin.x + top_middle.size.w / 2);
 }
 
-void test_get_source_data_should_format_date_and_day(void) {
+void test_bluetooth_and_quiet_time_should_draw_no_text(void) {
   char buf[16];
-
-  s_date_day = 15;
-  get_source_data(DATA_SOURCE_DATE, buf, sizeof(buf));
-  TEST_ASSERT_EQUAL_STRING("15", buf);
-}
-
-void test_get_source_data_should_format_bluetooth(void) {
-  char buf[16];
-
-  s_connected = true;
   get_source_data(DATA_SOURCE_BLUETOOTH, buf, sizeof(buf));
-  TEST_ASSERT_EQUAL_STRING("[x]", buf);
+  TEST_ASSERT_EQUAL_STRING("", buf);
+  get_source_data(DATA_SOURCE_QUIET_TIME, buf, sizeof(buf));
+  TEST_ASSERT_EQUAL_STRING("", buf);
 
   s_connected = false;
-  get_source_data(DATA_SOURCE_BLUETOOTH, buf, sizeof(buf));
-  TEST_ASSERT_EQUAL_STRING("[ ]", buf);
-
   s_active_theme = &s_theme_ink;
   TEST_ASSERT_EQUAL_HEX(s_theme_ink.text_primary, get_source_color(DATA_SOURCE_BLUETOOTH));
   s_connected = true;
   TEST_ASSERT_EQUAL_HEX(s_theme_ink.text_primary, get_source_color(DATA_SOURCE_BLUETOOTH));
 }
 
-void test_get_source_data_should_format_quiet_time(void) {
-  char buf[16];
-
-  // The standalone window shows one checkbox from the same state the
-  // combined window inks in its second box.
-  s_quiet_time_active = true;
-  get_source_data(DATA_SOURCE_QUIET_TIME, buf, sizeof(buf));
-  TEST_ASSERT_EQUAL_STRING("[z]", buf);
-
+void test_quiet_time_should_draw_in_the_primary_color(void) {
   s_quiet_time_active = false;
-  get_source_data(DATA_SOURCE_QUIET_TIME, buf, sizeof(buf));
-  TEST_ASSERT_EQUAL_STRING("[ ]", buf);
-
   s_active_theme = &s_theme_ink;
   TEST_ASSERT_EQUAL_HEX(s_theme_ink.text_primary, get_source_color(DATA_SOURCE_QUIET_TIME));
   s_quiet_time_active = true;
@@ -1263,8 +1240,8 @@ void test_settings_should_round_trip_through_persistence(void) {
 
 void test_every_settings_and_slot_row_should_round_trip_through_persistence(void) {
   static const ComplicationDataSource kSlotsChosen[NUM_SLOTS] = {
-      DATA_SOURCE_STEPS, DATA_SOURCE_SLEEP,      DATA_SOURCE_BATTERY,
-      DATA_SOURCE_DATE,  DATA_SOURCE_SHORT_DATE, DATA_SOURCE_BEATS};
+      DATA_SOURCE_STEPS,       DATA_SOURCE_SLEEP,      DATA_SOURCE_BATTERY,
+      DATA_SOURCE_WEEK_NUMBER, DATA_SOURCE_SHORT_DATE, DATA_SOURCE_BEATS};
   const unsigned settings_count = sizeof(s_settings_fields) / sizeof(s_settings_fields[0]);
   mock_persist_reset();
   mock_dict_reset();
@@ -1688,13 +1665,13 @@ void test_removing_every_health_slot_should_unsubscribe_health(void) {
   TEST_ASSERT_EQUAL_INT(1, mock_health_subscribe_count);
 
   mock_dict_reset();
-  mock_dict_add_int(MESSAGE_KEY_SLOT_3, DATA_SOURCE_DATE);
-  mock_dict_add_int(MESSAGE_KEY_SLOT_5, DATA_SOURCE_DATE);
+  mock_dict_add_int(MESSAGE_KEY_SLOT_3, DATA_SOURCE_WEEK_NUMBER);
+  mock_dict_add_int(MESSAGE_KEY_SLOT_5, DATA_SOURCE_WEEK_NUMBER);
   inbox_received_callback(NULL, NULL);
   TEST_ASSERT_EQUAL_INT(0, mock_health_unsubscribe_count);  // HR still shown
 
   mock_dict_reset();
-  mock_dict_add_int(MESSAGE_KEY_SLOT_4, DATA_SOURCE_DATE);
+  mock_dict_add_int(MESSAGE_KEY_SLOT_4, DATA_SOURCE_WEEK_NUMBER);
   inbox_received_callback(NULL, NULL);
   TEST_ASSERT_EQUAL_INT(1, mock_health_unsubscribe_count);
 
@@ -1707,7 +1684,7 @@ void test_removing_every_health_slot_should_unsubscribe_health(void) {
 void test_adding_a_battery_slot_should_subscribe_and_show_the_current_level(void) {
   init();
   mock_dict_reset();
-  mock_dict_add_int(MESSAGE_KEY_SLOT_6, DATA_SOURCE_DATE);
+  mock_dict_add_int(MESSAGE_KEY_SLOT_6, DATA_SOURCE_WEEK_NUMBER);
   inbox_received_callback(NULL, NULL);
   TEST_ASSERT_EQUAL_INT(1, mock_battery_unsubscribe_count);
   mock_battery_percent = 42;
@@ -2460,11 +2437,9 @@ void test_refresh_state_should_reformat_the_date_when_only_the_day_of_year_chang
   refresh_state();
   char before[64];
   strcpy(before, s_date_display);
-  TEST_ASSERT_EQUAL_INT(15, s_date_day);
 
   mock_clock_to(local_time_at(1, 16, 12, 0));
   refresh_state();
-  TEST_ASSERT_EQUAL_INT(16, s_date_day);
   TEST_ASSERT_TRUE(strcmp(before, s_date_display) != 0);
 }
 
@@ -2874,11 +2849,10 @@ int main(void) {
 
   RUN_TEST(test_get_source_data_should_format_sleep);
   RUN_TEST(test_get_source_data_should_format_heart_rate);
-  RUN_TEST(test_get_source_data_should_format_date_and_day);
   RUN_TEST(test_battery_band_and_color_should_agree_at_every_level);
   RUN_TEST(test_top_middle_slot_should_be_the_sixth_and_default_to_the_battery);
-  RUN_TEST(test_get_source_data_should_format_bluetooth);
-  RUN_TEST(test_get_source_data_should_format_quiet_time);
+  RUN_TEST(test_bluetooth_and_quiet_time_should_draw_no_text);
+  RUN_TEST(test_quiet_time_should_draw_in_the_primary_color);
   RUN_TEST(test_get_source_data_should_format_active_minutes);
   RUN_TEST(test_compute_beats_should_map_the_bmt_day_to_0_999);
   RUN_TEST(test_iso_week_number_should_be_exact_iso_8601);

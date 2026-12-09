@@ -40,21 +40,8 @@ static void fmt_heart_rate(char* buf, int len) {
   }
 }
 
-static void fmt_date(char* buf, int len) {
-  snprintf(buf, len, "%d", s_date_day);
-}
-
 static void fmt_short_date(char* buf, int len) {
   snprintf(buf, len, "%s", s_short_date_display);
-}
-
-static void fmt_bluetooth(char* buf, int len) {
-  // A Turbo Vision checkbox: ticked while the phone is there.
-  snprintf(buf, len, "%s", s_connected ? "[x]" : "[ ]");
-}
-
-static void fmt_quiet_time(char* buf, int len) {
-  snprintf(buf, len, "%s", s_quiet_time_active ? "[z]" : "[ ]");
 }
 
 static void fmt_active_minutes(char* buf, int len) {
@@ -125,15 +112,9 @@ static const ComplicationSpec s_complication_specs[] = {
      .label = "BPM",
      .format = fmt_heart_rate,
      .draw = draw_value_complication},
-    {.source = DATA_SOURCE_DATE,
-     .health_metric = HEALTH_METRIC_NONE,
-     .label = "DATE",
-     .format = fmt_date,
-     .draw = draw_plain_complication},
     {.source = DATA_SOURCE_BLUETOOTH,
      .health_metric = HEALTH_METRIC_NONE,
      .label = "BT",
-     .format = fmt_bluetooth,
      .draw = draw_status_square_complication},
     {.source = DATA_SOURCE_ACTIVE_MINUTES,
      .health_metric = HealthMetricActiveSeconds,
@@ -154,7 +135,6 @@ static const ComplicationSpec s_complication_specs[] = {
     {.source = DATA_SOURCE_QUIET_TIME,
      .health_metric = HEALTH_METRIC_NONE,
      .label = "QT",
-     .format = fmt_quiet_time,
      .draw = draw_status_square_complication},
     {.source = DATA_SOURCE_WEEK_NUMBER,
      .health_metric = HEALTH_METRIC_NONE,

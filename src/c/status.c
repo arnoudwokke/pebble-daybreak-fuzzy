@@ -3,29 +3,15 @@
 #include "data.h"
 #include "theme.h"
 
+// Only the battery has one: on the charger it says so in green, level
+// notwithstanding; off it, quiet while healthy, speaking only once it wants a
+// charger.
 GColor get_source_color(ComplicationDataSource source) {
-  switch (source) {
-    case DATA_SOURCE_BATTERY:
-      // On the charger it says so in green, level notwithstanding; off it,
-      // quiet while healthy — the battery only speaks once it wants a
-      // charger.
-      if (s_battery_charging) return s_active_theme->status_green;
-      if (s_battery_level > BATTERY_LOW_PCT) return s_active_theme->text_primary;
-      if (s_battery_level > BATTERY_CRIT_PCT) return s_active_theme->status_yellow;
-      return s_active_theme->status_red;
-    // Plain readouts, drawn in the primary text color. Heart rate belongs here,
-    // not with the status colors: it has no thresholds to encode, so tinting it
-    // only made it look like a warning. Bluetooth and Quiet Time are squares
-    // that fill, so they need no color either.
-    case DATA_SOURCE_STEPS:
-    case DATA_SOURCE_ACTIVE_MINUTES:
-    case DATA_SOURCE_HEART_RATE:
-    case DATA_SOURCE_BLUETOOTH:
-    case DATA_SOURCE_QUIET_TIME:
-      return s_active_theme->text_primary;
-    default:
-      return s_active_theme->text_primary;
-  }
+  if (source != DATA_SOURCE_BATTERY) return s_active_theme->text_primary;
+  if (s_battery_charging) return s_active_theme->status_green;
+  if (s_battery_level > BATTERY_LOW_PCT) return s_active_theme->text_primary;
+  if (s_battery_level > BATTERY_CRIT_PCT) return s_active_theme->status_yellow;
+  return s_active_theme->status_red;
 }
 
 bool source_needs_attention(ComplicationDataSource source) {
