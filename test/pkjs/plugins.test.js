@@ -90,7 +90,7 @@ test('text keeps to the font: ASCII and the degree sign, accents dropped', () =>
   assert.equal(plugins.fitGlyphs('Wi‑Fi'), 'WiFi');  // a non-breaking hyphen has no glyph
 });
 
-test('text is never wider than the centre window', () => {
+test('text is cut to MAX_CELLS characters', () => {
   const long = 'Light rain through the evening and overnight';
   const fitted = plugins.fitGlyphs(long);
   assert.ok(fitted.length <= plugins.MAX_CELLS);
