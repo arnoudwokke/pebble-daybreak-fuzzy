@@ -103,108 +103,89 @@ FMT_PLUGIN(4)
 FMT_PLUGIN(5)
 
 // The registry, rows ordered by enum value (retired ids are documented in
-// data.h's enum). A NULL format means "read through the `backs` source".
+// data.h's enum).
 static const ComplicationSpec s_complication_specs[] = {
     {.source = DATA_SOURCE_BATTERY,
      .health_metric = HEALTH_METRIC_NONE,
      .label = "BATT",
      .format = fmt_battery,
-     .backs = DATA_SOURCE_BATTERY,
      .draw = draw_value_complication},
     {.source = DATA_SOURCE_STEPS,
      .health_metric = HealthMetricStepCount,
      .label = "STEP",
      .format = fmt_steps,
-     .backs = DATA_SOURCE_STEPS,
      .draw = draw_value_complication},
     {.source = DATA_SOURCE_SLEEP,
      .health_metric = HealthMetricSleepSeconds,
      .label = "SLEEP",
      .format = fmt_sleep,
-     .backs = DATA_SOURCE_SLEEP,
      .draw = draw_value_complication},
     {.source = DATA_SOURCE_HEART_RATE,
      .health_metric = HealthMetricHeartRateBPM,
      .label = "BPM",
      .format = fmt_heart_rate,
-     .backs = DATA_SOURCE_HEART_RATE,
      .draw = draw_value_complication},
     {.source = DATA_SOURCE_DATE,
      .health_metric = HEALTH_METRIC_NONE,
      .label = "DATE",
      .format = fmt_date,
-     .backs = DATA_SOURCE_DATE,
      .draw = draw_plain_complication},
     {.source = DATA_SOURCE_BLUETOOTH,
      .health_metric = HEALTH_METRIC_NONE,
      .label = "BT",
      .format = fmt_bluetooth,
-     .backs = DATA_SOURCE_BLUETOOTH,
      .draw = draw_status_square_complication},
     {.source = DATA_SOURCE_ACTIVE_MINUTES,
      .health_metric = HealthMetricActiveSeconds,
      .label = "ACTV",
      .format = fmt_active_minutes,
-     .backs = DATA_SOURCE_ACTIVE_MINUTES,
      .draw = draw_value_complication},
-    {.source = DATA_SOURCE_EMPTY,
-     .label = "",
-     .backs = DATA_SOURCE_EMPTY,
-     .health_metric = HEALTH_METRIC_NONE},
+    {.source = DATA_SOURCE_EMPTY, .label = "", .health_metric = HEALTH_METRIC_NONE},
     {.source = DATA_SOURCE_BEATS,
      .health_metric = HEALTH_METRIC_NONE,
      .label = "BEAT",
      .format = fmt_beats,
-     .backs = DATA_SOURCE_BEATS,
      .draw = draw_beats_complication},
     {.source = DATA_SOURCE_SHORT_DATE,
      .health_metric = HEALTH_METRIC_NONE,
      .label = "DATE",
      .format = fmt_short_date,
-     .backs = DATA_SOURCE_SHORT_DATE,
      .draw = draw_short_date_complication},
     {.source = DATA_SOURCE_QUIET_TIME,
      .health_metric = HEALTH_METRIC_NONE,
      .label = "QT",
      .format = fmt_quiet_time,
-     .backs = DATA_SOURCE_QUIET_TIME,
      .draw = draw_status_square_complication},
     {.source = DATA_SOURCE_WEEK_NUMBER,
      .health_metric = HEALTH_METRIC_NONE,
      .label = "WEEK",
      .format = fmt_week_number,
-     .backs = DATA_SOURCE_WEEK_NUMBER,
      .draw = draw_plain_complication},
     // Titled per window by get_slot_label, not by the spec.
     {.source = DATA_SOURCE_PLUGIN_1,
      .health_metric = HEALTH_METRIC_NONE,
      .label = "",
      .format = fmt_plugin_1,
-     .backs = DATA_SOURCE_PLUGIN_1,
      .draw = draw_plugin_complication},
     {.source = DATA_SOURCE_PLUGIN_2,
      .health_metric = HEALTH_METRIC_NONE,
      .label = "",
      .format = fmt_plugin_2,
-     .backs = DATA_SOURCE_PLUGIN_2,
      .draw = draw_plugin_complication},
     {.source = DATA_SOURCE_PLUGIN_3,
      .health_metric = HEALTH_METRIC_NONE,
      .label = "",
      .format = fmt_plugin_3,
-     .backs = DATA_SOURCE_PLUGIN_3,
      .draw = draw_plugin_complication},
     {.source = DATA_SOURCE_PLUGIN_4,
      .health_metric = HEALTH_METRIC_NONE,
      .label = "",
      .format = fmt_plugin_4,
-     .backs = DATA_SOURCE_PLUGIN_4,
      .draw = draw_plugin_complication},
     {.source = DATA_SOURCE_PLUGIN_5,
      .health_metric = HEALTH_METRIC_NONE,
      .label = "",
      .format = fmt_plugin_5,
-     .backs = DATA_SOURCE_PLUGIN_5,
      .draw = draw_plugin_complication},
 };
 
@@ -229,22 +210,13 @@ const char* get_slot_label(int slot) {
 
 void get_source_data(ComplicationDataSource source, char* val_buf, int val_len) {
   val_buf[0] = '\0';
-
   const ComplicationSpec* spec = complication_spec(source);
-  if (!spec) return;
-  ComplicationFormatFn format = spec->format;
-  if (!format) {
-    // An unresolvable `backs` reads as no data.
-    const ComplicationSpec* backing = complication_spec(spec->backs);
-    if (backing) format = backing->format;
-  }
-  if (format) format(val_buf, val_len);
+  if (spec && spec->format) spec->format(val_buf, val_len);
 }
 
-bool any_slot_backed_by(ComplicationDataSource source) {
+bool any_slot_shows(ComplicationDataSource source) {
   for (int i = 0; i < NUM_SLOTS; i++) {
-    const ComplicationSpec* spec = complication_spec(s_complication_slots[i].source);
-    if (spec && spec->backs == source) return true;
+    if (s_complication_slots[i].source == source) return true;
   }
   return false;
 }

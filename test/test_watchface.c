@@ -292,9 +292,8 @@ void test_get_source_label_should_return_correct_labels(void) {
 }
 
 void test_registry_rows_should_be_unique_and_resolve(void) {
-  // One row per source, no shadowing duplicates, and every backing source
-  // resolves to a row with a real formatter. EMPTY is the one source allowed
-  // to format nothing at all.
+  // One row per source, no shadowing duplicates, and a formatter on every row
+  // but EMPTY's.
   const int count = (int)(sizeof(s_complication_specs) / sizeof(s_complication_specs[0]));
   TEST_ASSERT_EQUAL_INT(17, count);  // one row per live enum value
   for (int i = 0; i < count; i++) {
@@ -304,10 +303,7 @@ void test_registry_rows_should_be_unique_and_resolve(void) {
     for (int j = i + 1; j < count; j++) {
       TEST_ASSERT_NOT_EQUAL(row->source, s_complication_specs[j].source);
     }
-    const ComplicationSpec* backing = complication_spec(row->backs);
-    TEST_ASSERT_NOT_NULL(backing);
-    ComplicationFormatFn format = row->format ? row->format : backing->format;
-    if (row->source != DATA_SOURCE_EMPTY) TEST_ASSERT_NOT_NULL(format);
+    if (row->source != DATA_SOURCE_EMPTY) TEST_ASSERT_NOT_NULL(row->format);
     // EMPTY is the one source allowed to draw nothing at all. Everything
     // else resolves a drawer directly off the row.
     if (row->source == DATA_SOURCE_EMPTY) {

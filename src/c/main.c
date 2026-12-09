@@ -259,7 +259,7 @@ typedef struct {
 static SubscriptionSet s_subscribed;
 
 static SubscriptionSet wanted_subscriptions(void) {
-  return (SubscriptionSet){.battery = any_slot_backed_by(DATA_SOURCE_BATTERY),
+  return (SubscriptionSet){.battery = any_slot_shows(DATA_SOURCE_BATTERY),
                            .health = any_slot_shows_health()};
 }
 

@@ -442,13 +442,10 @@ static void build_snapshot(UiSnapshot* s) {
   s->quiet_time_active = s_quiet_time_active;
   for (int i = 0; i < NUM_SLOTS; i++) {
     ComplicationSlot* slot = &s_complication_slots[i];
-    // The title follows the configured source; the value follows whatever the
-    // drawer actually reads, through the registry's .backs chain.
     s->source[i] = slot->source;
     strncpy(s->label[i], get_slot_label(i), sizeof(s->label[i]) - 1);
     get_source_data(slot->source, s->text[i], sizeof(s->text[i]));
-    const ComplicationSpec* spec = complication_spec(slot->source);
-    s->battery_charging[i] = spec && spec->backs == DATA_SOURCE_BATTERY && s_battery_charging;
+    s->battery_charging[i] = slot->source == DATA_SOURCE_BATTERY && s_battery_charging;
   }
 }
 
