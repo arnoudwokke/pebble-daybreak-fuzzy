@@ -3,18 +3,18 @@
 
 const WatchTheme* s_active_theme = NULL;
 
-// Grey on black, as DOS-era Turbo Vision drew a panel in shadow. Three grey
+// Ink: grey on black, as DOS-era Turbo Vision drew a panel in shadow. Three grey
 // tiers (55 chrome, AA titles, FF values) keep the hierarchy intact.
-const WatchTheme s_theme_console = {.center_bg = GColorBlack,
-                                    .frame = GColorDarkGray,
-                                    .text_primary = GColorWhite,
-                                    .text_secondary = GColorLightGray,
-                                    .mark = GColorIcterine,
-                                    .status_green = GColorScreaminGreen,
-                                    .status_yellow = GColorIcterine,
-                                    .status_red = GColorSunsetOrange};
+const WatchTheme s_theme_ink = {.center_bg = GColorBlack,
+                                .frame = GColorDarkGray,
+                                .text_primary = GColorWhite,
+                                .text_secondary = GColorLightGray,
+                                .mark = GColorIcterine,
+                                .status_green = GColorScreaminGreen,
+                                .status_yellow = GColorIcterine,
+                                .status_red = GColorSunsetOrange};
 
-// Black on white, the frame a step lighter. On a light ground everything drawn
+// Paper: black on white, the frame a step lighter. On a light ground everything drawn
 // as text has to be a low-intensity color to stay legible, brown standing in as
 // the palette's dark yellow (CGA has none). The mark is the dark red. Titles in
 // Gothic 14 are thin, so they are black too; their size sets them apart from
@@ -32,8 +32,8 @@ const WatchTheme* determine_theme(int theme_setting) {
   switch (theme_setting) {
     case THEME_SETTING_PAPER:
       return &s_theme_paper;
-    default:  // anything unrecognized, a stale 0 included, falls back to Console
-      return &s_theme_console;
+    default:  // anything unrecognized, a stale 0 included, falls back to Ink
+      return &s_theme_ink;
   }
 }
 

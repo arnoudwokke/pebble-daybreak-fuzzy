@@ -2,12 +2,12 @@
 
 // DOS skin for the Clay page, injected by index.js's customFn.
 // Colours are per-theme palettes of role-named custom properties, selected by
-// body[data-theme] (the SETTINGS_THEME value; Console is also the fallback).
+// body[data-theme] (the SETTINGS_THEME value; Ink is also the fallback).
 // Clay hides the <select> under an opacity-0 overlay and draws span.value
 // instead; browsers with customizable selects get the real, styled control.
 module.exports = [
   '@font-face{font-family:"Px437 IBM VGA";src:url(data:font/ttf;base64,$$FONT$$) format("truetype")}',
-  // Console
+  // Ink
   'body,body[data-theme="3"]{' +
       '--bg:#000000;--frame:#555555;--frame-ink:#FFFFFF;--heading:#AAAAAA;' +
       '--text:#AAAAAA;--hilite:#FFFFFF;--mark:#FFFF55;--muted:#AAAAAA;' +

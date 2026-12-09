@@ -48,7 +48,7 @@ test('every palette defines the same roles, each as a hex colour', () => {
   }
 });
 
-test('Console palette is also the fallback when no theme attribute is set', () => {
+test('Ink palette is also the fallback when no theme attribute is set', () => {
   assert.match(skin, /body,body\[data-theme="3"\]\{/);
 });
 

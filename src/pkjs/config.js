@@ -89,10 +89,10 @@ module.exports = [
             },
             radiogroup(
                 'SETTINGS_THEME', 'Theme', '3',
-                labeledOptions([['3', 'Console (black)'], ['7', 'Paper (white)']])),
+                labeledOptions([['3', 'Ink (black)'], ['7', 'Paper (white)']])),
             select(
                 'SETTINGS_NIGHT_THEME', 'Night theme', '0',
-                labeledOptions([['0', 'Off'], ['3', 'Console (black)'], ['7', 'Paper (white)']])),
+                labeledOptions([['0', 'Off'], ['3', 'Ink (black)'], ['7', 'Paper (white)']])),
             radiogroup('SETTINGS_DATE_FORMAT', 'Date format', '4', labeledOptions([
                          ['4', '31 DEC'], ['0', '1970-12-31'], ['1', '31-12-1970'],
                          ['2', 'DEC 31st, 1970'], ['3', 'No year']
