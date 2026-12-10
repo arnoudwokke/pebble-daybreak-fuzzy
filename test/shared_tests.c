@@ -464,7 +464,7 @@ void test_top_middle_slot_should_be_the_second_and_default_to_the_battery(void) 
   TEST_ASSERT_EQUAL_INT(1, SLOT_IDX_TOP_MIDDLE);
   TEST_ASSERT_EQUAL_INT(DATA_SOURCE_BATTERY, s_complication_slots[SLOT_IDX_TOP_MIDDLE].source);
   GRect top_middle = SLOT_RECT_TOP_MIDDLE;
-  TEST_ASSERT_EQUAL_INT(TOP_ROW_Y, top_middle.origin.y);
+  TEST_ASSERT_EQUAL_INT(TOP_MIDDLE_Y, top_middle.origin.y);
   TEST_ASSERT_EQUAL_INT(FACE_CENTER_X, top_middle.origin.x + top_middle.size.w / 2);
 }
 

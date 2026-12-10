@@ -148,6 +148,70 @@ void test_nothing_should_be_drawn_off_the_round_screen(void) {
   }
 }
 
+void test_windows_should_bow_with_the_circle(void) {
+  for (int row = 0; row < 2; row++) {
+    GRect left = s_complication_slots[3 * row].box_rect;
+    GRect middle = s_complication_slots[3 * row + 1].box_rect;
+    GRect right = s_complication_slots[3 * row + 2].box_rect;
+    // Centred across, the middle one 14px further from the clock.
+    TEST_ASSERT_EQUAL_INT(RING_SCREEN_W, left.origin.x + right.origin.x + right.size.w);
+    TEST_ASSERT_EQUAL_INT(FACE_CENTER_X, middle.origin.x + middle.size.w / 2);
+    TEST_ASSERT_EQUAL_INT(left.origin.y, right.origin.y);
+    TEST_ASSERT_EQUAL_INT(row == 0 ? -14 : 14, middle.origin.y - left.origin.y);
+  }
+  // The two rows mirror each other about the middle, to the pixel.
+  GRect top = s_complication_slots[SLOT_IDX_TOP_LEFT].box_rect;
+  GRect bottom = s_complication_slots[SLOT_IDX_BOTTOM_LEFT].box_rect;
+  TEST_ASSERT_INT_WITHIN(1, RING_SCREEN_H, top.origin.y + bottom.origin.y + bottom.size.h);
+}
+
+void test_every_text_and_square_should_stay_inside_the_frame(void) {
+  snprintf(s_time_text, sizeof(s_time_text), "%s", "23:59");
+  snprintf(s_date_display, sizeof(s_date_display), "%s", "WED 30 SEP");
+  s_step_count = 12345;
+  s_sleep_seconds = 8 * 3600 + 23 * 60;
+  render_at_noon_six_to_six();
+  int inside = RING_R_IN - PANEL_FRAME_PX;
+  TEST_ASSERT_TRUE(mock_text_run_count > 0);
+  for (int i = 0; i < mock_text_run_count; i++) {
+    GRect b = mock_text_run_boxes[i];
+    TEST_ASSERT_TRUE_MESSAGE(in_band(b.origin.x, b.origin.y, 0, inside), mock_text_runs[i]);
+    TEST_ASSERT_TRUE_MESSAGE(
+        in_band(b.origin.x + b.size.w - 1, b.origin.y + b.size.h - 1, 0, inside),
+        mock_text_runs[i]);
+    TEST_ASSERT_TRUE_MESSAGE(in_band(b.origin.x, b.origin.y + b.size.h - 1, 0, inside),
+                             mock_text_runs[i]);
+    TEST_ASSERT_TRUE_MESSAGE(in_band(b.origin.x + b.size.w - 1, b.origin.y, 0, inside),
+                             mock_text_runs[i]);
+  }
+  for (int i = 0; i < NUM_SLOTS; i++) {
+    GRect box = s_complication_slots[i].box_rect;
+    int x = box.origin.x + box.size.w / 2 - STATUS_SQUARE / 2;
+    int y = box.origin.y + STATUS_SQUARE_DY;
+    TEST_ASSERT_TRUE(in_band(x, y, 0, inside));
+    TEST_ASSERT_TRUE(in_band(x + STATUS_SQUARE - 1, y + STATUS_SQUARE - 1, 0, inside));
+  }
+}
+
+void test_clock_should_be_the_system_leco_60(void) {
+  snprintf(s_time_text, sizeof(s_time_text), "%s", "08:45");
+  render_at_noon_six_to_six();
+  int at = -1;
+  for (int i = 0; i < mock_text_run_count; i++) {
+    if (strcmp(mock_text_runs[i], "08:45") == 0) at = i;
+  }
+  TEST_ASSERT_TRUE(at >= 0);
+  TEST_ASSERT_EQUAL_STRING(FONT_KEY_LECO_60_NUMBERS_AM_PM, mock_text_run_fonts[at]);
+  TEST_ASSERT_EQUAL_INT(CLOCK_Y, mock_text_run_boxes[at].origin.y);
+  // No digits drawn as rectangles: nothing is filled across the clock's ink.
+  for (int i = 0; i < mock_fill_rect_count; i++) {
+    GRect r = mock_fill_rects[i];
+    bool in_ink = r.origin.y >= CLOCK_Y + 18 && r.origin.y < CLOCK_Y + 18 + 42;
+    bool in_column = r.origin.x >= FACE_CENTER_X - 90 && r.origin.x < FACE_CENTER_X + 90;
+    TEST_ASSERT_FALSE(in_ink && in_column);
+  }
+}
+
 int main(void) {
   UNITY_BEGIN();
   run_shared_tests();
@@ -159,5 +223,8 @@ int main(void) {
   RUN_TEST(test_ticks_should_point_in_from_the_frame_at_every_hour);
   RUN_TEST(test_frame_should_run_all_the_way_round_inside_the_ring);
   RUN_TEST(test_nothing_should_be_drawn_off_the_round_screen);
+  RUN_TEST(test_windows_should_bow_with_the_circle);
+  RUN_TEST(test_every_text_and_square_should_stay_inside_the_frame);
+  RUN_TEST(test_clock_should_be_the_system_leco_60);
   return UNITY_END();
 }

@@ -1,15 +1,18 @@
 # Daybreak
 
-A watchface for the Pebble Time 2 and the Pebble 2 Duo that shows the whole
-day at a glance: a 24-hour ring round the screen's edge, sky blue from sunrise
-to sunset and dark blue otherwise, with the sun moving along it. Inside, a big
-clock, the date, and six small windows for the readings you want.
+A watchface for the Pebble Time 2, the Pebble 2 Duo and the Pebble Round 2
+that shows the whole day at a glance: a 24-hour ring round the screen's edge,
+sky blue from sunrise to sunset and dark blue otherwise, with the sun moving
+along it. Inside, a big clock, the date, and six small windows for the
+readings you want.
 
 ![Daybreak](screenshots/ink.png)
 
-Daybreak targets **emery** (Pebble Time 2) and **flint** (Pebble 2 Duo). On
-the Pebble 2 Duo's black-and-white screen the themes are black and white,
-and the ring keeps its own colours: a grey day, a black night.
+Daybreak targets **emery** (Pebble Time 2), **flint** (Pebble 2 Duo) and
+**gabbro** (Pebble Round 2). On the Pebble 2 Duo's black-and-white screen the
+themes are black and white, and the ring keeps its own colours: a grey day,
+a black night. On the Pebble Round 2 the ring follows the round screen and
+the windows bow a little with it; that build has only run in the emulator.
 
 It is a fork of [Nostalgic Commander](https://github.com/bemyak/nostalgic_commander)
 by bemyak, itself a fork of [tuiface](https://github.com/lizwinn/tuiface) by

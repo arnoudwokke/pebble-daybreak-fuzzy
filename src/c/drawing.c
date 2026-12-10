@@ -29,6 +29,10 @@ static const Font CLOCK_FONT = {FONT_KEY_LECO_38_BOLD_NUMBERS, 44};
 static const Font VALUE_FONT = {FONT_KEY_GOTHIC_18_BOLD, 22};
 static const Font DATE_FONT = {FONT_KEY_GOTHIC_24_BOLD, 30};
 #endif
+#if defined(PBL_PLATFORM_GABBRO)
+// gabbro has room for LECO 60, the size the drawn digits are cut from.
+static const Font CLOCK_FONT = {FONT_KEY_LECO_60_NUMBERS_AM_PM, 70};
+#endif
 
 typedef struct {
   const char* text;
@@ -493,7 +497,7 @@ static void draw_window(GContext* ctx, int index) {
 }
 
 static void draw_clock_and_date(GContext* ctx) {
-#if defined(PBL_PLATFORM_FLINT)
+#if defined(PBL_PLATFORM_FLINT) || defined(PBL_PLATFORM_GABBRO)
   draw_accented(ctx, &CLOCK_FONT, FACE_CENTER_X, CLOCK_Y, IN_X1 - IN_X0, s_time_text, -1, 0,
                 s_active_theme->text_primary, s_active_theme->text_primary);
 #else
