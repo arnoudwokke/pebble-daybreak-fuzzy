@@ -24,10 +24,12 @@ clock and Gothic text. Daybreak shares no code with it.
 
 | Ink | Paper | Ink, at night |
 |---|---|---|
-| ![Ink theme](screenshots/ink.png) | ![Paper theme](screenshots/paper.png) | ![Ink theme at night](screenshots/night.png) |
+| ![Ink theme with the default windows](screenshots/ink.png) | ![Paper theme with week number, .beat time and battery, and sunrise, temperature and sunset](screenshots/paper.png) | ![Ink theme at night with week number, battery and quiet time, and steps, heart rate and UV](screenshots/night.png) |
 
-Emulator captures (`pebble screenshot --no-correction`) at 52.37° N, 4.90° E
-on 8 December.
+Emulator captures (`pebble screenshot --no-correction`) at 35.90° N, 14.51° E
+on 30 March. Ink shows the default windows. Paper shows sunrise, temperature
+and sunset, and the night shot UV, from a weather plugin through the Pebble
+complications.
 
 ## Features
 
