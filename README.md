@@ -1,15 +1,18 @@
 # Daybreak
 
-A watchface for the Pebble Time 2 and the Pebble 2 Duo that shows the whole
-day at a glance: a 24-hour ring round the screen's edge, sky blue from sunrise
-to sunset and dark blue otherwise, with the sun moving along it. Inside, a big
-clock, the date, and six small windows for the readings you want.
+A watchface for the Pebble Time 2, the Pebble 2 Duo and the Pebble Round 2
+that shows the whole day at a glance: a 24-hour ring round the screen's edge,
+sky blue from sunrise to sunset and dark blue otherwise, with the sun moving
+along it. Inside, a big clock, the date, and six small windows for the
+readings you want.
 
 ![Daybreak](screenshots/ink.png)
 
-Daybreak targets **emery** (Pebble Time 2) and **flint** (Pebble 2 Duo). On
-the Pebble 2 Duo's black-and-white screen the themes are black and white,
-and the ring keeps its own colours: a grey day, a black night.
+Daybreak targets **emery** (Pebble Time 2), **flint** (Pebble 2 Duo) and
+**gabbro** (Pebble Round 2). On the Pebble 2 Duo's black-and-white screen the
+themes are black and white, and the ring keeps its own colours: a grey day,
+a black night. On the Pebble Round 2 the ring follows the round screen and
+the windows bow a little with it; that build has only run in the emulator.
 
 It is a fork of [Nostalgic Commander](https://github.com/bemyak/nostalgic_commander)
 by bemyak, itself a fork of [tuiface](https://github.com/lizwinn/tuiface) by
@@ -24,20 +27,22 @@ clock and Gothic text. Daybreak shares no code with it.
 
 ## Gallery
 
-| Ink | Paper | Ink, at night | Pebble 2 Duo |
-|---|---|---|---|
-| ![Ink theme with the default windows](screenshots/ink.png) | ![Paper theme with week number, .beat time and battery, and sunrise, temperature and sunset](screenshots/paper.png) | ![Ink theme at night with week number, battery and quiet time, and steps, heart rate and UV](screenshots/night.png) | ![Ink on the Pebble 2 Duo](screenshots/flint.png) |
+| Ink | Paper | Ink, at night | Pebble 2 Duo | Pebble Round 2 |
+|---|---|---|---|---|
+| ![Ink theme with the default windows](screenshots/ink.png) | ![Paper theme with week number, .beat time and battery, and sunrise, temperature and sunset](screenshots/paper.png) | ![Ink theme at night with week number, battery and quiet time, and steps, heart rate and UV](screenshots/night.png) | ![Ink on the Pebble 2 Duo](screenshots/flint.png) | ![Paper on the Pebble Round 2](screenshots/gabbro.png) |
 
 Emulator captures (`pebble screenshot --no-correction`) at 35.90° N, 14.51° E
-on 30 March (the Pebble 2 Duo on the 31st). Ink and the Pebble 2 Duo show the
-default windows. Paper shows sunrise, temperature and sunset, and the night
-shot UV, from a weather plugin through the Pebble complications.
+on 30 March (the Pebble 2 Duo and the Pebble Round 2 on the 31st). Ink, the
+Pebble 2 Duo and the Pebble Round 2 show the default windows. The Paper shot
+shows sunrise, temperature and sunset, and the night shot UV, from a weather
+plugin through the Pebble complications.
 
 ## Features
 
 - **The 24-hour ring.** Noon is at the top, midnight at the bottom, six hours
   to a side, each whole hour level with its tick on the panel's frame. The
-  hour centred on each corner runs a little faster, to take the corner.
+  hour centred on each corner runs a little faster, to take the corner. On
+  the Pebble Round 2 the ring is a circle and every hour the same length.
 - **Sunrise and sunset worked out on the watch** from your phone's location,
   which the phone sends when the face starts and every 30 minutes. A marker
   shows each, and the ring is day between them. Until the first location

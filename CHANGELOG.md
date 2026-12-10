@@ -21,6 +21,9 @@ Daybreak starts from [Nostalgic Commander](https://github.com/bemyak/nostalgic_c
 - The ring's colours can be picked: day, night, sunrise, sunset, sun and moon.
 - The Pebble 2 Duo (flint): the same face on 144×168 in black and white,
   with an 8px ring, smaller fonts and a LECO 38 clock.
+- The Pebble Round 2 (gabbro): the ring, its markers, the frame and the
+  hour ticks round on the 260×260 screen, the windows at the Pebble Time
+  2's sizes, bowing a little with the circle, and a LECO 60 clock.
 
 ### Changed
 

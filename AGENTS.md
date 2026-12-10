@@ -1,8 +1,8 @@
 # AGENTS.md
 
 Working notes for AI agents (and new contributors) on **Daybreak**, a
-watchface for the Pebble Time 2 and the Pebble 2 Duo with a 24-hour sun ring.
-Read this first; deeper material is linked throughout.
+watchface for the Pebble Time 2, the Pebble 2 Duo and the Pebble Round 2 with
+a 24-hour sun ring. Read this first; deeper material is linked throughout.
 
 ## Goals
 

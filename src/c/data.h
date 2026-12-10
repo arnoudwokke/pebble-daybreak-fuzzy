@@ -195,6 +195,9 @@ int date_dow_offset(int dow_position, const char* formatted);
 // narrow to carry both.
 void date_strip_dow(int dow_position, const char* formatted, char* out, int out_size);
 int compute_beats(time_t utc);
+// sin_lookup and cos_lookup, as fine above 45° as below.
+int32_t sin_fine(int32_t angle);
+int32_t cos_fine(int32_t angle);
 int compute_solar_elevation(time_t utc, int latitude_centi, int longitude_centi);
 // The sunrise and sunset around the solar noon nearest `near`.
 SunTimes compute_sun_times(time_t near, int latitude_centi, int longitude_centi);

@@ -7,17 +7,25 @@
 #include <time.h>
 #include <stdlib.h>
 
-// emery, or flint for test_flint.c.
-#if defined(TEST_FLINT)
-#define PBL_PLATFORM_FLINT 1
-#define PBL_BW 1
-#define PBL_DISPLAY_WIDTH 144
-#define PBL_DISPLAY_HEIGHT 168
-#else
+// The platform test_<platform>.c is built for.
+#if defined(TEST_EMERY)
 #define PBL_PLATFORM_EMERY 1
 #define PBL_COLOR 1
 #define PBL_DISPLAY_WIDTH 200
 #define PBL_DISPLAY_HEIGHT 228
+#elif defined(TEST_FLINT)
+#define PBL_PLATFORM_FLINT 1
+#define PBL_BW 1
+#define PBL_DISPLAY_WIDTH 144
+#define PBL_DISPLAY_HEIGHT 168
+#elif defined(TEST_GABBRO)
+#define PBL_PLATFORM_GABBRO 1
+#define PBL_COLOR 1
+#define PBL_ROUND 1
+#define PBL_DISPLAY_WIDTH 260
+#define PBL_DISPLAY_HEIGHT 260
+#else
+#error "Build with TEST_EMERY, TEST_FLINT or TEST_GABBRO."
 #endif
 #define PBL_HEALTH 1
 
@@ -90,6 +98,7 @@ typedef int32_t HealthValue;
 #define FONT_KEY_GOTHIC_24_BOLD "FONT_KEY_GOTHIC_24_BOLD"
 #define FONT_KEY_GOTHIC_14_BOLD "FONT_KEY_GOTHIC_14_BOLD"
 #define FONT_KEY_LECO_38_BOLD_NUMBERS "FONT_KEY_LECO_38_BOLD_NUMBERS"
+#define FONT_KEY_LECO_60_NUMBERS_AM_PM "FONT_KEY_LECO_60_NUMBERS_AM_PM"
 
 typedef enum {
   APP_MSG_OK = 0,
@@ -381,7 +390,7 @@ extern GColor mock_window_first_bg;
 extern int mock_inbox_received_count;
 extern int mock_inbox_dropped_count;
 extern int mock_wordwrap_calls;
-#define MOCK_MAX_FILL_RECTS 1024
+#define MOCK_MAX_FILL_RECTS 4096
 extern GRect mock_fill_rects[MOCK_MAX_FILL_RECTS];
 extern GColor mock_fill_rect_colors[MOCK_MAX_FILL_RECTS];
 extern int mock_fill_rect_count;
@@ -414,6 +423,7 @@ time_t time_start_of_today(void);
 #define TRIG_MAX_ANGLE 0x10000
 #define TRIG_MAX_RATIO 0xffff
 int32_t sin_lookup(int32_t angle);
+int32_t atan2_lookup(int16_t y, int16_t x);
 Window* window_create(void);
 void window_destroy(Window* window);
 Layer* window_get_root_layer(const Window* window);

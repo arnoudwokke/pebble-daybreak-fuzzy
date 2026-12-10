@@ -1,10 +1,11 @@
 #include "unity/src/unity.h"
 #include "pebble.h"
 
-// The app built for flint's black-and-white 144x168, one translation unit
-// like test_watchface.c. Only what differs from emery is tested here.
+// The app built for flint's black-and-white 144x168 screen, one translation
+// unit: the shared tests, then flint's own.
 #include "../src/c/data.c"
 #include "../src/c/ring.c"
+#include "../src/c/ring_round.c"
 #include "../src/c/digits.c"
 #include "../src/c/complication.c"
 #include "../src/c/theme.c"
@@ -13,31 +14,7 @@
 #include "../src/c/messaging.c"
 #include "../src/c/main.c"
 
-void setUp(void) {
-  mock_reset();
-  s_settings_theme = THEME_SETTING_INK;
-  apply_theme();
-}
-
-void tearDown(void) {}
-
-static void render_canvas(void) {
-  mock_text_runs_reset();
-  mock_fill_rect_reset();
-  canvas_update_proc(NULL, NULL);
-}
-
-// The colour the last fill covering (x, y) painted, or -1 for none.
-static int fill_color_at(int x, int y) {
-  for (int i = mock_fill_rect_count - 1; i >= 0; i--) {
-    GRect r = mock_fill_rects[i];
-    if (x >= r.origin.x && x < r.origin.x + r.size.w && y >= r.origin.y &&
-        y < r.origin.y + r.size.h) {
-      return (int)mock_fill_rect_colors[i];
-    }
-  }
-  return -1;
-}
+#include "shared_tests.c"
 
 static bool is_black_or_white(GColor c) {
   return gcolor_equal(c, GColorBlack) || gcolor_equal(c, GColorWhite);
@@ -147,6 +124,7 @@ void test_every_text_should_stay_inside_the_panel(void) {
 
 int main(void) {
   UNITY_BEGIN();
+  run_shared_tests();
   RUN_TEST(test_themes_should_be_black_and_white);
   RUN_TEST(test_ring_should_keep_its_own_colours_whatever_the_settings);
   RUN_TEST(test_markers_should_be_thin_white_bars);

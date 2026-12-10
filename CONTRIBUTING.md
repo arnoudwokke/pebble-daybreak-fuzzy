@@ -58,14 +58,17 @@ Forking? Change these in one sweep:
 - State changes call `request_ui_redraw()`; the canvas redraws only when what
   it shows has changed. Anything new on screen needs a field in its
   `UiSnapshot`.
-- Layout constants are for emery (200×228) and flint (144×168):
-  `layout.h`, `ring.h` and the fonts in `drawing.c` have a set for each.
+- Layout constants are for emery (200×228), flint (144×168) and gabbro
+  (round, 260×260): `layout.h` has a set for each, `ring.h` and the fonts in
+  `drawing.c` one for flint and one for the others. The round ring's geometry
+  is in `ring_round.c`, the rectangular one's in `ring.c`.
 - Tests `#include` the C sources directly (with `TEST_ENV` defined) so static
-  functions are reachable. Add tests to `test/test_watchface.c` and register
-  them with `RUN_TEST(...)`. Every file-scope `s_*` global is reset in
-  `reset_all_state()`; a lint in `test/Makefile` checks it. What differs on
-  a black-and-white screen goes in `test/test_flint.c`, the same sources
-  built for flint.
+  functions are reachable. Each platform has a file, `test/test_emery.c`,
+  `test/test_flint.c` and `test/test_gabbro.c`, that builds the app for it,
+  runs the shared tests in `test/shared_tests.c` and then its own: what
+  depends on the screen. Add a test to the shared file unless it does, and
+  register it with `RUN_TEST(...)` in the same file. Every file-scope `s_*` global is reset in
+  `reset_all_state()`; a lint in `test/Makefile` checks it.
 - The JS side splits the same way: `test/pkjs/` pins the pure decisions in
   `config.js`, `location.js` and `plugins.js`; `index.js`'s listener wiring is
   deliberately untested, like `main()`'s lifecycle.
