@@ -335,6 +335,26 @@ HealthServiceAccessibilityMask health_service_metric_accessible(HealthMetric met
   }
   return HealthServiceAccessibilityMaskAvailable;
 }
+int32_t mock_heart_rate_history_bpm = 0;
+time_t mock_heart_rate_history_at = 0;
+int mock_minute_history_count = 0;
+uint32_t health_service_get_minute_history(HealthMinuteData* minute_data, uint32_t max_records,
+                                           time_t* time_start, time_t* time_end) {
+  mock_minute_history_count++;
+  time_t start = *time_start / 60 * 60;
+  uint32_t n = (uint32_t)((*time_end + 59 - start) / 60);
+  if (n > max_records) n = max_records;
+  for (uint32_t i = 0; i < n; i++) {
+    time_t minute = start + (time_t)i * 60;
+    minute_data[i] = (HealthMinuteData){0};
+    if (mock_heart_rate_history_bpm > 0 && minute == mock_heart_rate_history_at / 60 * 60) {
+      minute_data[i].heart_rate_bpm = (uint8_t)mock_heart_rate_history_bpm;
+    }
+  }
+  *time_start = start;
+  *time_end = start + (time_t)n * 60;
+  return n;
+}
 HealthValue health_service_peek_current_value(HealthMetric metric) {
   mock_health_peek_count++;
   if (metric == HealthMetricHeartRateBPM) return mock_heart_rate;
@@ -609,6 +629,9 @@ void mock_reset(void) {
     mock_health_accessible[i] = HealthServiceAccessibilityMaskAvailable;
   }
   mock_heart_rate = 0;
+  mock_heart_rate_history_bpm = 0;
+  mock_heart_rate_history_at = 0;
+  mock_minute_history_count = 0;
 
   mock_health_sum_today_count = 0;
   mock_health_peek_count = 0;

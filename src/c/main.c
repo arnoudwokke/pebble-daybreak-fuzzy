@@ -23,16 +23,8 @@ static int s_fmt_dow = -1;
 // Data Updaters
 // -----------------------------------------------------------------------------
 
-typedef enum {
-  HEALTH_READ_RANGE_SUM,    // accessible + sum_today over [start of day, now]
-  HEALTH_READ_INSTANT_PEEK  // HR is only accessible at an instant: the
-                            // day-range form reports it unavailable and BPM
-                            // never shows
-} HealthReadMode;
-
-// One row per health metric: how it is read and what stands in for no data
-// — the divergences as data, and the sole runtime definition of the
-// sentinels: every update pass starts from these empty values, health
+// One row per summed health metric and what stands in for no data: the sole
+// runtime definition of the sentinels: every update pass starts from these empty values, health
 // hardware or not. A metric is read while any visible slot's spec
 // attributes it (complication.c's .health_metric); the watchful source list
 // is the registry's, not this table's. `events` is the set of health events
@@ -47,7 +39,6 @@ typedef struct {
   HealthMetric metric;
   int* target;
   int empty_value;
-  HealthReadMode mode;
   int divisor;  // seconds → display unit (active minutes)
   unsigned events;
 } HealthRead;
@@ -56,28 +47,78 @@ static const HealthRead s_health_reads[] = {
     {.metric = HealthMetricStepCount,
      .target = &s_step_count,
      .empty_value = -1,
-     .mode = HEALTH_READ_RANGE_SUM,
      .divisor = 1,
      .events = HEALTH_EVENT_BIT(HealthEventMovementUpdate)},
     {.metric = HealthMetricSleepSeconds,
      .target = &s_sleep_seconds,
      .empty_value = -1,
-     .mode = HEALTH_READ_RANGE_SUM,
      .divisor = 1,
      .events = HEALTH_EVENT_BIT(HealthEventSleepUpdate)},
     {.metric = HealthMetricActiveSeconds,
      .target = &s_active_minutes,
      .empty_value = -1,
-     .mode = HEALTH_READ_RANGE_SUM,
      .divisor = 60,
      .events = HEALTH_EVENT_BIT(HealthEventMovementUpdate)},
-    {.metric = HealthMetricHeartRateBPM,
-     .target = &s_heart_rate,
-     .empty_value = 0,
-     .mode = HEALTH_READ_INSTANT_PEEK,
-     .divisor = 1,
-     .events = HEALTH_EVENT_BIT(HealthEventHeartRateUpdate)},
 };
+
+#if defined(PBL_HEALTH)
+// PebbleOS keeps its own heart rate for 15 minutes only, which hourly sampling
+// leaves blank most of the hour; the face keeps the last reading for longer.
+#define HEART_RATE_MAX_AGE_S (2 * 60 * 60)
+static time_t s_heart_rate_at;
+static bool s_heart_rate_history_read;
+
+static void forget_heart_rate(void) {
+  s_heart_rate = 0;
+  s_heart_rate_at = 0;
+}
+
+static void read_heart_rate_history(time_t now) {
+  const uint32_t minutes = HEART_RATE_MAX_AGE_S / 60 + 1;
+  HealthMinuteData* data = malloc(minutes * sizeof(HealthMinuteData));
+  if (!data) return;
+  time_t start = now - HEART_RATE_MAX_AGE_S;
+  time_t end = now;
+  uint32_t n = health_service_get_minute_history(data, minutes, &start, &end);
+  for (uint32_t i = n; i-- > 0;) {
+    if (!data[i].is_invalid && data[i].heart_rate_bpm > 0) {
+      s_heart_rate = data[i].heart_rate_bpm;
+      s_heart_rate_at = start + (time_t)i * 60;
+      break;
+    }
+  }
+  free(data);
+}
+
+// A reading comes with each heart rate event; the minute history is read only
+// when the window starts showing heart rate with no reading in hand.
+static void update_heart_rate(unsigned trigger, time_t now) {
+  if (!any_slot_monitors_health(HealthMetricHeartRateBPM)) {
+    forget_heart_rate();
+    s_heart_rate_history_read = false;
+    return;
+  }
+  HealthServiceAccessibilityMask mask =
+      health_service_metric_accessible(HealthMetricHeartRateBPM, now, now);
+  if (mask & HealthServiceAccessibilityMaskNoPermission) {
+    forget_heart_rate();
+    s_heart_rate_history_read = false;
+    return;
+  }
+  if (trigger == HEALTH_EVENT_BIT(HealthEventHeartRateUpdate)) {
+    HealthValue bpm = health_service_peek_current_value(HealthMetricHeartRateBPM);
+    if (bpm > 0) {
+      s_heart_rate = (int)bpm;
+      s_heart_rate_at = now;
+    }
+  }
+  if (!s_heart_rate_history_read) {
+    s_heart_rate_history_read = true;
+    if (!s_heart_rate_at) read_heart_rate_history(now);
+  }
+  if (s_heart_rate_at && now - s_heart_rate_at >= HEART_RATE_MAX_AGE_S) forget_heart_rate();
+}
+#endif
 
 // Every update pass starts the metrics it refreshes from the table's empty
 // values: a skipped or denied metric keeps its sentinel, a watched and
@@ -105,15 +146,11 @@ static void update_health_metrics(unsigned trigger) {
     if (!(read->events & trigger)) continue;
     if (!any_slot_monitors_health(read->metric)) continue;
     HealthServiceAccessibilityMask mask =
-        read->mode == HEALTH_READ_INSTANT_PEEK
-            ? health_service_metric_accessible(read->metric, now, now)
-            : health_service_metric_accessible(read->metric, start, now);
+        health_service_metric_accessible(read->metric, start, now);
     if (!(mask & HealthServiceAccessibilityMaskAvailable)) continue;
-    int32_t value = read->mode == HEALTH_READ_INSTANT_PEEK
-                        ? health_service_peek_current_value(read->metric)
-                        : health_service_sum_today(read->metric);
-    *read->target = (int)(value / read->divisor);
+    *read->target = (int)(health_service_sum_today(read->metric) / read->divisor);
   }
+  if (trigger & HEALTH_EVENT_BIT(HealthEventHeartRateUpdate)) update_heart_rate(trigger, now);
 #endif
 }
 

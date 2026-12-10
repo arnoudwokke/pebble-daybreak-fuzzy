@@ -26,6 +26,8 @@ Daybreak starts from [Nostalgic Commander](https://github.com/bemyak/nostalgic_c
 - The short date is day first by default: 31-12.
 - The bottom middle window shows active minutes by default, not heart rate,
   which not every watch measures.
+- Heart rate shows the last reading for two hours, where PebbleOS keeps it
+  for 15 minutes.
 - Six small windows, three on top and three at the bottom, each with one
   reading; warning colours go on the value's text.
 - The phone sends the location on its own, at launch and every 30 minutes.

@@ -80,6 +80,8 @@ static void reset_all_state(void) {
   // File-scope caches and counters (main.c / drawing.c).
   s_last_movement_refresh = 0;
   s_last_sleep_refresh = 0;
+  s_heart_rate_at = 0;
+  s_heart_rate_history_read = false;
   s_subscribed = (SubscriptionSet){0};
   s_fmt_yday = -1;
   s_fmt_format = -1;
@@ -344,7 +346,7 @@ void test_registry_health_metrics_match_the_reads_table(void) {
                                   "health attribution differs from the expected set");
     if (row->health_metric == HEALTH_METRIC_NONE) continue;
     found++;
-    bool in_reads = false;
+    bool in_reads = row->health_metric == HealthMetricHeartRateBPM;  // read on its own
     for (int r = 0; r < read_count; r++) {
       if ((int)s_health_reads[r].metric == row->health_metric) in_reads = true;
     }
@@ -1344,16 +1346,14 @@ void test_settings_persistence_is_decoupled_from_message_key_ids(void) {
   TEST_ASSERT_EQUAL_INT(DATA_SOURCE_BEATS, s_complication_slots[0].source);
 }
 
-void test_health_read_table_should_pin_each_metric_mode_and_sentinel(void) {
+void test_health_read_table_should_pin_each_summed_metric(void) {
   const struct {
     int* global;
     HealthMetric metric;
-    HealthReadMode mode;
   } want[] = {
-      {&s_step_count, HealthMetricStepCount, HEALTH_READ_RANGE_SUM},
-      {&s_sleep_seconds, HealthMetricSleepSeconds, HEALTH_READ_RANGE_SUM},
-      {&s_active_minutes, HealthMetricActiveSeconds, HEALTH_READ_RANGE_SUM},
-      {&s_heart_rate, HealthMetricHeartRateBPM, HEALTH_READ_INSTANT_PEEK},
+      {&s_step_count, HealthMetricStepCount},
+      {&s_sleep_seconds, HealthMetricSleepSeconds},
+      {&s_active_minutes, HealthMetricActiveSeconds},
   };
   const unsigned rows = sizeof(s_health_reads) / sizeof(s_health_reads[0]);
   TEST_ASSERT_EQUAL_UINT(sizeof(want) / sizeof(want[0]), rows);
@@ -1364,18 +1364,18 @@ void test_health_read_table_should_pin_each_metric_mode_and_sentinel(void) {
         TEST_ASSERT_FALSE(found);  // one row per global, no shadows
         found = true;
         TEST_ASSERT_EQUAL_INT(want[w].metric, s_health_reads[j].metric);
-        TEST_ASSERT_EQUAL_INT(want[w].mode, s_health_reads[j].mode);
       }
     }
     TEST_ASSERT_TRUE(found);
   }
 }
 
-void test_update_health_info_should_read_heart_rate(void) {
+void test_update_health_info_should_read_heart_rate_from_the_minute_history(void) {
   // The mock reports HR inaccessible for range queries (like real firmware),
-  // so this passing proves update_health_info uses an instant query.
+  // so this passing proves the permission check is an instant query.
   s_complication_slots[4].source = DATA_SOURCE_HEART_RATE;
-  mock_heart_rate = 72;
+  mock_heart_rate_history_bpm = 72;
+  mock_heart_rate_history_at = time(NULL) - 50 * 60;
   update_health_info();
   TEST_ASSERT_EQUAL_INT(72, s_heart_rate);
 
@@ -1383,12 +1383,66 @@ void test_update_health_info_should_read_heart_rate(void) {
   get_source_data(DATA_SOURCE_HEART_RATE, buf, sizeof(buf));
   TEST_ASSERT_EQUAL_STRING("72", buf);
 
-  // No recent reading: 0 renders as the no-data state
-  mock_heart_rate = 0;
+  update_health_info();
+  TEST_ASSERT_EQUAL_INT(1, mock_minute_history_count);
+  TEST_ASSERT_EQUAL_INT(0, mock_health_peek_count);
+
+  // Two hours after the reading: the no-data state, without reading the history again.
+  mock_time_offset += 70 * 60;
   update_health_info();
   TEST_ASSERT_EQUAL_INT(0, s_heart_rate);
   get_source_data(DATA_SOURCE_HEART_RATE, buf, sizeof(buf));
   TEST_ASSERT_EQUAL_STRING("--", buf);
+  TEST_ASSERT_EQUAL_INT(1, mock_minute_history_count);
+}
+
+void test_update_health_info_should_show_no_heart_rate_without_a_recent_reading(void) {
+  s_complication_slots[4].source = DATA_SOURCE_HEART_RATE;
+  mock_heart_rate_history_bpm = 72;
+  mock_heart_rate_history_at = time(NULL) - 3 * 60 * 60;
+  update_health_info();
+  TEST_ASSERT_EQUAL_INT(0, s_heart_rate);
+}
+
+void test_heart_rate_event_reading_should_last_two_hours(void) {
+  s_complication_slots[4].source = DATA_SOURCE_HEART_RATE;
+  mock_heart_rate = 72;
+  health_handler(HealthEventHeartRateUpdate, NULL);
+  TEST_ASSERT_EQUAL_INT(72, s_heart_rate);
+
+  // PebbleOS drops its own value after 15 minutes; the face keeps it.
+  mock_heart_rate = 0;
+  mock_time_offset += HEART_RATE_MAX_AGE_S - 60;
+  update_health_info();
+  TEST_ASSERT_EQUAL_INT(72, s_heart_rate);
+
+  mock_time_offset += 60;
+  update_health_info();
+  TEST_ASSERT_EQUAL_INT(0, s_heart_rate);
+  TEST_ASSERT_EQUAL_INT(0, mock_minute_history_count);
+}
+
+void test_heart_rate_event_without_a_value_should_keep_the_last_reading(void) {
+  s_complication_slots[4].source = DATA_SOURCE_HEART_RATE;
+  mock_heart_rate = 72;
+  health_handler(HealthEventHeartRateUpdate, NULL);
+  mock_heart_rate = 0;
+  health_handler(HealthEventHeartRateUpdate, NULL);
+  TEST_ASSERT_EQUAL_INT(72, s_heart_rate);
+}
+
+void test_heart_rate_history_should_be_read_when_a_window_takes_heart_rate(void) {
+  set_slots(kSlotsNoHealth);
+  mock_heart_rate_history_bpm = 58;
+  mock_heart_rate_history_at = time(NULL) - 10 * 60;
+  update_health_info();
+  TEST_ASSERT_EQUAL_INT(0, mock_minute_history_count);
+  TEST_ASSERT_EQUAL_INT(0, s_heart_rate);
+
+  s_complication_slots[0].source = DATA_SOURCE_HEART_RATE;
+  update_health_info();
+  TEST_ASSERT_EQUAL_INT(1, mock_minute_history_count);
+  TEST_ASSERT_EQUAL_INT(58, s_heart_rate);
 }
 
 void test_update_health_info_should_do_nothing_with_no_health_slots(void) {
@@ -1501,7 +1555,7 @@ void test_health_events_should_read_only_their_own_metrics(void) {
                         s_sleep_seconds);
   TEST_ASSERT_EQUAL_INT(77, s_heart_rate);
 
-  // Heart rate: HR alone, through the instant peek.
+  // Heart rate: HR alone, through the peek.
   reset_health_read_counts();
   mock_heart_rate = 64;
   health_handler(HealthEventHeartRateUpdate, NULL);
@@ -1512,12 +1566,12 @@ void test_health_events_should_read_only_their_own_metrics(void) {
   TEST_ASSERT_EQUAL_INT((int)mock_health_sum_today_value[HealthMetricSleepSeconds],
                         s_sleep_seconds);
 
-  // Significant: everything.
+  // Significant: everything, heart rate from the reading in hand.
   reset_health_read_counts();
   health_handler(HealthEventSignificantUpdate, NULL);
   TEST_ASSERT_EQUAL_INT(4, mock_health_accessible_count);
   TEST_ASSERT_EQUAL_INT(3, mock_health_sum_today_count);
-  TEST_ASSERT_EQUAL_INT(1, mock_health_peek_count);
+  TEST_ASSERT_EQUAL_INT(0, mock_health_peek_count);
 }
 
 void test_health_events_the_face_does_not_use_should_read_nothing(void) {
@@ -1535,7 +1589,7 @@ void test_minute_tick_should_read_every_health_metric(void) {
   tick_handler(&t, MINUTE_UNIT);
   TEST_ASSERT_EQUAL_INT(4, mock_health_accessible_count);
   TEST_ASSERT_EQUAL_INT(3, mock_health_sum_today_count);
-  TEST_ASSERT_EQUAL_INT(1, mock_health_peek_count);
+  TEST_ASSERT_EQUAL_INT(1, mock_minute_history_count);
 }
 
 void test_undisplayed_health_metrics_should_read_as_no_data(void) {
@@ -1883,7 +1937,8 @@ void test_update_health_info_should_land_each_metric_on_its_own_target(void) {
   // wrong-metric wiring land a tell-tale value, and the divisor in
   // update_health_info's table shows up as the seconds → minutes step.
   s_complication_slots[0].source = DATA_SOURCE_HEART_RATE;
-  mock_heart_rate = 72;
+  mock_heart_rate_history_bpm = 72;
+  mock_heart_rate_history_at = time(NULL) - 60;
   update_health_info();
   TEST_ASSERT_EQUAL_INT((int)mock_health_sum_today_value[HealthMetricStepCount], s_step_count);
   TEST_ASSERT_EQUAL_INT((int)mock_health_sum_today_value[HealthMetricSleepSeconds],
@@ -2939,8 +2994,12 @@ int main(void) {
   RUN_TEST(test_persist_keys_should_be_unique);
   RUN_TEST(test_night_theme_should_round_trip_through_persistence_and_default_off);
   RUN_TEST(test_settings_persistence_is_decoupled_from_message_key_ids);
-  RUN_TEST(test_health_read_table_should_pin_each_metric_mode_and_sentinel);
-  RUN_TEST(test_update_health_info_should_read_heart_rate);
+  RUN_TEST(test_health_read_table_should_pin_each_summed_metric);
+  RUN_TEST(test_update_health_info_should_read_heart_rate_from_the_minute_history);
+  RUN_TEST(test_update_health_info_should_show_no_heart_rate_without_a_recent_reading);
+  RUN_TEST(test_heart_rate_event_reading_should_last_two_hours);
+  RUN_TEST(test_heart_rate_event_without_a_value_should_keep_the_last_reading);
+  RUN_TEST(test_heart_rate_history_should_be_read_when_a_window_takes_heart_rate);
   RUN_TEST(test_update_health_info_should_do_nothing_with_no_health_slots);
   RUN_TEST(test_update_health_info_should_read_only_displayed_metrics);
   RUN_TEST(test_update_health_info_should_land_each_metric_on_its_own_target);
