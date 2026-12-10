@@ -20,8 +20,15 @@ typedef struct {
 } Font;
 
 static const Font TITLE_FONT = {FONT_KEY_GOTHIC_14, 18};
+#if defined(PBL_PLATFORM_FLINT)
+static const Font VALUE_FONT = {FONT_KEY_GOTHIC_14_BOLD, 18};
+static const Font DATE_FONT = {FONT_KEY_GOTHIC_18_BOLD, 22};
+// flint has LECO in the clock's size, so its clock is the system font.
+static const Font CLOCK_FONT = {FONT_KEY_LECO_38_BOLD_NUMBERS, 44};
+#else
 static const Font VALUE_FONT = {FONT_KEY_GOTHIC_18_BOLD, 22};
 static const Font DATE_FONT = {FONT_KEY_GOTHIC_24_BOLD, 30};
+#endif
 
 typedef struct {
   const char* text;
@@ -262,9 +269,11 @@ static void draw_ring_row(GContext* ctx, const Daylight* d, int y, int x0, int x
 // The marker's colour, with the frame's color on its two sides along the
 // ring. The screen's edge closes the outer side; the inner one is the panel's
 // frame line, drawn on along the marker so a marker reaching into a corner
-// stays closed where the frame stops.
+// stays closed where the frame stops. A black-and-white screen's white bar
+// needs no edge.
 static void draw_marker(GContext* ctx, int seconds, GColor color) {
   GRect m = ring_marker_rect(seconds / 60);
+#if defined(PBL_COLOR)
   GColor edge = s_active_theme->frame;
   fill(ctx, m, edge);
   if (m.size.w < m.size.h) {
@@ -276,6 +285,9 @@ static void draw_marker(GContext* ctx, int seconds, GColor color) {
     int y = m.origin.y == 0 ? RING_W : RING_SCREEN_H - RING_W - PANEL_FRAME_PX;
     fill(ctx, GRect(m.origin.x, y, m.size.w, PANEL_FRAME_PX), edge);
   }
+#else
+  fill(ctx, m, color);
+#endif
 }
 
 // The sun's 10px disc, row by row: its outer and inner spans, as the mockups'
@@ -381,8 +393,13 @@ static void draw_window(GContext* ctx, int index) {
 }
 
 static void draw_clock_and_date(GContext* ctx) {
+#if defined(PBL_PLATFORM_FLINT)
+  draw_accented(ctx, &CLOCK_FONT, FACE_CENTER_X, CLOCK_Y, IN_X1 - IN_X0, s_time_text, -1, 0,
+                s_active_theme->text_primary, s_active_theme->text_primary);
+#else
   graphics_context_set_fill_color(ctx, s_active_theme->text_primary);
   digits_draw(ctx, GPoint(FACE_CENTER_X - digits_width(s_time_text) / 2, CLOCK_INK_Y), s_time_text);
+#endif
   draw_accented(ctx, &DATE_FONT, FACE_CENTER_X, DATE_Y, PANEL_RECT.size.w - 2 * PANEL_FRAME_PX,
                 s_date_display, date_dow_offset(s_settings_dow_position, s_date_display), DOW_LEN,
                 s_active_theme->text_primary, s_active_theme->mark);

@@ -19,7 +19,8 @@
       "Location"
     ],
     "targetPlatforms": [
-      "emery"
+      "emery",
+      "flint"
     ],
     "capabilities": [
       "location",

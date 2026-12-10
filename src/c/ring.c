@@ -122,7 +122,7 @@ GRect ring_sun_rect(int minute_of_day) {
 
 GRect ring_marker_rect(int minute_of_day) {
   RingPoint p = ring_point(minute_of_day);
-  const int size = RING_W + 4;
+  const int size = RING_MARKER_LEN;
   switch (p.side) {
     case RING_TOP:
     case RING_BOTTOM: {

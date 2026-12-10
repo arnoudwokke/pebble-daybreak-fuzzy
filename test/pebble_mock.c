@@ -260,6 +260,7 @@ int mock_wordwrap_calls = 0;
 char mock_text_runs[MOCK_MAX_TEXT_RUNS][128];
 GColor mock_text_run_colors[MOCK_MAX_TEXT_RUNS];
 GRect mock_text_run_boxes[MOCK_MAX_TEXT_RUNS];
+const char* mock_text_run_fonts[MOCK_MAX_TEXT_RUNS];
 int mock_text_run_count = 0;
 void mock_text_runs_reset(void) {
   mock_text_run_count = 0;
@@ -268,7 +269,6 @@ void graphics_draw_text(GContext* ctx, const char* text, GFont const font, const
                         const GTextOverflowMode overflow_mode, const GTextAlignment alignment,
                         GTextAttributes* text_attributes) {
   (void)ctx;
-  (void)font;
   (void)alignment;
   (void)text_attributes;
   if (overflow_mode == GTextOverflowModeWordWrap) mock_wordwrap_calls++;
@@ -281,6 +281,7 @@ void graphics_draw_text(GContext* ctx, const char* text, GFont const font, const
   snprintf(mock_text_runs[mock_text_run_count], sizeof(mock_text_runs[0]), "%s", text);
   mock_text_run_colors[mock_text_run_count] = s_mock_text_color;
   mock_text_run_boxes[mock_text_run_count] = box;
+  mock_text_run_fonts[mock_text_run_count] = (const char*)font;
   mock_text_run_count++;
 }
 GRect mock_fill_rects[MOCK_MAX_FILL_RECTS];

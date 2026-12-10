@@ -77,9 +77,81 @@ void test_ring_should_keep_its_own_colours_whatever_the_settings(void) {
   TEST_ASSERT_EQUAL_INT(GColorWhite, fill_color_at(72, 4));
 }
 
+void test_markers_should_be_thin_white_bars(void) {
+  s_sun_times = (SunTimes){.kind = SUN_RISES_AND_SETS,
+                           .rise = time_start_of_today() + 6 * 3600,
+                           .set = time_start_of_today() + 18 * 3600};
+  render_canvas();
+  GRect m = ring_marker_rect(6 * 60);
+  TEST_ASSERT_EQUAL_INT(RING_W, m.size.w);
+  TEST_ASSERT_EQUAL_INT(4, m.size.h);
+  for (int y = m.origin.y; y < m.origin.y + m.size.h; y++) {
+    TEST_ASSERT_EQUAL_INT(GColorWhite, fill_color_at(0, y));
+    TEST_ASSERT_EQUAL_INT(GColorWhite, fill_color_at(RING_W - 1, y));
+  }
+  TEST_ASSERT_EQUAL_INT(GColorLightGray, fill_color_at(3, m.origin.y - 1));
+  TEST_ASSERT_EQUAL_INT(GColorBlack, fill_color_at(3, m.origin.y + m.size.h));
+}
+
+// Inside the panel's frame.
+static bool inside_panel(GRect r) {
+  return r.origin.x >= IN_X0 && r.origin.y >= IN_Y0 && r.origin.x + r.size.w <= IN_X1 &&
+         r.origin.y + r.size.h <= IN_Y1;
+}
+
+void test_windows_should_fit_the_panel_side_by_side(void) {
+  for (int i = 0; i < NUM_SLOTS; i++) {
+    TEST_ASSERT_TRUE(inside_panel(s_complication_slots[i].box_rect));
+  }
+  for (int row = 0; row < 2; row++) {
+    for (int i = 0; i < 2; i++) {
+      GRect a = s_complication_slots[3 * row + i].box_rect;
+      GRect b = s_complication_slots[3 * row + i + 1].box_rect;
+      TEST_ASSERT_TRUE(a.origin.x + a.size.w <= b.origin.x);
+    }
+  }
+  GRect top = s_complication_slots[SLOT_IDX_TOP_LEFT].box_rect;
+  TEST_ASSERT_TRUE(top.origin.y + top.size.h <= CLOCK_Y);
+  TEST_ASSERT_TRUE(DATE_Y + 22 <= BOTTOM_ROW_Y);
+}
+
+void test_clock_should_be_the_system_leco(void) {
+  snprintf(s_time_text, sizeof(s_time_text), "%s", "08:45");
+  render_canvas();
+  int at = -1;
+  for (int i = 0; i < mock_text_run_count; i++) {
+    if (strcmp(mock_text_runs[i], "08:45") == 0) at = i;
+  }
+  TEST_ASSERT_TRUE(at >= 0);
+  TEST_ASSERT_EQUAL_STRING(FONT_KEY_LECO_38_BOLD_NUMBERS, mock_text_run_fonts[at]);
+  // No digits drawn as rectangles: nothing is filled in the clock's band
+  // between the frame's ticks.
+  for (int i = 0; i < mock_fill_rect_count; i++) {
+    GRect r = mock_fill_rects[i];
+    bool in_band = r.origin.y >= CLOCK_Y && r.origin.y < CLOCK_Y + CLOCK_FONT.line_h;
+    bool off_ticks = r.origin.x >= IN_X0 + 8 && r.origin.x < IN_X1 - 8;
+    TEST_ASSERT_FALSE(in_band && off_ticks);
+  }
+}
+
+void test_every_text_should_stay_inside_the_panel(void) {
+  snprintf(s_time_text, sizeof(s_time_text), "%s", "23:59");
+  s_step_count = 12345;
+  s_sleep_seconds = 8 * 3600 + 23 * 60;
+  render_canvas();
+  TEST_ASSERT_TRUE(mock_text_run_count > 0);
+  for (int i = 0; i < mock_text_run_count; i++) {
+    TEST_ASSERT_TRUE_MESSAGE(inside_panel(mock_text_run_boxes[i]), mock_text_runs[i]);
+  }
+}
+
 int main(void) {
   UNITY_BEGIN();
   RUN_TEST(test_themes_should_be_black_and_white);
   RUN_TEST(test_ring_should_keep_its_own_colours_whatever_the_settings);
+  RUN_TEST(test_markers_should_be_thin_white_bars);
+  RUN_TEST(test_windows_should_fit_the_panel_side_by_side);
+  RUN_TEST(test_clock_should_be_the_system_leco);
+  RUN_TEST(test_every_text_should_stay_inside_the_panel);
   return UNITY_END();
 }

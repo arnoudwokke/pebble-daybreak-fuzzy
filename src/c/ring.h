@@ -9,8 +9,10 @@
 // that runs faster round it.
 #if defined(PBL_PLATFORM_FLINT)
 #define RING_W 8
+#define RING_MARKER_LEN 4
 #else
 #define RING_W 12
+#define RING_MARKER_LEN (RING_W + 4)
 #endif
 #define RING_SCREEN_W PBL_DISPLAY_WIDTH
 #define RING_SCREEN_H PBL_DISPLAY_HEIGHT
@@ -44,6 +46,6 @@ int ring_pixel_seconds(int x, int y);
 // the screen's edge.
 GRect ring_sun_rect(int minute_of_day);
 
-// A sunrise or sunset marker: a square across the whole ring, 4px longer
-// than the ring is wide, centred on the hour's place and kept on screen.
+// A sunrise or sunset marker: across the whole ring and RING_MARKER_LEN
+// along it, centred on the hour's place and kept on screen.
 GRect ring_marker_rect(int minute_of_day);

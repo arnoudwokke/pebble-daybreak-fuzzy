@@ -88,6 +88,8 @@ typedef int32_t HealthValue;
 #define FONT_KEY_GOTHIC_14 "FONT_KEY_GOTHIC_14"
 #define FONT_KEY_GOTHIC_18_BOLD "FONT_KEY_GOTHIC_18_BOLD"
 #define FONT_KEY_GOTHIC_24_BOLD "FONT_KEY_GOTHIC_24_BOLD"
+#define FONT_KEY_GOTHIC_14_BOLD "FONT_KEY_GOTHIC_14_BOLD"
+#define FONT_KEY_LECO_38_BOLD_NUMBERS "FONT_KEY_LECO_38_BOLD_NUMBERS"
 
 typedef enum {
   APP_MSG_OK = 0,
@@ -392,6 +394,7 @@ void mock_fill_rect_reset(void);
 extern char mock_text_runs[MOCK_MAX_TEXT_RUNS][128];
 extern GColor mock_text_run_colors[MOCK_MAX_TEXT_RUNS];
 extern GRect mock_text_run_boxes[MOCK_MAX_TEXT_RUNS];
+extern const char* mock_text_run_fonts[MOCK_MAX_TEXT_RUNS];
 extern int mock_text_run_count;
 void mock_text_runs_reset(void);
 extern GRect mock_unobstructed_bounds;

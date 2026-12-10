@@ -19,6 +19,8 @@ Daybreak starts from [Nostalgic Commander](https://github.com/bemyak/nostalgic_c
 - The Paper theme (white).
 - A custom label for any window, not only a Pebble complication's.
 - The ring's colours can be picked: day, night, sunrise, sunset, sun and moon.
+- The Pebble 2 Duo (flint): the same face on 144×168 in black and white,
+  with an 8px ring, smaller fonts and a LECO 38 clock.
 
 ### Changed
 
