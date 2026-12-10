@@ -565,6 +565,32 @@ int32_t sin_lookup(int32_t angle) {
   return (int32_t)(sum * TRIG_MAX_RATIO + (sum < 0 ? -0.5 : 0.5));
 }
 
+// The SDK's atan2 by its octants, the arctangent off a series where the
+// firmware's table steps by up to 0.2°.
+int32_t atan2_lookup(int16_t y, int16_t x) {
+  if (y == 0) return x >= 0 ? 0 : TRIG_MAX_ANGLE / 2;
+  double ax = x < 0 ? -x : x;
+  double ay = y < 0 ? -y : y;
+  double t = ay <= ax ? ay / ax : ax / ay;
+  // atan t = 2 atan(t / (1 + sqrt(1 + t²))), the latter's argument small.
+  double s = 1 + t * t;
+  double root = s;
+  for (int i = 0; i < 30; i++) root = 0.5 * (root + s / root);
+  double u = t / (1 + root);
+  double term = u;
+  double sum = u;
+  for (int n = 1; n < 12; n++) {
+    term *= -u * u;
+    sum += term / (2 * n + 1);
+  }
+  double turns = 2 * sum / 6.283185307179586;
+  if (ay > ax) turns = 0.25 - turns;
+  if (x < 0) turns = 0.5 - turns;
+  if (y < 0) turns = 1.0 - turns;
+  int32_t angle = (int32_t)(turns * TRIG_MAX_ANGLE + 0.5);
+  return angle % TRIG_MAX_ANGLE;
+}
+
 Window* window_create(void) {
   return NULL;
 }

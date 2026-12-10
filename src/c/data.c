@@ -82,7 +82,7 @@ static bool is_leap_year(int year) {
 
 // sin_lookup only interpolates below ~45°; above it, it returns raw table
 // steps (~0.35°). Up there the sine is derived from the interpolated range.
-static int32_t sin_fine(int32_t angle) {
+int32_t sin_fine(int32_t angle) {
   angle = (angle % TRIG_MAX_ANGLE + TRIG_MAX_ANGLE) % TRIG_MAX_ANGLE;
   int32_t sign = 1;
   if (angle >= TRIG_MAX_ANGLE / 2) {
@@ -97,7 +97,7 @@ static int32_t sin_fine(int32_t angle) {
                  (int32_t)((2 * half_sin * half_sin + TRIG_MAX_RATIO / 2) / TRIG_MAX_RATIO));
 }
 
-static int32_t cos_fine(int32_t angle) {
+int32_t cos_fine(int32_t angle) {
   return sin_fine(angle + TRIG_MAX_ANGLE / 4);
 }
 

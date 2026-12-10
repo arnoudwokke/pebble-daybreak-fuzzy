@@ -5,6 +5,7 @@
 // the shared tests, then emery's own.
 #include "../src/c/data.c"
 #include "../src/c/ring.c"
+#include "../src/c/ring_round.c"
 #include "../src/c/digits.c"
 #include "../src/c/complication.c"
 #include "../src/c/theme.c"

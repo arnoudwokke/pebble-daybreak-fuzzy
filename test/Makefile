@@ -4,7 +4,7 @@ CFLAGS = -Wall -Wextra -Werror -I. -I./unity/src -g -DTEST_ENV \
          -fno-omit-frame-pointer
 # One binary per platform: test_<platform>.c builds the app for it, runs the
 # shared tests (shared_tests.c) and then its own.
-PLATFORMS = emery flint
+PLATFORMS = emery flint gabbro
 TARGETS = $(PLATFORMS:%=test_%)
 COMMON_SRCS = pebble_mock.c unity/src/unity.c
 

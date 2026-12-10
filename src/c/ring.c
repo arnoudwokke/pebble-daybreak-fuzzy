@@ -1,6 +1,8 @@
 #include <pebble.h>
 #include "ring.h"
 
+#if !defined(PBL_ROUND)
+
 #define MID (RING_W / 2)
 #define PANEL_X1 (RING_SCREEN_W - RING_W)
 #define PANEL_Y1 (RING_SCREEN_H - RING_W)
@@ -135,3 +137,5 @@ GRect ring_marker_rect(int minute_of_day) {
     }
   }
 }
+
+#endif

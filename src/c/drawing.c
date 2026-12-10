@@ -266,6 +266,55 @@ static void draw_ring_row(GContext* ctx, const Daylight* d, int y, int x0, int x
   }
 }
 
+#if defined(PBL_ROUND)
+
+// The pixels of `box` that `color_at` paints, a rect per run along each row.
+typedef bool (*PixelColor)(int x, int y, const void* arg, GColor* color);
+
+static void fill_runs(GContext* ctx, GRect box, PixelColor color_at, const void* arg) {
+  int x_end = box.origin.x + box.size.w;
+  for (int y = box.origin.y; y < box.origin.y + box.size.h; y++) {
+    int start = 0;
+    bool open = false;
+    GColor run = GColorClear;
+    for (int x = box.origin.x; x <= x_end; x++) {
+      GColor c = GColorClear;
+      bool on = x < x_end && color_at(x, y, arg, &c);
+      if (open && (!on || !gcolor_equal(c, run))) {
+        fill(ctx, GRect(start, y, x - start, 1), run);
+        open = false;
+      }
+      if (on && !open) {
+        start = x;
+        run = c;
+        open = true;
+      }
+    }
+  }
+}
+
+typedef struct {
+  int seconds;
+  GColor body;
+} Marker;
+
+static bool marker_color_at(int x, int y, const void* arg, GColor* color) {
+  const Marker* m = arg;
+  RingMarkerPart part = ring_marker_part(m->seconds, x, y);
+  if (part == RING_MARKER_NONE) return false;
+  *color = part == RING_MARKER_BODY ? m->body : s_active_theme->frame;
+  return true;
+}
+
+// The marker's colour, with the frame's colour on its two sides along the
+// ring.
+static void draw_marker(GContext* ctx, int seconds, GColor color) {
+  Marker m = {.seconds = seconds, .body = color};
+  fill_runs(ctx, ring_marker_box(seconds), marker_color_at, &m);
+}
+
+#else
+
 // The marker's colour, with the frame's color on its two sides along the
 // ring. The screen's edge closes the outer side; the inner one is the panel's
 // frame line, drawn on along the marker so a marker reaching into a corner
@@ -290,6 +339,8 @@ static void draw_marker(GContext* ctx, int seconds, GColor color) {
 #endif
 }
 
+#endif
+
 // The sun's 10px disc, row by row: its outer and inner spans, as the mockups'
 // ellipse draws them.
 static const int8_t s_sun_outer[10] = {3, 2, 1, 0, 0, 0, 0, 1, 2, 3};
@@ -313,12 +364,19 @@ static void draw_ring(GContext* ctx) {
   GColor day = ring_color(s_settings_ring_day, GColorLightGray);
   GColor night = ring_color(s_settings_ring_night, GColorBlack);
   for (int y = 0; y < RING_SCREEN_H; y++) {
+#if defined(PBL_ROUND)
+    int16_t spans[4];
+    int n = ring_row_spans(y, RING_R_IN, RING_R_OUT, spans);
+    for (int i = 0; i < n; i++)
+      draw_ring_row(ctx, &d, y, spans[2 * i], spans[2 * i + 1], day, night);
+#else
     if (y < RING_W || y >= RING_SCREEN_H - RING_W) {
       draw_ring_row(ctx, &d, y, 0, RING_SCREEN_W, day, night);
     } else {
       draw_ring_row(ctx, &d, y, 0, RING_W, day, night);
       draw_ring_row(ctx, &d, y, RING_SCREEN_W - RING_W, RING_SCREEN_W, day, night);
     }
+#endif
   }
   if (d.kind == SUN_RISES_AND_SETS) {
     draw_marker(ctx, d.rise, ring_color(s_settings_ring_sunrise, GColorWhite));
@@ -335,6 +393,46 @@ static void draw_ring(GContext* ctx) {
 #define IN_Y0 (RING_W + PANEL_FRAME_PX)
 #define IN_X1 (RING_SCREEN_W - RING_W - PANEL_FRAME_PX)
 #define IN_Y1 (RING_SCREEN_H - RING_W - PANEL_FRAME_PX)
+
+#if defined(PBL_ROUND)
+
+static void draw_frame(GContext* ctx) {
+  for (int y = 0; y < RING_SCREEN_H; y++) {
+    int16_t spans[4];
+    int n = ring_row_spans(y, RING_R_IN - PANEL_FRAME_PX, RING_R_IN, spans);
+    for (int i = 0; i < n; i++) {
+      fill(ctx, GRect(spans[2 * i], y, spans[2 * i + 1] - spans[2 * i], 1), s_active_theme->frame);
+    }
+  }
+}
+
+typedef struct {
+  int minute, r_in, r_out;
+  GColor color;
+} Spoke;
+
+static bool spoke_color_at(int x, int y, const void* arg, GColor* color) {
+  const Spoke* s = arg;
+  if (!ring_spoke_covers(s->minute, s->r_in, s->r_out, x, y)) return false;
+  *color = s->color;
+  return true;
+}
+
+// Every hour points into the panel: 4px, and 7px in the title color for 0,
+// 6, 12 and 18.
+static void draw_ticks(GContext* ctx) {
+  for (int hour = 0; hour < 24; hour++) {
+    bool major = hour % 6 == 0;
+    int r_out = RING_R_IN - PANEL_FRAME_PX;
+    Spoke s = {.minute = hour * 60,
+               .r_in = r_out - (major ? 7 : 4),
+               .r_out = r_out,
+               .color = major ? s_active_theme->text_secondary : s_active_theme->frame};
+    fill_runs(ctx, ring_spoke_box(s.minute, s.r_in, s.r_out), spoke_color_at, &s);
+  }
+}
+
+#else
 
 static void draw_frame(GContext* ctx) {
   GRect p = PANEL_RECT;
@@ -374,6 +472,8 @@ static void draw_ticks(GContext* ctx) {
     }
   }
 }
+
+#endif
 
 // Timeline Quick View covers the bottom row; while it is up those windows
 // simply stop drawing.

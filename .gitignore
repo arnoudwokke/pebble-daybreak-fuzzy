@@ -15,6 +15,7 @@ Thumbs.db
 # Test binaries
 test/test_emery
 test/test_flint
+test/test_gabbro
 test/vignette_ramp
 test/*.dSYM
 
