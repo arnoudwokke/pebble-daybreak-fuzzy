@@ -132,7 +132,7 @@ module.exports = [
             slotTitle('SLOT_3_LABEL'),
             slotSelect('SLOT_4', 'Bottom left', '6', SLOT_VALUES),
             slotTitle('SLOT_4_LABEL'),
-            slotSelect('SLOT_5', 'Bottom middle', '8', SLOT_VALUES),
+            slotSelect('SLOT_5', 'Bottom middle', '9', SLOT_VALUES),
             slotTitle('SLOT_5_LABEL'),
             slotSelect('SLOT_6', 'Bottom right', '7', SLOT_VALUES),
             slotTitle('SLOT_6_LABEL'),

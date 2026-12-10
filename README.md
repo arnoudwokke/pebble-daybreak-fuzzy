@@ -69,7 +69,7 @@ Open the watchface's settings in the Pebble app:
 | Windows 1–6 | A reading per window, or Empty, and an optional custom label |
 
 The default windows are Bluetooth, battery and Quiet Time on top; steps,
-heart rate and sleep below.
+active minutes and sleep below.
 
 ## Building from source
 

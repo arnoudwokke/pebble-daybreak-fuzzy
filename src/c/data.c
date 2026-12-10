@@ -52,7 +52,7 @@ ComplicationSlot s_complication_slots[NUM_SLOTS] = {
     [SLOT_IDX_TOP_RIGHT] = {.box_rect = SLOT_RECT_TOP_RIGHT, .source = DATA_SOURCE_QUIET_TIME},
     [SLOT_IDX_BOTTOM_LEFT] = {.box_rect = SLOT_RECT_BOTTOM_LEFT, .source = DATA_SOURCE_STEPS},
     [SLOT_IDX_BOTTOM_MIDDLE] = {.box_rect = SLOT_RECT_BOTTOM_MIDDLE,
-                                .source = DATA_SOURCE_HEART_RATE},
+                                .source = DATA_SOURCE_ACTIVE_MINUTES},
     [SLOT_IDX_BOTTOM_RIGHT] = {.box_rect = SLOT_RECT_BOTTOM_RIGHT, .source = DATA_SOURCE_SLEEP}};
 
 PluginReading s_plugin[PLUGIN_COUNT] = {{.state = PLUGIN_STATE_NONE},

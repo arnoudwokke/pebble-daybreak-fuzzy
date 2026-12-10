@@ -18,8 +18,8 @@ void tearDown(void) {}
 // restores boot before every test, so a test sets its layout and owes
 // nothing afterwards.
 static const ComplicationDataSource kSlotsBoot[NUM_SLOTS] = {
-    DATA_SOURCE_BLUETOOTH, DATA_SOURCE_BATTERY,    DATA_SOURCE_QUIET_TIME,
-    DATA_SOURCE_STEPS,     DATA_SOURCE_HEART_RATE, DATA_SOURCE_SLEEP};
+    DATA_SOURCE_BLUETOOTH, DATA_SOURCE_BATTERY,        DATA_SOURCE_QUIET_TIME,
+    DATA_SOURCE_STEPS,     DATA_SOURCE_ACTIVE_MINUTES, DATA_SOURCE_SLEEP};
 static const ComplicationDataSource kSlotsNoHealth[NUM_SLOTS] = {
     DATA_SOURCE_QUIET_TIME, DATA_SOURCE_BLUETOOTH,   DATA_SOURCE_BEATS,
     DATA_SOURCE_SHORT_DATE, DATA_SOURCE_WEEK_NUMBER, DATA_SOURCE_EMPTY};
@@ -1374,6 +1374,7 @@ void test_health_read_table_should_pin_each_metric_mode_and_sentinel(void) {
 void test_update_health_info_should_read_heart_rate(void) {
   // The mock reports HR inaccessible for range queries (like real firmware),
   // so this passing proves update_health_info uses an instant query.
+  s_complication_slots[4].source = DATA_SOURCE_HEART_RATE;
   mock_heart_rate = 72;
   update_health_info();
   TEST_ASSERT_EQUAL_INT(72, s_heart_rate);
@@ -1449,7 +1450,7 @@ void test_health_handler_should_refresh_again_after_the_throttle_window(void) {
 // A posted HR reading is already fresh — stale BPM is worse than a redraw —
 // so heart-rate events bypass the throttle.
 void test_health_handler_should_not_throttle_heart_rate_updates(void) {
-  set_slots(kSlotsBoot);
+  s_complication_slots[4].source = DATA_SOURCE_HEART_RATE;
 
   health_handler(HealthEventMovementUpdate, NULL);  // opens a throttle window
   TEST_ASSERT_EQUAL_INT(1, mock_health_accessible_count);
@@ -1767,7 +1768,7 @@ void test_tuple_get_int_should_parse_every_wire_width(void) {
 }
 
 void test_update_health_info_should_fall_back_to_sentinels_without_permission(void) {
-  // Boot layout keeps STEPS in slot 2 and BPM in slot 3 throughout.
+  // Boot layout keeps STEPS and ACTV in the bottom row throughout.
   mock_health_accessible[HealthMetricStepCount] = HealthServiceAccessibilityMaskNoPermission;
   s_step_count = 4321;  // stale value: a denied metric must clear it
   update_health_info();
@@ -1781,6 +1782,7 @@ void test_update_health_info_should_fall_back_to_sentinels_without_permission(vo
 
   // HR is the instant-read divergence: denied, the code must not even peek.
   mock_health_accessible[HealthMetricHeartRateBPM] = HealthServiceAccessibilityMaskNoPermission;
+  s_complication_slots[0].source = DATA_SOURCE_HEART_RATE;
   s_heart_rate = 55;
   int peeks = mock_health_peek_count;
   update_health_info();
@@ -1788,7 +1790,6 @@ void test_update_health_info_should_fall_back_to_sentinels_without_permission(vo
   TEST_ASSERT_EQUAL_INT(peeks, mock_health_peek_count);
 
   mock_health_accessible[HealthMetricActiveSeconds] = HealthServiceAccessibilityMaskNoPermission;
-  s_complication_slots[4].source = DATA_SOURCE_ACTIVE_MINUTES;
   s_active_minutes = 42;  // stale value: a denied metric must clear it
   update_health_info();
   TEST_ASSERT_EQUAL_INT(-1, s_active_minutes);
@@ -1878,10 +1879,10 @@ void test_empty_and_unknown_sources_should_draw_nothing(void) {
 
 void test_update_health_info_should_land_each_metric_on_its_own_target(void) {
   // All four health-backed sources visible (boot slots hold SLEEP, STEPS,
-  // HR; slot 0 takes ACTV). The mock's distinct per-metric defaults make
+  // ACTV; slot 0 takes HR). The mock's distinct per-metric defaults make
   // wrong-metric wiring land a tell-tale value, and the divisor in
   // update_health_info's table shows up as the seconds → minutes step.
-  s_complication_slots[0].source = DATA_SOURCE_ACTIVE_MINUTES;
+  s_complication_slots[0].source = DATA_SOURCE_HEART_RATE;
   mock_heart_rate = 72;
   update_health_info();
   TEST_ASSERT_EQUAL_INT((int)mock_health_sum_today_value[HealthMetricStepCount], s_step_count);
