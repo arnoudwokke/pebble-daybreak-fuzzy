@@ -1,13 +1,15 @@
 # Daybreak
 
-A watchface for the Pebble Time 2 that shows the whole day at a glance: a
-24-hour ring round the screen's edge, sky blue from sunrise to sunset and dark
-blue otherwise, with the sun moving along it. Inside, a big clock, the date,
-and six small windows for the readings you want.
+A watchface for the Pebble Time 2 and the Pebble 2 Duo that shows the whole
+day at a glance: a 24-hour ring round the screen's edge, sky blue from sunrise
+to sunset and dark blue otherwise, with the sun moving along it. Inside, a big
+clock, the date, and six small windows for the readings you want.
 
 ![Daybreak](screenshots/ink.png)
 
-Daybreak targets **emery** (Pebble Time 2) only.
+Daybreak targets **emery** (Pebble Time 2) and **flint** (Pebble 2 Duo). On
+the Pebble 2 Duo's black-and-white screen the themes are black and white,
+and the ring keeps its own colours: a grey day, a black night.
 
 It is a fork of [Nostalgic Commander](https://github.com/bemyak/nostalgic_commander)
 by bemyak, itself a fork of [tuiface](https://github.com/lizwinn/tuiface) by
@@ -22,14 +24,14 @@ clock and Gothic text. Daybreak shares no code with it.
 
 ## Gallery
 
-| Ink | Paper | Ink, at night |
-|---|---|---|
-| ![Ink theme with the default windows](screenshots/ink.png) | ![Paper theme with week number, .beat time and battery, and sunrise, temperature and sunset](screenshots/paper.png) | ![Ink theme at night with week number, battery and quiet time, and steps, heart rate and UV](screenshots/night.png) |
+| Ink | Paper | Ink, at night | Pebble 2 Duo |
+|---|---|---|---|
+| ![Ink theme with the default windows](screenshots/ink.png) | ![Paper theme with week number, .beat time and battery, and sunrise, temperature and sunset](screenshots/paper.png) | ![Ink theme at night with week number, battery and quiet time, and steps, heart rate and UV](screenshots/night.png) | ![Ink on the Pebble 2 Duo](screenshots/flint.png) |
 
 Emulator captures (`pebble screenshot --no-correction`) at 35.90° N, 14.51° E
-on 30 March. Ink shows the default windows. Paper shows sunrise, temperature
-and sunset, and the night shot UV, from a weather plugin through the Pebble
-complications.
+on 30 March (the Pebble 2 Duo on the 31st). Ink and the Pebble 2 Duo show the
+default windows. Paper shows sunrise, temperature and sunset, and the night
+shot UV, from a weather plugin through the Pebble complications.
 
 ## Features
 
@@ -67,7 +69,7 @@ Open the watchface's settings in the Pebble app:
 | Date format | 31 DEC (default), 1970-12-31, 31-12-1970, DEC 31st, 1970, short date |
 | Short date format | 31-12 (default), 12-31 |
 | Day of week | Before the date (default), after it, hidden |
-| Ring | A colour each for day, night, sunrise, sunset, the sun and the moon |
+| Ring | A colour each for day, night, sunrise, sunset, the sun and the moon (Pebble Time 2) |
 | Windows 1–6 | A reading per window, or Empty, and an optional custom label |
 
 The default windows are Bluetooth, battery and Quiet Time on top; steps,

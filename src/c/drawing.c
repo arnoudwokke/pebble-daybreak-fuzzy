@@ -20,8 +20,15 @@ typedef struct {
 } Font;
 
 static const Font TITLE_FONT = {FONT_KEY_GOTHIC_14, 18};
+#if defined(PBL_PLATFORM_FLINT)
+static const Font VALUE_FONT = {FONT_KEY_GOTHIC_14_BOLD, 18};
+static const Font DATE_FONT = {FONT_KEY_GOTHIC_18_BOLD, 22};
+// flint has LECO in the clock's size, so its clock is the system font.
+static const Font CLOCK_FONT = {FONT_KEY_LECO_38_BOLD_NUMBERS, 44};
+#else
 static const Font VALUE_FONT = {FONT_KEY_GOTHIC_18_BOLD, 22};
 static const Font DATE_FONT = {FONT_KEY_GOTHIC_24_BOLD, 30};
+#endif
 
 typedef struct {
   const char* text;
@@ -228,6 +235,18 @@ static bool is_day(const Daylight* d, int seconds) {
   return seconds > d->rise || seconds < d->set;
 }
 
+// A ring colour as set, 0xRRGGBB. A black-and-white screen keeps its own:
+// a grey (checkerboard) day, a black night, and the rest white.
+static GColor ring_color(int hex, GColor bw) {
+#if defined(PBL_COLOR)
+  (void)bw;
+  return GColorFromHEX(hex);
+#else
+  (void)hex;
+  return bw;
+#endif
+}
+
 static void fill(GContext* ctx, GRect rect, GColor color) {
   graphics_context_set_fill_color(ctx, color);
   graphics_fill_rect(ctx, rect, 0, GCornerNone);
@@ -250,9 +269,11 @@ static void draw_ring_row(GContext* ctx, const Daylight* d, int y, int x0, int x
 // The marker's colour, with the frame's color on its two sides along the
 // ring. The screen's edge closes the outer side; the inner one is the panel's
 // frame line, drawn on along the marker so a marker reaching into a corner
-// stays closed where the frame stops.
+// stays closed where the frame stops. A black-and-white screen's white bar
+// needs no edge.
 static void draw_marker(GContext* ctx, int seconds, GColor color) {
   GRect m = ring_marker_rect(seconds / 60);
+#if defined(PBL_COLOR)
   GColor edge = s_active_theme->frame;
   fill(ctx, m, edge);
   if (m.size.w < m.size.h) {
@@ -264,6 +285,9 @@ static void draw_marker(GContext* ctx, int seconds, GColor color) {
     int y = m.origin.y == 0 ? RING_W : RING_SCREEN_H - RING_W - PANEL_FRAME_PX;
     fill(ctx, GRect(m.origin.x, y, m.size.w, PANEL_FRAME_PX), edge);
   }
+#else
+  fill(ctx, m, color);
+#endif
 }
 
 // The sun's 10px disc, row by row: its outer and inner spans, as the mockups'
@@ -273,7 +297,8 @@ static const int8_t s_sun_inner[10] = {5, 3, 2, 1, 1, 1, 1, 2, 3, 5};
 
 static void draw_sun(GContext* ctx, const Daylight* d, int seconds) {
   GRect box = ring_sun_rect(seconds / 60);
-  GColor body = GColorFromHEX(is_day(d, seconds) ? s_settings_ring_sun : s_settings_ring_moon);
+  GColor body = is_day(d, seconds) ? ring_color(s_settings_ring_sun, GColorWhite)
+                                   : ring_color(s_settings_ring_moon, GColorWhite);
   for (int row = 0; row < 10; row++) {
     int outer = s_sun_outer[row];
     int inner = s_sun_inner[row];
@@ -285,8 +310,8 @@ static void draw_sun(GContext* ctx, const Daylight* d, int seconds) {
 
 static void draw_ring(GContext* ctx) {
   Daylight d = todays_daylight();
-  GColor day = GColorFromHEX(s_settings_ring_day);
-  GColor night = GColorFromHEX(s_settings_ring_night);
+  GColor day = ring_color(s_settings_ring_day, GColorLightGray);
+  GColor night = ring_color(s_settings_ring_night, GColorBlack);
   for (int y = 0; y < RING_SCREEN_H; y++) {
     if (y < RING_W || y >= RING_SCREEN_H - RING_W) {
       draw_ring_row(ctx, &d, y, 0, RING_SCREEN_W, day, night);
@@ -296,8 +321,8 @@ static void draw_ring(GContext* ctx) {
     }
   }
   if (d.kind == SUN_RISES_AND_SETS) {
-    draw_marker(ctx, d.rise, GColorFromHEX(s_settings_ring_sunrise));
-    draw_marker(ctx, d.set, GColorFromHEX(s_settings_ring_sunset));
+    draw_marker(ctx, d.rise, ring_color(s_settings_ring_sunrise, GColorWhite));
+    draw_marker(ctx, d.set, ring_color(s_settings_ring_sunset, GColorWhite));
   }
   draw_sun(ctx, &d, local_seconds(time(NULL)));
 }
@@ -368,8 +393,13 @@ static void draw_window(GContext* ctx, int index) {
 }
 
 static void draw_clock_and_date(GContext* ctx) {
+#if defined(PBL_PLATFORM_FLINT)
+  draw_accented(ctx, &CLOCK_FONT, FACE_CENTER_X, CLOCK_Y, IN_X1 - IN_X0, s_time_text, -1, 0,
+                s_active_theme->text_primary, s_active_theme->text_primary);
+#else
   graphics_context_set_fill_color(ctx, s_active_theme->text_primary);
   digits_draw(ctx, GPoint(FACE_CENTER_X - digits_width(s_time_text) / 2, CLOCK_INK_Y), s_time_text);
+#endif
   draw_accented(ctx, &DATE_FONT, FACE_CENTER_X, DATE_Y, PANEL_RECT.size.w - 2 * PANEL_FRAME_PX,
                 s_date_display, date_dow_offset(s_settings_dow_position, s_date_display), DOW_LEN,
                 s_active_theme->text_primary, s_active_theme->mark);

@@ -7,10 +7,19 @@
 #include <time.h>
 #include <stdlib.h>
 
+// emery, or flint for test_flint.c.
+#if defined(TEST_FLINT)
+#define PBL_PLATFORM_FLINT 1
+#define PBL_BW 1
+#define PBL_DISPLAY_WIDTH 144
+#define PBL_DISPLAY_HEIGHT 168
+#else
+#define PBL_PLATFORM_EMERY 1
 #define PBL_COLOR 1
-#define PBL_HEALTH 1
 #define PBL_DISPLAY_WIDTH 200
 #define PBL_DISPLAY_HEIGHT 228
+#endif
+#define PBL_HEALTH 1
 
 // --- Types ---
 typedef struct Window Window;
@@ -79,6 +88,8 @@ typedef int32_t HealthValue;
 #define FONT_KEY_GOTHIC_14 "FONT_KEY_GOTHIC_14"
 #define FONT_KEY_GOTHIC_18_BOLD "FONT_KEY_GOTHIC_18_BOLD"
 #define FONT_KEY_GOTHIC_24_BOLD "FONT_KEY_GOTHIC_24_BOLD"
+#define FONT_KEY_GOTHIC_14_BOLD "FONT_KEY_GOTHIC_14_BOLD"
+#define FONT_KEY_LECO_38_BOLD_NUMBERS "FONT_KEY_LECO_38_BOLD_NUMBERS"
 
 typedef enum {
   APP_MSG_OK = 0,
@@ -383,6 +394,7 @@ void mock_fill_rect_reset(void);
 extern char mock_text_runs[MOCK_MAX_TEXT_RUNS][128];
 extern GColor mock_text_run_colors[MOCK_MAX_TEXT_RUNS];
 extern GRect mock_text_run_boxes[MOCK_MAX_TEXT_RUNS];
+extern const char* mock_text_run_fonts[MOCK_MAX_TEXT_RUNS];
 extern int mock_text_run_count;
 void mock_text_runs_reset(void);
 extern GRect mock_unobstructed_bounds;

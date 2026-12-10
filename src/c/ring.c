@@ -5,10 +5,18 @@
 #define PANEL_X1 (RING_SCREEN_W - RING_W)
 #define PANEL_Y1 (RING_SCREEN_H - RING_W)
 
-// Five 2px ticks along each inner edge of the frame, evenly spaced: the same
-// gap between ticks and half again to each corner (mockup.py's tick_layout()).
-const int16_t RING_X_TICKS[5] = {41, 70, 99, 128, 157};
-const int16_t RING_Y_TICKS[5] = {45, 79, 113, 147, 181};
+// Five 2px ticks along each inner edge of the frame, evenly spaced: about
+// a sixth of the free length between ticks, the rest split between the two
+// corners (mockup.py's tick_layout()). On emery 41, 70, 99, 128, 157 across
+// and 45, 79, 113, 147, 181 down.
+#define IN_LEN(screen) ((screen) - 2 * RING_W - 4)
+#define TICK_GAP(screen) ((IN_LEN(screen) - 10 + 3) / 6)
+#define TICK_FIRST(screen) (RING_W + 2 + (IN_LEN(screen) - 10 - 4 * TICK_GAP(screen)) / 2)
+#define TICK(screen, k) (TICK_FIRST(screen) + (k) * (TICK_GAP(screen) + 2))
+#define TICKS(screen) \
+  {TICK(screen, 0), TICK(screen, 1), TICK(screen, 2), TICK(screen, 3), TICK(screen, 4)}
+const int16_t RING_X_TICKS[5] = TICKS(RING_SCREEN_W);
+const int16_t RING_Y_TICKS[5] = TICKS(RING_SCREEN_H);
 
 // Each side's breakpoints along its midline, in half pixels, in drawing
 // order: the middle of the corner square, half a tick gap before the first
@@ -16,10 +24,19 @@ const int16_t RING_Y_TICKS[5] = {45, 79, 113, 147, 181};
 // middle. Hours run tick to tick at the side's own spacing; only the hour
 // centred on a corner takes up the corner's extra length.
 static const int16_t s_breakpoint_min[9] = {0, 30, 60, 120, 180, 240, 300, 330, 360};
-static const int16_t s_x_breakpoints[9] = {
-    2 * MID, 55, 84, 142, 200, 258, 316, 345, 2 * RING_SCREEN_W - 2 * MID};
-static const int16_t s_y_breakpoints[9] = {
-    2 * MID, 58, 92, 160, 228, 296, 364, 398, 2 * RING_SCREEN_H - 2 * MID};
+#define TICK_MID2(screen, k) (2 * TICK(screen, k) + 2)
+#define BREAKPOINTS(screen)                     \
+  {2 * MID,                                     \
+   TICK_MID2(screen, 0) - TICK_GAP(screen) - 2, \
+   TICK_MID2(screen, 0),                        \
+   TICK_MID2(screen, 1),                        \
+   TICK_MID2(screen, 2),                        \
+   TICK_MID2(screen, 3),                        \
+   TICK_MID2(screen, 4),                        \
+   TICK_MID2(screen, 4) + TICK_GAP(screen) + 2, \
+   2 * (screen) - 2 * MID}
+static const int16_t s_x_breakpoints[9] = BREAKPOINTS(RING_SCREEN_W);
+static const int16_t s_y_breakpoints[9] = BREAKPOINTS(RING_SCREEN_H);
 
 // Breakpoint i of a side, in half pixels; at s_breakpoint_min[i] minutes into
 // the side either way, since the minutes are symmetric.
@@ -105,7 +122,7 @@ GRect ring_sun_rect(int minute_of_day) {
 
 GRect ring_marker_rect(int minute_of_day) {
   RingPoint p = ring_point(minute_of_day);
-  const int size = RING_W + 4;
+  const int size = RING_MARKER_LEN;
   switch (p.side) {
     case RING_TOP:
     case RING_BOTTOM: {

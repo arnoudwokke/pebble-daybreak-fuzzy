@@ -58,11 +58,14 @@ Forking? Change these in one sweep:
 - State changes call `request_ui_redraw()`; the canvas redraws only when what
   it shows has changed. Anything new on screen needs a field in its
   `UiSnapshot`.
-- Layout constants are for emery (200×228), the only target platform.
+- Layout constants are for emery (200×228) and flint (144×168):
+  `layout.h`, `ring.h` and the fonts in `drawing.c` have a set for each.
 - Tests `#include` the C sources directly (with `TEST_ENV` defined) so static
   functions are reachable. Add tests to `test/test_watchface.c` and register
   them with `RUN_TEST(...)`. Every file-scope `s_*` global is reset in
-  `reset_all_state()`; a lint in `test/Makefile` checks it.
+  `reset_all_state()`; a lint in `test/Makefile` checks it. What differs on
+  a black-and-white screen goes in `test/test_flint.c`, the same sources
+  built for flint.
 - The JS side splits the same way: `test/pkjs/` pins the pure decisions in
   `config.js`, `location.js` and `plugins.js`; `index.js`'s listener wiring is
   deliberately untested, like `main()`'s lifecycle.
