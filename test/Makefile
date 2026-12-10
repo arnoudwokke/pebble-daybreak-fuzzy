@@ -2,36 +2,35 @@ CC = gcc
 CFLAGS = -Wall -Wextra -Werror -I. -I./unity/src -g -DTEST_ENV \
          -fsanitize=address,undefined -fno-sanitize-recover=all \
          -fno-omit-frame-pointer
-TARGET = test_watchface
-SRCS = test_watchface.c pebble_mock.c unity/src/unity.c
-# The same sources built for flint's black-and-white 144x168.
-FLINT_TARGET = test_flint
-FLINT_SRCS = test_flint.c pebble_mock.c unity/src/unity.c
+# One binary per platform: test_<platform>.c builds the app for it, runs the
+# shared tests (shared_tests.c) and then its own.
+PLATFORMS = emery flint
+TARGETS = $(PLATFORMS:%=test_%)
+COMMON_SRCS = pebble_mock.c unity/src/unity.c
 
 # Hosts that build the app as one translation unit by #including src/c/*.c.
 # Every such file must include every module, and the TU-include gate below
-# checks each of them: a module missing from test_watchface.c ships firmware-
-# wide with zero host coverage.
-TU_HOSTS = test_watchface.c test_flint.c
+# checks each of them: a module missing from a host goes untested on that
+# platform.
+TU_HOSTS = $(TARGETS:%=%.c)
+# Each of these registers the tests it defines.
+TEST_FILES = shared_tests.c $(TU_HOSTS)
 
 # State globals the reset-mirror lint must not find by name in
 # reset_all_state(), each with its reason (none at present).
 RESET_LINT_EXEMPT =
 
-all: $(TARGET) $(FLINT_TARGET)
+all: $(TARGETS)
 
 .PHONY: all test clean
 
-# test_watchface.c #includes the app sources directly, so they are build
-# inputs too.
-$(TARGET): $(SRCS) $(wildcard ../src/c/*.c ../src/c/*.h) pebble.h
-	$(CC) $(CFLAGS) $(SRCS) -o $(TARGET)
-
-$(FLINT_TARGET): $(FLINT_SRCS) $(wildcard ../src/c/*.c ../src/c/*.h) pebble.h
-	$(CC) $(CFLAGS) -DTEST_FLINT $(FLINT_SRCS) -o $(FLINT_TARGET)
+# The test files #include the app sources directly, so they are build inputs
+# too.
+test_%: test_%.c shared_tests.c $(COMMON_SRCS) $(wildcard ../src/c/*.c ../src/c/*.h) pebble.h
+	$(CC) $(CFLAGS) -DTEST_$$(echo $* | tr a-z A-Z) $< $(COMMON_SRCS) -o $@
 
 clean:
-	rm -f $(TARGET) $(FLINT_TARGET)
+	rm -f $(TARGETS)
 
 # Three guards before the binary runs: the registered-runner set (every defined
 # test is registered, and the reverse),
@@ -41,8 +40,8 @@ clean:
 # so they resolve by hand: the wire-table sentinel walk (only the globals
 # targeted by messaging.c's s_settings_fields),
 # set_slots() (s_complication_slots), and reset_ui_snapshot() (s_shown_ui).
-test: $(TARGET) $(FLINT_TARGET)
-	@for host in $(TU_HOSTS); do \
+test: $(TARGETS)
+	@for host in $(TEST_FILES); do \
 	  defined=$$(mktemp); runner=$$(mktemp); \
 	  sed -n 's/^void \(test_[a-zA-Z0-9_]*\)(void).*/\1/p' $$host | sort > $$defined; \
 	  tr -d '\n' < $$host | grep -oE 'RUN_TEST\( *test_[a-zA-Z0-9_]*' \
@@ -63,7 +62,7 @@ test: $(TARGET) $(FLINT_TARGET)
 	    exit 1; \
 	  fi; \
 	done
-	@body=$$(sed -n '/^static void reset_all_state(void) {/,/^}/p' test_watchface.c | sed 's|//.*||'); \
+	@body=$$(sed -n '/^static void reset_all_state(void) {/,/^}/p' shared_tests.c | sed 's|//.*||'); \
 	if echo "$$body" | grep -q 'set_slots('; then body="$$body s_complication_slots"; fi; \
 	if echo "$$body" | grep -q 'reset_ui_snapshot('; then body="$$body s_shown_ui"; fi; \
 	wire=$$(sed -n '/^static const MessageField s_settings_fields\[\] = {/,/^};/p' ../src/c/messaging.c \
@@ -78,5 +77,4 @@ test: $(TARGET) $(FLINT_TARGET)
 	  echo "reset-mirror lint: state globals reset_all_state() does not restore:$$missing"; \
 	  exit 1; \
 	fi
-	./$(TARGET)
-	./$(FLINT_TARGET)
+	@set -e; for t in $(TARGETS); do ./$$t; done

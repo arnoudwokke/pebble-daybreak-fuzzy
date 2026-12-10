@@ -4,7 +4,7 @@
 FORMAT_SRCS = $(wildcard src/c/*.c src/c/*.h) \
               $(wildcard src/pkjs/*.js) \
               $(wildcard test/pkjs/*.js) \
-              test/test_watchface.c test/test_flint.c test/pebble_mock.c test/pebble.h
+              $(wildcard test/*.c) test/pebble.h
 
 .PHONY: format format-check test test-js build
 

@@ -7,17 +7,19 @@
 #include <time.h>
 #include <stdlib.h>
 
-// emery, or flint for test_flint.c.
-#if defined(TEST_FLINT)
+// The platform test_<platform>.c is built for.
+#if defined(TEST_EMERY)
+#define PBL_PLATFORM_EMERY 1
+#define PBL_COLOR 1
+#define PBL_DISPLAY_WIDTH 200
+#define PBL_DISPLAY_HEIGHT 228
+#elif defined(TEST_FLINT)
 #define PBL_PLATFORM_FLINT 1
 #define PBL_BW 1
 #define PBL_DISPLAY_WIDTH 144
 #define PBL_DISPLAY_HEIGHT 168
 #else
-#define PBL_PLATFORM_EMERY 1
-#define PBL_COLOR 1
-#define PBL_DISPLAY_WIDTH 200
-#define PBL_DISPLAY_HEIGHT 228
+#error "Build with TEST_EMERY or TEST_FLINT."
 #endif
 #define PBL_HEALTH 1
 
