@@ -27,8 +27,8 @@ const ComplicationSpec* complication_spec(ComplicationDataSource source);
 
 void get_source_data(ComplicationDataSource source, char* val_buf, int val_len);
 const char* get_source_label(ComplicationDataSource source);
-// The title over a window: its source's label, or for a Pebble complication
-// the window's own title, else the entry's name.
+// The title over a window: the window's own title if it has one, else its
+// source's label (for a Pebble complication, the entry's name).
 const char* get_slot_label(int slot);
 bool any_slot_shows(ComplicationDataSource source);
 bool any_slot_monitors_health(int metric);

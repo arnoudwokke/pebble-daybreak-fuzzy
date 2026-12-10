@@ -89,14 +89,32 @@ FMT_PLUGIN(3)
 FMT_PLUGIN(4)
 FMT_PLUGIN(5)
 
-// The registry, rows ordered by enum value (retired ids are documented in
-// data.h's enum).
+// The registry, rows ordered by enum value.
 static const ComplicationSpec s_complication_specs[] = {
+    {.source = DATA_SOURCE_EMPTY, .label = "", .health_metric = HEALTH_METRIC_NONE},
     {.source = DATA_SOURCE_BATTERY,
      .health_metric = HEALTH_METRIC_NONE,
      .label = "BATT",
      .format = fmt_battery,
      .draw = draw_value_complication},
+    {.source = DATA_SOURCE_BLUETOOTH,
+     .health_metric = HEALTH_METRIC_NONE,
+     .label = "BT",
+     .draw = draw_status_square_complication},
+    {.source = DATA_SOURCE_QUIET_TIME,
+     .health_metric = HEALTH_METRIC_NONE,
+     .label = "QT",
+     .draw = draw_status_square_complication},
+    {.source = DATA_SOURCE_SHORT_DATE,
+     .health_metric = HEALTH_METRIC_NONE,
+     .label = "DATE",
+     .format = fmt_short_date,
+     .draw = draw_short_date_complication},
+    {.source = DATA_SOURCE_BEATS,
+     .health_metric = HEALTH_METRIC_NONE,
+     .label = "BEAT",
+     .format = fmt_beats,
+     .draw = draw_beats_complication},
     {.source = DATA_SOURCE_STEPS,
      .health_metric = HealthMetricStepCount,
      .label = "STEP",
@@ -112,30 +130,11 @@ static const ComplicationSpec s_complication_specs[] = {
      .label = "BPM",
      .format = fmt_heart_rate,
      .draw = draw_value_complication},
-    {.source = DATA_SOURCE_BLUETOOTH,
-     .health_metric = HEALTH_METRIC_NONE,
-     .label = "BT",
-     .draw = draw_status_square_complication},
     {.source = DATA_SOURCE_ACTIVE_MINUTES,
      .health_metric = HealthMetricActiveSeconds,
      .label = "ACTV",
      .format = fmt_active_minutes,
      .draw = draw_value_complication},
-    {.source = DATA_SOURCE_EMPTY, .label = "", .health_metric = HEALTH_METRIC_NONE},
-    {.source = DATA_SOURCE_BEATS,
-     .health_metric = HEALTH_METRIC_NONE,
-     .label = "BEAT",
-     .format = fmt_beats,
-     .draw = draw_beats_complication},
-    {.source = DATA_SOURCE_SHORT_DATE,
-     .health_metric = HEALTH_METRIC_NONE,
-     .label = "DATE",
-     .format = fmt_short_date,
-     .draw = draw_short_date_complication},
-    {.source = DATA_SOURCE_QUIET_TIME,
-     .health_metric = HEALTH_METRIC_NONE,
-     .label = "QT",
-     .draw = draw_status_square_complication},
     {.source = DATA_SOURCE_WEEK_NUMBER,
      .health_metric = HEALTH_METRIC_NONE,
      .label = "WEEK",
@@ -182,10 +181,10 @@ const char* get_source_label(ComplicationDataSource source) {
 }
 
 const char* get_slot_label(int slot) {
+  if (s_slot_label[slot][0]) return s_slot_label[slot];
   ComplicationDataSource source = s_complication_slots[slot].source;
   int n = plugin_index(source);
-  if (n < 0) return get_source_label(source);
-  return s_slot_label[slot][0] ? s_slot_label[slot] : s_plugin[n].label;
+  return n < 0 ? get_source_label(source) : s_plugin[n].label;
 }
 
 void get_source_data(ComplicationDataSource source, char* val_buf, int val_len) {

@@ -18,8 +18,8 @@ void tearDown(void) {}
 // restores boot before every test, so a test sets its layout and owes
 // nothing afterwards.
 static const ComplicationDataSource kSlotsBoot[NUM_SLOTS] = {
-    DATA_SOURCE_BLUETOOTH,  DATA_SOURCE_QUIET_TIME, DATA_SOURCE_STEPS,
-    DATA_SOURCE_HEART_RATE, DATA_SOURCE_SLEEP,      DATA_SOURCE_BATTERY};
+    DATA_SOURCE_BLUETOOTH, DATA_SOURCE_BATTERY,        DATA_SOURCE_QUIET_TIME,
+    DATA_SOURCE_STEPS,     DATA_SOURCE_ACTIVE_MINUTES, DATA_SOURCE_SLEEP};
 static const ComplicationDataSource kSlotsNoHealth[NUM_SLOTS] = {
     DATA_SOURCE_QUIET_TIME, DATA_SOURCE_BLUETOOTH,   DATA_SOURCE_BEATS,
     DATA_SOURCE_SHORT_DATE, DATA_SOURCE_WEEK_NUMBER, DATA_SOURCE_EMPTY};
@@ -40,11 +40,17 @@ static void set_slots(const ComplicationDataSource* sources) {
 static void reset_all_state(void) {
   mock_reset();
 
-  s_settings_theme = 3;  // Ink: apply_theme() stays palette-deterministic
+  s_settings_theme = THEME_SETTING_INK;  // apply_theme() stays palette-deterministic
   s_settings_night_theme = 0;
   s_settings_date_format = 0;
-  s_settings_short_date_format = 0;
+  s_settings_short_date_format = SHORT_DATE_DAY_MONTH;
   s_settings_dow_position = 0;
+  s_settings_ring_day = 0x00AAFF;
+  s_settings_ring_night = 0x0000AA;
+  s_settings_ring_sunrise = 0xFFAAAA;
+  s_settings_ring_sunset = 0xFFAA00;
+  s_settings_ring_sun = 0xFFFF00;
+  s_settings_ring_moon = 0xFFFFFF;
 
   s_battery_level = 100;
   s_battery_charging = false;
@@ -74,6 +80,8 @@ static void reset_all_state(void) {
   // File-scope caches and counters (main.c / drawing.c).
   s_last_movement_refresh = 0;
   s_last_sleep_refresh = 0;
+  s_heart_rate_at = 0;
+  s_heart_rate_history_read = false;
   s_subscribed = (SubscriptionSet){0};
   s_fmt_yday = -1;
   s_fmt_format = -1;
@@ -137,7 +145,7 @@ void test_render_gate_should_pass_displayed_changes_through(void) {
 
 void test_render_gate_should_redraw_on_theme_change(void) {
   main_window_load(NULL);
-  s_settings_theme = 7;  // pin Paper so the Ink swap below is unconditional
+  s_settings_theme = THEME_SETTING_PAPER;  // so the Ink swap below is unconditional
   test_apply_theme();
   request_ui_redraw();
   int marks = mock_mark_dirty_count;
@@ -338,7 +346,7 @@ void test_registry_health_metrics_match_the_reads_table(void) {
                                   "health attribution differs from the expected set");
     if (row->health_metric == HEALTH_METRIC_NONE) continue;
     found++;
-    bool in_reads = false;
+    bool in_reads = row->health_metric == HealthMetricHeartRateBPM;  // read on its own
     for (int r = 0; r < read_count; r++) {
       if ((int)s_health_reads[r].metric == row->health_metric) in_reads = true;
     }
@@ -459,11 +467,11 @@ void test_battery_band_and_color_should_agree_at_every_level(void) {
   }
 }
 
-void test_top_middle_slot_should_be_the_sixth_and_default_to_the_battery(void) {
-  // SLOT_1..5 keep their persisted indices, so NC's centre row stays last.
+void test_top_middle_slot_should_be_the_second_and_default_to_the_battery(void) {
   TEST_ASSERT_EQUAL_INT(6, NUM_SLOTS);
-  TEST_ASSERT_EQUAL_INT(DATA_SOURCE_BATTERY, s_complication_slots[5].source);
-  GRect top_middle = SLOT_RECT_CENTER;
+  TEST_ASSERT_EQUAL_INT(1, SLOT_IDX_TOP_MIDDLE);
+  TEST_ASSERT_EQUAL_INT(DATA_SOURCE_BATTERY, s_complication_slots[SLOT_IDX_TOP_MIDDLE].source);
+  GRect top_middle = SLOT_RECT_TOP_MIDDLE;
   TEST_ASSERT_EQUAL_INT(TOP_ROW_Y, top_middle.origin.y);
   TEST_ASSERT_EQUAL_INT(FACE_CENTER_X, top_middle.origin.x + top_middle.size.w / 2);
 }
@@ -514,12 +522,12 @@ static const WatchTheme* all_themes[] = {&s_theme_ink, &s_theme_paper};
 
 void test_determine_theme_should_handle_all_configurations(void) {
   TEST_ASSERT_EQUAL_PTR(&s_theme_ink, determine_theme(THEME_SETTING_INK));
-  TEST_ASSERT_EQUAL_PTR(&s_theme_ink, determine_theme(3));
+  TEST_ASSERT_EQUAL_PTR(&s_theme_ink, determine_theme(1));
   TEST_ASSERT_EQUAL_PTR(&s_theme_paper, determine_theme(THEME_SETTING_PAPER));
-  TEST_ASSERT_EQUAL_PTR(&s_theme_paper, determine_theme(7));
+  TEST_ASSERT_EQUAL_PTR(&s_theme_paper, determine_theme(2));
 
-  // Retired and unrecognized values fall back to Ink, never NULL — a
-  // stale persisted setting must still resolve to a palette.
+  // Unrecognized values fall back to Ink, never NULL: a stale persisted
+  // setting must still resolve to a palette.
   for (int v = -1; v <= 99; v++) {
     if (v == THEME_SETTING_PAPER) continue;
     TEST_ASSERT_EQUAL_PTR(&s_theme_ink, determine_theme(v));
@@ -543,8 +551,8 @@ void test_pick_theme_setting_should_stay_day_without_a_location_or_a_night_theme
 }
 
 void test_apply_theme_should_follow_the_elevation_and_the_known_location(void) {
-  s_settings_theme = 7;
-  s_settings_night_theme = 3;
+  s_settings_theme = THEME_SETTING_PAPER;
+  s_settings_night_theme = THEME_SETTING_INK;
   s_latitude = 6017;
   s_longitude = 2494;
   s_solar_elevation = -2000;
@@ -564,8 +572,8 @@ void test_apply_theme_should_follow_the_elevation_and_the_known_location(void) {
 }
 
 void test_refresh_state_should_pick_the_theme_from_the_elevation_it_just_computed(void) {
-  s_settings_theme = 7;
-  s_settings_night_theme = 3;
+  s_settings_theme = THEME_SETTING_PAPER;
+  s_settings_night_theme = THEME_SETTING_INK;
   s_latitude = 6017;
   s_longitude = 2494;
   time_t now = time(NULL);
@@ -1054,9 +1062,10 @@ void test_format_date_string_should_render_every_body(void) {
   TEST_ASSERT_EQUAL_STRING("TUE 08 DEC", buf);
   t = epoch_new_years_eve();
 
-  // An unrecognized format falls back to ISO rather than emptying the window.
+  // An unrecognized format falls back to the default rather than emptying the
+  // date.
   format_date_string(99, SHORT_DATE_MONTH_DAY, DOW_HIDDEN, &t, buf, sizeof(buf));
-  TEST_ASSERT_EQUAL_STRING("1970-12-31", buf);
+  TEST_ASSERT_EQUAL_STRING("31 DEC", buf);
 }
 
 // Reference spellings for the sweep below, spelled out independently of the
@@ -1214,8 +1223,8 @@ void test_short_date_should_drop_the_weekday_only_in_a_narrow_slot(void) {
 void test_settings_should_round_trip_through_persistence(void) {
   mock_persist_reset();
 
-  s_settings_theme = 7;        // Paper
-  s_settings_date_format = 2;  // Full text
+  s_settings_theme = THEME_SETTING_PAPER;
+  s_settings_date_format = DATE_FORMAT_TEXT;
   s_complication_slots[0].source = DATA_SOURCE_BEATS;
   s_complication_slots[4].source = DATA_SOURCE_WEEK_NUMBER;
 
@@ -1232,8 +1241,8 @@ void test_settings_should_round_trip_through_persistence(void) {
   s_complication_slots[4].source = DATA_SOURCE_EMPTY;
 
   load_settings();
-  TEST_ASSERT_EQUAL_INT(7, s_settings_theme);
-  TEST_ASSERT_EQUAL_INT(2, s_settings_date_format);
+  TEST_ASSERT_EQUAL_INT(THEME_SETTING_PAPER, s_settings_theme);
+  TEST_ASSERT_EQUAL_INT(DATE_FORMAT_TEXT, s_settings_date_format);
   TEST_ASSERT_EQUAL_INT(DATA_SOURCE_BEATS, s_complication_slots[0].source);
   TEST_ASSERT_EQUAL_INT(DATA_SOURCE_WEEK_NUMBER, s_complication_slots[4].source);
 }
@@ -1284,9 +1293,9 @@ void test_persist_keys_should_be_unique(void) {
       PERSIST_KEY_SLOT_3,
       PERSIST_KEY_SLOT_4,
       PERSIST_KEY_SLOT_5,
-      PERSIST_KEY_SETTINGS_SHORT_DATE,
+      PERSIST_KEY_SETTINGS_SHORT_DATE_FORMAT,
       PERSIST_KEY_SLOT_6,
-      PERSIST_KEY_SETTINGS_DOW,
+      PERSIST_KEY_SETTINGS_DOW_POSITION,
       PERSIST_KEY_LONGITUDE,
       PERSIST_KEY_LATITUDE,
       PERSIST_KEY_SETTINGS_NIGHT_THEME,
@@ -1337,16 +1346,14 @@ void test_settings_persistence_is_decoupled_from_message_key_ids(void) {
   TEST_ASSERT_EQUAL_INT(DATA_SOURCE_BEATS, s_complication_slots[0].source);
 }
 
-void test_health_read_table_should_pin_each_metric_mode_and_sentinel(void) {
+void test_health_read_table_should_pin_each_summed_metric(void) {
   const struct {
     int* global;
     HealthMetric metric;
-    HealthReadMode mode;
   } want[] = {
-      {&s_step_count, HealthMetricStepCount, HEALTH_READ_RANGE_SUM},
-      {&s_sleep_seconds, HealthMetricSleepSeconds, HEALTH_READ_RANGE_SUM},
-      {&s_active_minutes, HealthMetricActiveSeconds, HEALTH_READ_RANGE_SUM},
-      {&s_heart_rate, HealthMetricHeartRateBPM, HEALTH_READ_INSTANT_PEEK},
+      {&s_step_count, HealthMetricStepCount},
+      {&s_sleep_seconds, HealthMetricSleepSeconds},
+      {&s_active_minutes, HealthMetricActiveSeconds},
   };
   const unsigned rows = sizeof(s_health_reads) / sizeof(s_health_reads[0]);
   TEST_ASSERT_EQUAL_UINT(sizeof(want) / sizeof(want[0]), rows);
@@ -1357,17 +1364,18 @@ void test_health_read_table_should_pin_each_metric_mode_and_sentinel(void) {
         TEST_ASSERT_FALSE(found);  // one row per global, no shadows
         found = true;
         TEST_ASSERT_EQUAL_INT(want[w].metric, s_health_reads[j].metric);
-        TEST_ASSERT_EQUAL_INT(want[w].mode, s_health_reads[j].mode);
       }
     }
     TEST_ASSERT_TRUE(found);
   }
 }
 
-void test_update_health_info_should_read_heart_rate(void) {
+void test_update_health_info_should_read_heart_rate_from_the_minute_history(void) {
   // The mock reports HR inaccessible for range queries (like real firmware),
-  // so this passing proves update_health_info uses an instant query.
-  mock_heart_rate = 72;
+  // so this passing proves the permission check is an instant query.
+  s_complication_slots[4].source = DATA_SOURCE_HEART_RATE;
+  mock_heart_rate_history_bpm = 72;
+  mock_heart_rate_history_at = time(NULL) - 50 * 60;
   update_health_info();
   TEST_ASSERT_EQUAL_INT(72, s_heart_rate);
 
@@ -1375,12 +1383,66 @@ void test_update_health_info_should_read_heart_rate(void) {
   get_source_data(DATA_SOURCE_HEART_RATE, buf, sizeof(buf));
   TEST_ASSERT_EQUAL_STRING("72", buf);
 
-  // No recent reading: 0 renders as the no-data state
-  mock_heart_rate = 0;
+  update_health_info();
+  TEST_ASSERT_EQUAL_INT(1, mock_minute_history_count);
+  TEST_ASSERT_EQUAL_INT(0, mock_health_peek_count);
+
+  // Two hours after the reading: the no-data state, without reading the history again.
+  mock_time_offset += 70 * 60;
   update_health_info();
   TEST_ASSERT_EQUAL_INT(0, s_heart_rate);
   get_source_data(DATA_SOURCE_HEART_RATE, buf, sizeof(buf));
   TEST_ASSERT_EQUAL_STRING("--", buf);
+  TEST_ASSERT_EQUAL_INT(1, mock_minute_history_count);
+}
+
+void test_update_health_info_should_show_no_heart_rate_without_a_recent_reading(void) {
+  s_complication_slots[4].source = DATA_SOURCE_HEART_RATE;
+  mock_heart_rate_history_bpm = 72;
+  mock_heart_rate_history_at = time(NULL) - 3 * 60 * 60;
+  update_health_info();
+  TEST_ASSERT_EQUAL_INT(0, s_heart_rate);
+}
+
+void test_heart_rate_event_reading_should_last_two_hours(void) {
+  s_complication_slots[4].source = DATA_SOURCE_HEART_RATE;
+  mock_heart_rate = 72;
+  health_handler(HealthEventHeartRateUpdate, NULL);
+  TEST_ASSERT_EQUAL_INT(72, s_heart_rate);
+
+  // PebbleOS drops its own value after 15 minutes; the face keeps it.
+  mock_heart_rate = 0;
+  mock_time_offset += HEART_RATE_MAX_AGE_S - 60;
+  update_health_info();
+  TEST_ASSERT_EQUAL_INT(72, s_heart_rate);
+
+  mock_time_offset += 60;
+  update_health_info();
+  TEST_ASSERT_EQUAL_INT(0, s_heart_rate);
+  TEST_ASSERT_EQUAL_INT(0, mock_minute_history_count);
+}
+
+void test_heart_rate_event_without_a_value_should_keep_the_last_reading(void) {
+  s_complication_slots[4].source = DATA_SOURCE_HEART_RATE;
+  mock_heart_rate = 72;
+  health_handler(HealthEventHeartRateUpdate, NULL);
+  mock_heart_rate = 0;
+  health_handler(HealthEventHeartRateUpdate, NULL);
+  TEST_ASSERT_EQUAL_INT(72, s_heart_rate);
+}
+
+void test_heart_rate_history_should_be_read_when_a_window_takes_heart_rate(void) {
+  set_slots(kSlotsNoHealth);
+  mock_heart_rate_history_bpm = 58;
+  mock_heart_rate_history_at = time(NULL) - 10 * 60;
+  update_health_info();
+  TEST_ASSERT_EQUAL_INT(0, mock_minute_history_count);
+  TEST_ASSERT_EQUAL_INT(0, s_heart_rate);
+
+  s_complication_slots[0].source = DATA_SOURCE_HEART_RATE;
+  update_health_info();
+  TEST_ASSERT_EQUAL_INT(1, mock_minute_history_count);
+  TEST_ASSERT_EQUAL_INT(58, s_heart_rate);
 }
 
 void test_update_health_info_should_do_nothing_with_no_health_slots(void) {
@@ -1442,7 +1504,7 @@ void test_health_handler_should_refresh_again_after_the_throttle_window(void) {
 // A posted HR reading is already fresh — stale BPM is worse than a redraw —
 // so heart-rate events bypass the throttle.
 void test_health_handler_should_not_throttle_heart_rate_updates(void) {
-  set_slots(kSlotsBoot);
+  s_complication_slots[4].source = DATA_SOURCE_HEART_RATE;
 
   health_handler(HealthEventMovementUpdate, NULL);  // opens a throttle window
   TEST_ASSERT_EQUAL_INT(1, mock_health_accessible_count);
@@ -1493,7 +1555,7 @@ void test_health_events_should_read_only_their_own_metrics(void) {
                         s_sleep_seconds);
   TEST_ASSERT_EQUAL_INT(77, s_heart_rate);
 
-  // Heart rate: HR alone, through the instant peek.
+  // Heart rate: HR alone, through the peek.
   reset_health_read_counts();
   mock_heart_rate = 64;
   health_handler(HealthEventHeartRateUpdate, NULL);
@@ -1504,12 +1566,12 @@ void test_health_events_should_read_only_their_own_metrics(void) {
   TEST_ASSERT_EQUAL_INT((int)mock_health_sum_today_value[HealthMetricSleepSeconds],
                         s_sleep_seconds);
 
-  // Significant: everything.
+  // Significant: everything, heart rate from the reading in hand.
   reset_health_read_counts();
   health_handler(HealthEventSignificantUpdate, NULL);
   TEST_ASSERT_EQUAL_INT(4, mock_health_accessible_count);
   TEST_ASSERT_EQUAL_INT(3, mock_health_sum_today_count);
-  TEST_ASSERT_EQUAL_INT(1, mock_health_peek_count);
+  TEST_ASSERT_EQUAL_INT(0, mock_health_peek_count);
 }
 
 void test_health_events_the_face_does_not_use_should_read_nothing(void) {
@@ -1527,7 +1589,7 @@ void test_minute_tick_should_read_every_health_metric(void) {
   tick_handler(&t, MINUTE_UNIT);
   TEST_ASSERT_EQUAL_INT(4, mock_health_accessible_count);
   TEST_ASSERT_EQUAL_INT(3, mock_health_sum_today_count);
-  TEST_ASSERT_EQUAL_INT(1, mock_health_peek_count);
+  TEST_ASSERT_EQUAL_INT(1, mock_minute_history_count);
 }
 
 void test_undisplayed_health_metrics_should_read_as_no_data(void) {
@@ -1541,46 +1603,46 @@ void test_undisplayed_health_metrics_should_read_as_no_data(void) {
 void test_inbox_should_parse_slot_assignments(void) {
   mock_persist_reset();
   mock_dict_reset();
-  mock_dict_add_cstring(MESSAGE_KEY_SLOT_1, "21");  // Clay sends strings
-  mock_dict_add_int(MESSAGE_KEY_SLOT_5, 33);
+  mock_dict_add_cstring(MESSAGE_KEY_SLOT_1, "5");  // Clay sends strings
+  mock_dict_add_int(MESSAGE_KEY_SLOT_5, 10);
 
   inbox_received_callback(NULL, NULL);
 
   TEST_ASSERT_EQUAL_INT(DATA_SOURCE_BEATS, s_complication_slots[0].source);
   TEST_ASSERT_EQUAL_INT(DATA_SOURCE_WEEK_NUMBER, s_complication_slots[4].source);
-  TEST_ASSERT_EQUAL_INT(21, persist_read_int(PERSIST_KEY_SLOT_1));
-  TEST_ASSERT_EQUAL_INT(33, persist_read_int(PERSIST_KEY_SLOT_5));
+  TEST_ASSERT_EQUAL_INT(DATA_SOURCE_BEATS, persist_read_int(PERSIST_KEY_SLOT_1));
+  TEST_ASSERT_EQUAL_INT(DATA_SOURCE_WEEK_NUMBER, persist_read_int(PERSIST_KEY_SLOT_5));
 }
 
-void test_inbox_should_parse_the_newer_settings_and_centre_slot(void) {
+void test_inbox_should_parse_the_newer_settings_and_the_sixth_window(void) {
   // Every other setting has a round-trip test; these three were added without
   // one, and a wiring gap in exactly this plumbing has broken a real build
   // before — a message key referenced in C but missing from package.json.
   mock_persist_reset();
   mock_dict_reset();
-  mock_dict_add_cstring(MESSAGE_KEY_SETTINGS_SHORT_DATE_FORMAT, "1");  // Clay sends strings
+  mock_dict_add_cstring(MESSAGE_KEY_SETTINGS_SHORT_DATE_FORMAT, "0");  // Clay sends strings
   mock_dict_add_int(MESSAGE_KEY_SETTINGS_DOW_POSITION, DOW_HIDDEN);
-  mock_dict_add_cstring(MESSAGE_KEY_SLOT_6, "33");
+  mock_dict_add_cstring(MESSAGE_KEY_SLOT_6, "10");
 
   inbox_received_callback(NULL, NULL);
 
-  TEST_ASSERT_EQUAL_INT(SHORT_DATE_DAY_MONTH, s_settings_short_date_format);
+  TEST_ASSERT_EQUAL_INT(SHORT_DATE_MONTH_DAY, s_settings_short_date_format);
   TEST_ASSERT_EQUAL_INT(DOW_HIDDEN, s_settings_dow_position);
   TEST_ASSERT_EQUAL_INT(DATA_SOURCE_WEEK_NUMBER, s_complication_slots[5].source);
 
-  TEST_ASSERT_EQUAL_INT(1, persist_read_int(PERSIST_KEY_SETTINGS_SHORT_DATE));
-  TEST_ASSERT_EQUAL_INT(DOW_HIDDEN, persist_read_int(PERSIST_KEY_SETTINGS_DOW));
-  TEST_ASSERT_EQUAL_INT(33, persist_read_int(PERSIST_KEY_SLOT_6));
+  TEST_ASSERT_EQUAL_INT(0, persist_read_int(PERSIST_KEY_SETTINGS_SHORT_DATE_FORMAT));
+  TEST_ASSERT_EQUAL_INT(DOW_HIDDEN, persist_read_int(PERSIST_KEY_SETTINGS_DOW_POSITION));
+  TEST_ASSERT_EQUAL_INT(DATA_SOURCE_WEEK_NUMBER, persist_read_int(PERSIST_KEY_SLOT_6));
 
   // ...and load_settings() must restore what the inbox persisted, or the choice
   // silently reverts on the next launch.
-  s_settings_short_date_format = 0;
+  s_settings_short_date_format = SHORT_DATE_DAY_MONTH;
   s_settings_dow_position = 0;
   s_complication_slots[5].source = DATA_SOURCE_BATTERY;
 
   load_settings();
 
-  TEST_ASSERT_EQUAL_INT(SHORT_DATE_DAY_MONTH, s_settings_short_date_format);
+  TEST_ASSERT_EQUAL_INT(SHORT_DATE_MONTH_DAY, s_settings_short_date_format);
   TEST_ASSERT_EQUAL_INT(DOW_HIDDEN, s_settings_dow_position);
   TEST_ASSERT_EQUAL_INT(DATA_SOURCE_WEEK_NUMBER, s_complication_slots[5].source);
 }
@@ -1664,18 +1726,18 @@ void test_removing_every_health_slot_should_unsubscribe_health(void) {
   TEST_ASSERT_EQUAL_INT(1, mock_health_subscribe_count);
 
   mock_dict_reset();
-  mock_dict_add_int(MESSAGE_KEY_SLOT_3, DATA_SOURCE_WEEK_NUMBER);
-  mock_dict_add_int(MESSAGE_KEY_SLOT_5, DATA_SOURCE_WEEK_NUMBER);
+  mock_dict_add_int(MESSAGE_KEY_SLOT_4, DATA_SOURCE_WEEK_NUMBER);
+  mock_dict_add_int(MESSAGE_KEY_SLOT_6, DATA_SOURCE_WEEK_NUMBER);
   inbox_received_callback(NULL, NULL);
   TEST_ASSERT_EQUAL_INT(0, mock_health_unsubscribe_count);  // HR still shown
 
   mock_dict_reset();
-  mock_dict_add_int(MESSAGE_KEY_SLOT_4, DATA_SOURCE_WEEK_NUMBER);
+  mock_dict_add_int(MESSAGE_KEY_SLOT_5, DATA_SOURCE_WEEK_NUMBER);
   inbox_received_callback(NULL, NULL);
   TEST_ASSERT_EQUAL_INT(1, mock_health_unsubscribe_count);
 
   mock_dict_reset();
-  mock_dict_add_int(MESSAGE_KEY_SLOT_4, DATA_SOURCE_STEPS);
+  mock_dict_add_int(MESSAGE_KEY_SLOT_5, DATA_SOURCE_STEPS);
   inbox_received_callback(NULL, NULL);
   TEST_ASSERT_EQUAL_INT(2, mock_health_subscribe_count);
 }
@@ -1683,21 +1745,21 @@ void test_removing_every_health_slot_should_unsubscribe_health(void) {
 void test_adding_a_battery_slot_should_subscribe_and_show_the_current_level(void) {
   init();
   mock_dict_reset();
-  mock_dict_add_int(MESSAGE_KEY_SLOT_6, DATA_SOURCE_WEEK_NUMBER);
+  mock_dict_add_int(MESSAGE_KEY_SLOT_2, DATA_SOURCE_WEEK_NUMBER);
   inbox_received_callback(NULL, NULL);
   TEST_ASSERT_EQUAL_INT(1, mock_battery_unsubscribe_count);
   mock_battery_percent = 42;
   mock_battery_charging = true;
 
   mock_dict_reset();
-  mock_dict_add_int(MESSAGE_KEY_SLOT_2, DATA_SOURCE_BATTERY);
+  mock_dict_add_int(MESSAGE_KEY_SLOT_3, DATA_SOURCE_BATTERY);
   inbox_received_callback(NULL, NULL);
   TEST_ASSERT_EQUAL_INT(2, mock_battery_subscribe_count);
   TEST_ASSERT_EQUAL_INT(42, s_battery_level);
   TEST_ASSERT_TRUE(s_battery_charging);
 
   mock_dict_reset();
-  mock_dict_add_int(MESSAGE_KEY_SLOT_2, DATA_SOURCE_SLEEP);
+  mock_dict_add_int(MESSAGE_KEY_SLOT_3, DATA_SOURCE_SLEEP);
   inbox_received_callback(NULL, NULL);
   TEST_ASSERT_EQUAL_INT(2, mock_battery_unsubscribe_count);
 }
@@ -1760,7 +1822,7 @@ void test_tuple_get_int_should_parse_every_wire_width(void) {
 }
 
 void test_update_health_info_should_fall_back_to_sentinels_without_permission(void) {
-  // Boot layout keeps STEPS in slot 2 and BPM in slot 3 throughout.
+  // Boot layout keeps STEPS and ACTV in the bottom row throughout.
   mock_health_accessible[HealthMetricStepCount] = HealthServiceAccessibilityMaskNoPermission;
   s_step_count = 4321;  // stale value: a denied metric must clear it
   update_health_info();
@@ -1774,6 +1836,7 @@ void test_update_health_info_should_fall_back_to_sentinels_without_permission(vo
 
   // HR is the instant-read divergence: denied, the code must not even peek.
   mock_health_accessible[HealthMetricHeartRateBPM] = HealthServiceAccessibilityMaskNoPermission;
+  s_complication_slots[0].source = DATA_SOURCE_HEART_RATE;
   s_heart_rate = 55;
   int peeks = mock_health_peek_count;
   update_health_info();
@@ -1781,7 +1844,6 @@ void test_update_health_info_should_fall_back_to_sentinels_without_permission(vo
   TEST_ASSERT_EQUAL_INT(peeks, mock_health_peek_count);
 
   mock_health_accessible[HealthMetricActiveSeconds] = HealthServiceAccessibilityMaskNoPermission;
-  s_complication_slots[4].source = DATA_SOURCE_ACTIVE_MINUTES;
   s_active_minutes = 42;  // stale value: a denied metric must clear it
   update_health_info();
   TEST_ASSERT_EQUAL_INT(-1, s_active_minutes);
@@ -1871,11 +1933,12 @@ void test_empty_and_unknown_sources_should_draw_nothing(void) {
 
 void test_update_health_info_should_land_each_metric_on_its_own_target(void) {
   // All four health-backed sources visible (boot slots hold SLEEP, STEPS,
-  // HR; slot 0 takes ACTV). The mock's distinct per-metric defaults make
+  // ACTV; slot 0 takes HR). The mock's distinct per-metric defaults make
   // wrong-metric wiring land a tell-tale value, and the divisor in
   // update_health_info's table shows up as the seconds → minutes step.
-  s_complication_slots[0].source = DATA_SOURCE_ACTIVE_MINUTES;
-  mock_heart_rate = 72;
+  s_complication_slots[0].source = DATA_SOURCE_HEART_RATE;
+  mock_heart_rate_history_bpm = 72;
+  mock_heart_rate_history_at = time(NULL) - 60;
   update_health_info();
   TEST_ASSERT_EQUAL_INT((int)mock_health_sum_today_value[HealthMetricStepCount], s_step_count);
   TEST_ASSERT_EQUAL_INT((int)mock_health_sum_today_value[HealthMetricSleepSeconds],
@@ -2008,6 +2071,42 @@ void test_sun_should_be_white_at_night(void) {
   set_daylight_six_to_six();
   render_canvas();
   TEST_ASSERT_EQUAL_INT(GColorWhite, fill_color_at(100, 222));
+}
+
+void test_ring_should_wear_the_colours_from_the_settings(void) {
+  test_apply_theme();
+  s_settings_ring_day = 0xFF0000;
+  s_settings_ring_night = 0x00FF00;
+  s_settings_ring_sunrise = 0xFF00FF;
+  s_settings_ring_sunset = 0x00FFFF;
+  s_settings_ring_sun = 0x5500AA;
+  s_settings_ring_moon = 0xAA5500;
+  mock_clock_to(local_time_at(1, 15, 12, 0));
+  set_daylight_six_to_six();
+  render_canvas();
+  TEST_ASSERT_EQUAL_INT(GColorFromHEX(0xFF0000), fill_color_at(30, 5));
+  TEST_ASSERT_EQUAL_INT(GColorFromHEX(0x00FF00), fill_color_at(100, 222));
+  TEST_ASSERT_EQUAL_INT(GColorFromHEX(0xFF00FF), fill_color_at(6, 114));
+  TEST_ASSERT_EQUAL_INT(GColorFromHEX(0x00FFFF), fill_color_at(194, 114));
+  TEST_ASSERT_EQUAL_INT(GColorFromHEX(0x5500AA), fill_color_at(100, 6));
+  TEST_ASSERT_EQUAL_INT(0, fills_of(GColorVividCerulean) + fills_of(GColorDukeBlue));
+
+  mock_clock_to(local_time_at(1, 15, 0, 0));
+  render_canvas();
+  TEST_ASSERT_EQUAL_INT(GColorFromHEX(0xAA5500), fill_color_at(100, 222));
+}
+
+void test_a_ring_colour_change_should_pass_the_redraw_gate(void) {
+  main_window_load(NULL);
+  request_ui_redraw();
+  int marks = mock_mark_dirty_count;
+  int* colours[] = {&s_settings_ring_day,    &s_settings_ring_night, &s_settings_ring_sunrise,
+                    &s_settings_ring_sunset, &s_settings_ring_sun,   &s_settings_ring_moon};
+  for (unsigned i = 0; i < sizeof(colours) / sizeof(colours[0]); i++) {
+    *colours[i] ^= 0x550000;
+    request_ui_redraw();
+    TEST_ASSERT_EQUAL_INT(marks + 1 + (int)i, mock_mark_dirty_count);
+  }
 }
 
 void test_ring_should_be_all_day_or_all_night_with_no_markers_in_polar_days(void) {
@@ -2246,7 +2345,7 @@ void test_inbox_should_empty_a_slot_assigned_a_source_without_a_spec(void) {
   mock_persist_reset();
   mock_dict_reset();
   mock_dict_add_int(MESSAGE_KEY_SLOT_1, 99);
-  mock_dict_add_int(MESSAGE_KEY_SLOT_2, 19);  // retired id
+  mock_dict_add_int(MESSAGE_KEY_SLOT_2, DATA_SOURCE_PLUGIN_5 + 1);
   mock_dict_add_int(MESSAGE_KEY_SLOT_3, -4);
   mock_dict_add_int(MESSAGE_KEY_SLOT_4, DATA_SOURCE_BATTERY);
   inbox_received_callback(NULL, NULL);
@@ -2317,8 +2416,8 @@ void test_init_should_log_when_app_message_open_fails(void) {
 
 void test_init_should_open_on_the_theme_the_sun_calls_for(void) {
   mock_persist_reset();
-  persist_write_int(PERSIST_KEY_SETTINGS_THEME, 7);
-  persist_write_int(PERSIST_KEY_SETTINGS_NIGHT_THEME, 3);
+  persist_write_int(PERSIST_KEY_SETTINGS_THEME, THEME_SETTING_PAPER);
+  persist_write_int(PERSIST_KEY_SETTINGS_NIGHT_THEME, THEME_SETTING_INK);
   persist_write_int(PERSIST_KEY_LATITUDE, 6017);
   persist_write_int(PERSIST_KEY_LONGITUDE, 2494);
   bool night = compute_solar_elevation(time(NULL), 6017, 2494) < SUNSET_ELEVATION;
@@ -2456,7 +2555,7 @@ static void seed_every_reading(bool alarming) {
 }
 
 void test_every_drawer_should_render_in_every_slot_within_the_recorders(void) {
-  const int slots[] = {SLOT_IDX_TOP_LEFT, SLOT_IDX_BOTTOM_LEFT, SLOT_IDX_CENTER};
+  const int slots[] = {SLOT_IDX_TOP_LEFT, SLOT_IDX_BOTTOM_LEFT, SLOT_IDX_TOP_MIDDLE};
   const unsigned specs = sizeof(s_complication_specs) / sizeof(s_complication_specs[0]);
   main_window_load(NULL);
   test_apply_theme();
@@ -2632,15 +2731,15 @@ void test_plugin_reading_should_go_blank_two_hours_after_the_phone_last_sent_it(
 void test_inbox_should_take_and_persist_window_titles(void) {
   mock_persist_reset();
   mock_dict_reset();
-  mock_dict_add_cstring(MESSAGE_KEY_SLOT_3_LABEL, "OUT");
-  mock_dict_add_cstring(MESSAGE_KEY_SLOT_6_LABEL, "PHONE BATTERY LEVEL");
+  mock_dict_add_cstring(MESSAGE_KEY_SLOT_4_LABEL, "OUT");
+  mock_dict_add_cstring(MESSAGE_KEY_SLOT_2_LABEL, "PHONE BATTERY LEVEL");
   inbox_received_callback(NULL, NULL);
   TEST_ASSERT_EQUAL_STRING("OUT", s_slot_label[SLOT_IDX_BOTTOM_LEFT]);
-  TEST_ASSERT_EQUAL_STRING("PHONE BATTERY LEVEL", s_slot_label[SLOT_IDX_CENTER]);
+  TEST_ASSERT_EQUAL_STRING("PHONE BATTERY LEVEL", s_slot_label[SLOT_IDX_TOP_MIDDLE]);
   memset(s_slot_label, 0, sizeof(s_slot_label));
   load_settings();
   TEST_ASSERT_EQUAL_STRING("OUT", s_slot_label[SLOT_IDX_BOTTOM_LEFT]);
-  TEST_ASSERT_EQUAL_STRING("PHONE BATTERY LEVEL", s_slot_label[SLOT_IDX_CENTER]);
+  TEST_ASSERT_EQUAL_STRING("PHONE BATTERY LEVEL", s_slot_label[SLOT_IDX_TOP_MIDDLE]);
 }
 
 void test_plugin_refresh_should_be_due_from_its_age_until_the_reading_goes_blank(void) {
@@ -2719,14 +2818,16 @@ void test_refresh_requests_should_skip_unshown_entries_and_a_missing_phone(void)
   TEST_ASSERT_EQUAL_INT(0, mock_outbox_sends);
 }
 
-void test_plugin_window_should_take_its_title_from_the_slot_then_the_entry(void) {
+void test_window_should_take_its_title_from_the_slot_then_the_reading(void) {
   s_complication_slots[SLOT_IDX_BOTTOM_LEFT].source = DATA_SOURCE_PLUGIN_1;
   strcpy(s_plugin[0].label, "TEMP");
   TEST_ASSERT_EQUAL_STRING("TEMP", get_slot_label(SLOT_IDX_BOTTOM_LEFT));
   strcpy(s_slot_label[SLOT_IDX_BOTTOM_LEFT], "OUT");
   TEST_ASSERT_EQUAL_STRING("OUT", get_slot_label(SLOT_IDX_BOTTOM_LEFT));
-  // A built-in source keeps its own title whatever the window's title says.
+  // Built-in readings take the window's title too, and their own without one.
   s_complication_slots[SLOT_IDX_BOTTOM_LEFT].source = DATA_SOURCE_STEPS;
+  TEST_ASSERT_EQUAL_STRING("OUT", get_slot_label(SLOT_IDX_BOTTOM_LEFT));
+  s_slot_label[SLOT_IDX_BOTTOM_LEFT][0] = '\0';
   TEST_ASSERT_EQUAL_STRING("STEP", get_slot_label(SLOT_IDX_BOTTOM_LEFT));
 }
 
@@ -2734,10 +2835,10 @@ void test_window_title_should_be_drawn_whole_for_the_system_to_cut_short(void) {
   test_apply_theme();
   s_complication_slots[SLOT_IDX_BOTTOM_LEFT].source = DATA_SOURCE_PLUGIN_1;
   s_complication_slots[SLOT_IDX_TOP_LEFT].source = DATA_SOURCE_PLUGIN_1;
-  s_complication_slots[SLOT_IDX_CENTER].source = DATA_SOURCE_PLUGIN_1;
+  s_complication_slots[SLOT_IDX_TOP_MIDDLE].source = DATA_SOURCE_PLUGIN_1;
   strcpy(s_slot_label[SLOT_IDX_BOTTOM_LEFT], "PHONE BATTERY LEVEL");
   strcpy(s_slot_label[SLOT_IDX_TOP_LEFT], "PHONE BATTERY LEVEL");
-  strcpy(s_slot_label[SLOT_IDX_CENTER], "PHONE BATTERY LEVEL");
+  strcpy(s_slot_label[SLOT_IDX_TOP_MIDDLE], "PHONE BATTERY LEVEL");
   render_canvas();
   int runs = 0;
   for (int i = 0; i < mock_text_run_count; i++) {
@@ -2849,7 +2950,7 @@ int main(void) {
   RUN_TEST(test_get_source_data_should_format_sleep);
   RUN_TEST(test_get_source_data_should_format_heart_rate);
   RUN_TEST(test_battery_band_and_color_should_agree_at_every_level);
-  RUN_TEST(test_top_middle_slot_should_be_the_sixth_and_default_to_the_battery);
+  RUN_TEST(test_top_middle_slot_should_be_the_second_and_default_to_the_battery);
   RUN_TEST(test_bluetooth_and_quiet_time_should_draw_no_text);
   RUN_TEST(test_quiet_time_should_draw_in_the_primary_color);
   RUN_TEST(test_get_source_data_should_format_active_minutes);
@@ -2893,8 +2994,12 @@ int main(void) {
   RUN_TEST(test_persist_keys_should_be_unique);
   RUN_TEST(test_night_theme_should_round_trip_through_persistence_and_default_off);
   RUN_TEST(test_settings_persistence_is_decoupled_from_message_key_ids);
-  RUN_TEST(test_health_read_table_should_pin_each_metric_mode_and_sentinel);
-  RUN_TEST(test_update_health_info_should_read_heart_rate);
+  RUN_TEST(test_health_read_table_should_pin_each_summed_metric);
+  RUN_TEST(test_update_health_info_should_read_heart_rate_from_the_minute_history);
+  RUN_TEST(test_update_health_info_should_show_no_heart_rate_without_a_recent_reading);
+  RUN_TEST(test_heart_rate_event_reading_should_last_two_hours);
+  RUN_TEST(test_heart_rate_event_without_a_value_should_keep_the_last_reading);
+  RUN_TEST(test_heart_rate_history_should_be_read_when_a_window_takes_heart_rate);
   RUN_TEST(test_update_health_info_should_do_nothing_with_no_health_slots);
   RUN_TEST(test_update_health_info_should_read_only_displayed_metrics);
   RUN_TEST(test_update_health_info_should_land_each_metric_on_its_own_target);
@@ -2908,7 +3013,7 @@ int main(void) {
   RUN_TEST(test_minute_tick_should_read_every_health_metric);
   RUN_TEST(test_undisplayed_health_metrics_should_read_as_no_data);
   RUN_TEST(test_inbox_should_parse_slot_assignments);
-  RUN_TEST(test_inbox_should_parse_the_newer_settings_and_centre_slot);
+  RUN_TEST(test_inbox_should_parse_the_newer_settings_and_the_sixth_window);
   RUN_TEST(test_refresh_state_should_reformat_the_date_when_settings_change);
   RUN_TEST(test_refresh_state_should_keep_date_output_when_nothing_changes);
   RUN_TEST(test_tick_handler_should_refresh_quiet_time_state);
@@ -2935,7 +3040,7 @@ int main(void) {
   RUN_TEST(test_a_shown_reading_near_its_end_should_ask_the_phone_twice_then_go_blank);
   RUN_TEST(test_a_reply_should_stop_the_refresh_requests);
   RUN_TEST(test_refresh_requests_should_skip_unshown_entries_and_a_missing_phone);
-  RUN_TEST(test_plugin_window_should_take_its_title_from_the_slot_then_the_entry);
+  RUN_TEST(test_window_should_take_its_title_from_the_slot_then_the_reading);
   RUN_TEST(test_window_title_should_be_drawn_whole_for_the_system_to_cut_short);
   RUN_TEST(test_plugin_window_should_draw_its_reading_or_no_data);
   RUN_TEST(test_plugin_window_should_accent_its_unit_like_the_built_in_windows);
@@ -2973,6 +3078,8 @@ int main(void) {
   RUN_TEST(test_ring_should_split_day_and_night_at_sunrise_and_sunset);
   RUN_TEST(test_marker_in_a_corner_should_keep_its_inner_edge);
   RUN_TEST(test_sun_should_be_white_at_night);
+  RUN_TEST(test_ring_should_wear_the_colours_from_the_settings);
+  RUN_TEST(test_a_ring_colour_change_should_pass_the_redraw_gate);
   RUN_TEST(test_ring_should_be_all_day_or_all_night_with_no_markers_in_polar_days);
   RUN_TEST(test_status_squares_should_fill_while_connected_or_quiet);
   RUN_TEST(test_value_should_pick_out_its_unit_unless_it_wants_attention);

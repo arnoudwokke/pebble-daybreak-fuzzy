@@ -25,11 +25,11 @@
       WINDOW_W, WINDOW_H   \
     }                      \
   }
-#define SLOT_RECT_CENTER \
-  {                      \
-    {73, TOP_ROW_Y}, {   \
-      WINDOW_W, WINDOW_H \
-    }                    \
+#define SLOT_RECT_TOP_MIDDLE \
+  {                          \
+    {73, TOP_ROW_Y}, {       \
+      WINDOW_W, WINDOW_H     \
+    }                        \
   }
 #define SLOT_RECT_TOP_RIGHT \
   {                         \
@@ -43,7 +43,7 @@
       WINDOW_W, WINDOW_H      \
     }                         \
   }
-#define SLOT_RECT_BOTTOM_CENTER \
+#define SLOT_RECT_BOTTOM_MIDDLE \
   {                             \
     {73, BOTTOM_ROW_Y}, {       \
       WINDOW_W, WINDOW_H        \

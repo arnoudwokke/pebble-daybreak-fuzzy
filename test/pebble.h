@@ -57,6 +57,10 @@ typedef uint32_t GColor;
 #define GColorDarkCandyAppleRed 0xE0
 #define GColorMelon 0xFA
 
+// The SDK's macro: two bits per channel, opaque.
+#define GColorFromHEX(v) \
+  ((GColor)(0xC0 | (((v) >> 22) & 3) << 4 | (((v) >> 14) & 3) << 2 | (((v) >> 6) & 3)))
+
 typedef enum { GCornerNone = 0 } GCornerMask;
 
 typedef enum {
@@ -159,6 +163,17 @@ typedef enum {
   HealthServiceAccessibilityMaskNotSupported = 1 << 2
 } HealthServiceAccessibilityMask;
 
+typedef struct {
+  uint8_t steps;
+  uint8_t orientation;
+  uint16_t vmc;
+  bool is_invalid : 1;
+  uint8_t light : 3;
+  uint8_t padding : 4;
+  uint8_t heart_rate_bpm;
+  uint8_t reserved[6];
+} HealthMinuteData;
+
 typedef enum {
   HealthServiceTimeScopeOnce,
   HealthServiceTimeScopeDaily,
@@ -219,6 +234,12 @@ extern uint32_t MESSAGE_KEY_SLOT_5_LABEL;
 extern uint32_t MESSAGE_KEY_SLOT_6_LABEL;
 extern uint32_t MESSAGE_KEY_LONGITUDE;
 extern uint32_t MESSAGE_KEY_LATITUDE;
+extern uint32_t MESSAGE_KEY_SETTINGS_RING_DAY;
+extern uint32_t MESSAGE_KEY_SETTINGS_RING_NIGHT;
+extern uint32_t MESSAGE_KEY_SETTINGS_RING_SUNRISE;
+extern uint32_t MESSAGE_KEY_SETTINGS_RING_SUNSET;
+extern uint32_t MESSAGE_KEY_SETTINGS_RING_SUN;
+extern uint32_t MESSAGE_KEY_SETTINGS_RING_MOON;
 
 // Handler typedefs and result types, spelled as the SDK umbrella header has
 // them so prototypes below can match the SDK verbatim.
@@ -273,6 +294,8 @@ HealthServiceAccessibilityMask health_service_metric_accessible(HealthMetric met
                                                                 time_t time_start, time_t time_end);
 HealthValue health_service_peek_current_value(HealthMetric metric);
 HealthValue health_service_sum_today(HealthMetric metric);
+uint32_t health_service_get_minute_history(HealthMinuteData* minute_data, uint32_t max_records,
+                                           time_t* time_start, time_t* time_end);
 void layer_add_child(Layer* parent, Layer* child);
 Layer* layer_create(GRect frame);
 void layer_destroy(Layer* layer);
@@ -296,6 +319,11 @@ extern int32_t mock_heart_rate;
 extern int mock_health_accessible_count;
 extern int mock_health_sum_today_count;
 extern int mock_health_peek_count;
+// The minute history holds one heart rate reading, in the minute of
+// mock_heart_rate_history_at; 0 bpm means none.
+extern int32_t mock_heart_rate_history_bpm;
+extern time_t mock_heart_rate_history_at;
+extern int mock_minute_history_count;
 // Per-metric permission knob, indexed by HealthMetric; a value without the
 // Available bit routes update_health_info() down its sentinel branch.
 #define MOCK_HEALTH_METRIC_COUNT 7

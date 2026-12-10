@@ -3,12 +3,12 @@ var clayConfig = require('./config.js');
 var geo = require('./location.js');
 var plugins = require('./plugins.js');
 var skin = require('./skin.js');
-var vgaFont = require('./vga_font.json');
 
 // Injected into the config page via toString (self-contained bodies only;
 // `this` is the in-page ClayConfig): apply the skin, keep the page palette on
-// the selected theme, wire the buttons, and mark the panel in view as active.
-function customFn(minified) {
+// the selected theme, add the header, the bottom bar and each window's place,
+// and wire the buttons.
+function customFn() {
   var clayConfig = this;
   var style = document.createElement('style');
   style.textContent = clayConfig.meta.userData.css;
@@ -21,145 +21,67 @@ function customFn(minified) {
     function syncTheme() { document.body.dataset.theme = theme.get(); }
     theme.on('change', syncTheme);
     syncTheme();
-    // A window's title field only matters for a Pebble complication (39-43).
-    ['1', '2', '3', '4', '5', '6'].forEach(function(n) {
+    var form = document.getElementById('main-form');
+    var head = document.createElement('header');
+    head.className = 'db-head';
+    head.innerHTML = '<h1>Daybreak<small>Watchface settings</small></h1><div class="db-sky"></div>';
+    document.body.insertBefore(head, form);
+    // The strip under the header shows the ring's colours as picked.
+    [['--sky-day', 'SETTINGS_RING_DAY'], ['--sky-night', 'SETTINGS_RING_NIGHT'],
+     ['--sky-dawn', 'SETTINGS_RING_SUNRISE'], ['--sky-dusk', 'SETTINGS_RING_SUNSET']]
+        .forEach(function(pair) {
+          var item = clayConfig.getItemByMessageKey(pair[1]);
+          function syncSky() {
+            var hex = ('00000' + item.get().toString(16)).slice(-6);
+            document.body.style.setProperty(pair[0], '#' + hex);
+          }
+          item.on('change', syncSky);
+          syncSky();
+        });
+    // Each window's place among the face's seven cells: three on top, the
+    // clock, three at the bottom.
+    [1, 2, 3, 4, 5, 6].forEach(function(n) {
       var slot = clayConfig.getItemByMessageKey('SLOT_' + n);
+      var pos = document.createElement('span');
+      pos.className = 'db-pos';
+      for (var cell = 0; cell < 7; cell++) {
+        var mark = pos.appendChild(document.createElement('i'));
+        if (cell === 3) mark.className = 'mid';
+        if (cell === (n > 3 ? n : n - 1)) mark.className = 'on';
+      }
+      slot.$element[0].classList.add('db-slot');
+      slot.$element[0].appendChild(pos);
       var title = clayConfig.getItemByMessageKey('SLOT_' + n + '_LABEL');
+      title.$element[0].classList.add('db-title');
+      // An empty window has no title to change.
       function syncTitle() {
-        var source = Number(slot.get());
-        if (source >= 39 && source <= 43) {
-          title.show();
-        } else {
+        if (Number(slot.get()) === 0) {
           title.hide();
+        } else {
+          title.show();
         }
       }
       slot.on('change', syncTitle);
       syncTitle();
     });
-    clayConfig.getItemById('save-inline')
-        .on('click', function() { minified.$('#main-form').trigger('submit'); });
+    var bar = document.createElement('div');
+    bar.className = 'db-bar';
+    ['cancel', 'defaults'].forEach(function(
+        id) { bar.appendChild(clayConfig.getItemById(id).$element[0]); });
+    bar.appendChild(form.querySelector('.component-submit'));
+    form.appendChild(bar);
     clayConfig.getItemById('defaults').on('click', function() {
       clayConfig.getAllItems().forEach(function(item) {
         if (!item.messageKey) return;
         if (item.config.defaultValue !== undefined) item.set(item.config.defaultValue);
       });
     });
-    var pane = document.getElementById('main-form');
-    var sections = document.querySelectorAll('.section');
-    var activeQueued = false;
-    function updateActiveSection() {
-      activeQueued = false;
-      var line = pane.clientHeight / 3;
-      var best = null;
-      var bestDistance = Infinity;
-      Array.prototype.forEach.call(sections, function(section) {
-        var rect = section.getBoundingClientRect();
-        var distance = Math.max(rect.top - line, line - rect.bottom, 0);
-        if (distance < bestDistance) {
-          best = section;
-          bestDistance = distance;
-        }
-      });
-      Array.prototype.forEach.call(
-          sections, function(section) { section.classList.toggle('active', section === best); });
-    }
-    function queueActiveSection() {
-      if (activeQueued) return;
-      activeQueued = true;
-      requestAnimationFrame(updateActiveSection);
-    }
-    pane.addEventListener('scroll', queueActiveSection);
-    window.addEventListener('resize', queueActiveSection);
-    updateActiveSection();
-    var bar = document.createElement('div');
-    bar.className = 'nc-scroll';
-    document.body.appendChild(bar);
-    var barCells = [];
-    var barQueued = false;
-    var barDrag = false;
-    function cellHeight() { return parseFloat(getComputedStyle(document.body).fontSize); }
-    function maxScroll() { return pane.scrollHeight - pane.clientHeight; }
-    function layout() {
-      var cell = cellHeight();
-      var footer = document.querySelector('.component-submit');
-      var inset = parseFloat(getComputedStyle(footer).paddingBottom) || 0;
-      var height = window.innerHeight;
-      var rows = Math.floor((height - 1 - 2.5 * cell - inset) / cell);
-      var mainBottom = 1 + rows * cell;
-      pane.style.bottom = height - mainBottom + 'px';
-      footer.style.top = mainBottom + 'px';
-      document.documentElement.style.setProperty(
-          '--slack', height - mainBottom - 2.5 * cell - inset + 'px');
-      return rows;
-    }
-    function thumbRow(rows) {
-      return 1 + Math.round(Math.max(0, Math.min(1, pane.scrollTop / maxScroll())) * (rows - 3));
-    }
-    function drawBar() {
-      barQueued = false;
-      var rows = layout();
-      if (maxScroll() <= 0 || rows < 4) {
-        bar.style.display = 'none';
-        return;
-      }
-      bar.style.display = 'block';
-      bar.style.height = rows * cellHeight() + 'px';
-      while (barCells.length < rows) barCells.push(bar.appendChild(document.createElement('span')));
-      while (barCells.length > rows) bar.removeChild(barCells.pop());
-      var thumb = thumbRow(rows);
-      barCells.forEach(function(cell, i) {
-        var arrow = i === 0 || i === rows - 1;
-        cell.textContent = i === 0 ? '\u25B2' :
-            i === rows - 1         ? '\u25BC' :
-            i === thumb            ? '\u25A0' :
-                                     '\u2592';
-        cell.className = arrow || i === thumb ? 'on' : '';
-      });
-    }
-    function queueBar() {
-      if (barQueued) return;
-      barQueued = true;
-      requestAnimationFrame(drawBar);
-    }
-    function barRow(e) {
-      return Math.floor((e.clientY - bar.getBoundingClientRect().top) / cellHeight());
-    }
-    function dragTo(e) {
-      var rows = Math.floor(bar.getBoundingClientRect().height / cellHeight());
-      var row = Math.max(1, Math.min(rows - 2, barRow(e)));
-      pane.scrollTop = (row - 1) / (rows - 3) * maxScroll();
-    }
-    bar.addEventListener('pointerdown', function(e) {
-      var rows = Math.floor(bar.getBoundingClientRect().height / cellHeight());
-      var row = barRow(e);
-      if (row <= 0) {
-        pane.scrollTop -= cellHeight();
-      } else if (row >= rows - 1) {
-        pane.scrollTop += cellHeight();
-      } else if (row === thumbRow(rows)) {
-        barDrag = true;
-        try {
-          bar.setPointerCapture(e.pointerId);
-        } catch (err) {
-        }
-      } else {
-        pane.scrollTop += row < thumbRow(rows) ? -pane.clientHeight : pane.clientHeight;
-      }
-    });
-    bar.addEventListener('pointermove', function(e) {
-      if (barDrag) dragTo(e);
-    });
-    bar.addEventListener('pointerup', function() { barDrag = false; });
-    bar.addEventListener('pointercancel', function() { barDrag = false; });
-    pane.addEventListener('scroll', queueBar);
-    window.addEventListener('resize', queueBar);
-    drawBar();
-    clayConfig.getItemById('quit').on('click', function() { location.href = window.returnTo; });
+    clayConfig.getItemById('cancel').on('click', function() { location.href = window.returnTo; });
   });
 }
 
 new Clay(clayConfig, customFn, {
-  userData: {css: skin.replace('$$FONT$$', vgaFont.ttf)},
+  userData: {css: skin},
 });
 
 Pebble.addEventListener('webviewclosed', function(e) {

@@ -17,14 +17,10 @@ this project, not copies of SDK code.
 
 ## Bundled assets
 
-| Asset | How it's used | License | Notes |
-|---|---|---|---|
-| [Px437 IBM VGA 8x16](https://int10h.org/oldschool-pc-fonts/) by VileR | Bundled TTF (`resources/fonts/`); the settings page embeds it | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) | Modified: four diagonal arrows (U+2196–2199) added as new glyphs, drawn on the font's own 8x16 grid; every original glyph is untouched. Attribution per the license: this file's table plus the README License section. |
-
-The face draws its text in the firmware's Gothic system fonts, which are
+None. The face draws its text in the firmware's Gothic system fonts, which are
 firmware assets (Apache 2.0), not bundled here. The clock's digits are drawn
 as rectangles after the shapes of the firmware's LECO font; no font data is
-copied.
+copied. The settings page uses the phone's own fonts.
 
 ## Data / service dependencies
 

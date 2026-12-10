@@ -1,45 +1,44 @@
 #pragma once
 #include <pebble.h>
 
-// Persistent storage keys. These are hand-assigned and deliberately
-// independent of the auto-generated MESSAGE_KEY_* ids, so reordering the
-// `messageKeys` array in package.json can never scramble saved data. Treat
-// these numbers as a stable on-disk format: never reuse or renumber them.
-// 1000-1009 and 1021-1032 are retired (the built-in weather, which Daybreak
-// dropped) — never reused.
-#define PERSIST_KEY_SETTINGS_THEME 1010
-// 1011 is retired (SETTINGS_UNITS) — never reused.
-#define PERSIST_KEY_SETTINGS_DATE_FORMAT 1012
-#define PERSIST_KEY_SLOT_1 1013
-#define PERSIST_KEY_SLOT_2 1014
-#define PERSIST_KEY_SLOT_3 1015
-#define PERSIST_KEY_SLOT_4 1016
-#define PERSIST_KEY_SLOT_5 1017
-#define PERSIST_KEY_SETTINGS_SHORT_DATE 1018
-#define PERSIST_KEY_SLOT_6 1019
-// 1029 is retired (SETTINGS_DISCONNECT_VIBE) — the OS owns phone-disconnect
-// vibration now; written to some watches already, never reused.
-#define PERSIST_KEY_SETTINGS_DOW 1020
-// 1033 is retired (SETTINGS_WEATHER_WINDOW) — never reused.
-// 1034-1036 are retired (CRT, CRT_SOUND, HOURLY_CHIME) — never reused.
-// 1037 is retired (SETTINGS_CHIME_VOLUME: Daybreak has no chime) — never reused.
-#define PERSIST_KEY_LONGITUDE 1038
-#define PERSIST_KEY_LATITUDE 1039
-// 1040-1043 are retired (the CRT effects and the degauss volume) — never reused.
-#define PERSIST_KEY_SETTINGS_NIGHT_THEME 1044
-// Pebble complications: each list entry's last reading (a PluginReading), and
-// each window's title.
-#define PERSIST_KEY_PLUGIN_1 1045
-#define PERSIST_KEY_PLUGIN_2 1046
-#define PERSIST_KEY_PLUGIN_3 1047
-#define PERSIST_KEY_PLUGIN_4 1048
-#define PERSIST_KEY_PLUGIN_5 1049
-#define PERSIST_KEY_SLOT_1_LABEL 1050
-#define PERSIST_KEY_SLOT_2_LABEL 1051
-#define PERSIST_KEY_SLOT_3_LABEL 1052
-#define PERSIST_KEY_SLOT_4_LABEL 1053
-#define PERSIST_KEY_SLOT_5_LABEL 1054
-#define PERSIST_KEY_SLOT_6_LABEL 1055
+// Persistent storage keys, hand-assigned and independent of the
+// auto-generated MESSAGE_KEY_* ids, so reordering the `messageKeys` array in
+// package.json can never scramble saved data. They are an on-disk format:
+// never reuse or renumber one.
+#define PERSIST_KEY_SETTINGS_THEME 1
+#define PERSIST_KEY_SETTINGS_NIGHT_THEME 2
+#define PERSIST_KEY_SETTINGS_DATE_FORMAT 3
+#define PERSIST_KEY_SETTINGS_SHORT_DATE_FORMAT 4
+#define PERSIST_KEY_SETTINGS_DOW_POSITION 5
+#define PERSIST_KEY_LATITUDE 10
+#define PERSIST_KEY_LONGITUDE 11
+// Each window's source, SLOT_1 to SLOT_6.
+#define PERSIST_KEY_SLOT_1 20
+#define PERSIST_KEY_SLOT_2 21
+#define PERSIST_KEY_SLOT_3 22
+#define PERSIST_KEY_SLOT_4 23
+#define PERSIST_KEY_SLOT_5 24
+#define PERSIST_KEY_SLOT_6 25
+// Each window's label.
+#define PERSIST_KEY_SLOT_1_LABEL 30
+#define PERSIST_KEY_SLOT_2_LABEL 31
+#define PERSIST_KEY_SLOT_3_LABEL 32
+#define PERSIST_KEY_SLOT_4_LABEL 33
+#define PERSIST_KEY_SLOT_5_LABEL 34
+#define PERSIST_KEY_SLOT_6_LABEL 35
+// Each Pebble complication's last reading (a PluginReading), list entry 1 to 5.
+#define PERSIST_KEY_PLUGIN_1 40
+#define PERSIST_KEY_PLUGIN_2 41
+#define PERSIST_KEY_PLUGIN_3 42
+#define PERSIST_KEY_PLUGIN_4 43
+#define PERSIST_KEY_PLUGIN_5 44
+// The ring's colours.
+#define PERSIST_KEY_SETTINGS_RING_DAY 50
+#define PERSIST_KEY_SETTINGS_RING_NIGHT 51
+#define PERSIST_KEY_SETTINGS_RING_SUNRISE 52
+#define PERSIST_KEY_SETTINGS_RING_SUNSET 53
+#define PERSIST_KEY_SETTINGS_RING_SUN 54
+#define PERSIST_KEY_SETTINGS_RING_MOON 55
 
 // A Pebble complication's reading unheard for this long reads as no data. The
 // phone resends held readings well within it.
@@ -52,9 +51,9 @@
 // How far ahead of the watch clock a reading's stamp may claim to be.
 #define STAMP_FUTURE_SLACK_S 60
 
-// The settings page sends every setting in one message, the six window
-// titles included: about 380 bytes at most.
-#define APP_MESSAGE_INBOX_SIZE 512
+// The settings page sends every setting in one message: about 350 bytes,
+// and up to 750 when every window label takes 21 four-byte characters.
+#define APP_MESSAGE_INBOX_SIZE 1024
 // The Pebble complication request: a dictionary count byte plus one uint8
 // tuple of 7 header + 1 value bytes = 9 bytes.
 #define APP_MESSAGE_OUTBOX_SIZE 64

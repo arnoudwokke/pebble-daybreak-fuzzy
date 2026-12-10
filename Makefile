@@ -6,7 +6,7 @@ FORMAT_SRCS = $(wildcard src/c/*.c src/c/*.h) \
               $(wildcard test/pkjs/*.js) \
               test/test_watchface.c test/pebble_mock.c test/pebble.h
 
-.PHONY: format format-check test test-js build pkjs-font
+.PHONY: format format-check test test-js build
 
 format:
 	clang-format -i $(FORMAT_SRCS)
@@ -25,6 +25,3 @@ test-js:
 build: format-check
 	pebble build
 
-# Regenerates the base64 VGA font the config page skin embeds.
-pkjs-font:
-	node -e "const fs=require('fs');fs.writeFileSync('src/pkjs/vga_font.json',JSON.stringify({ttf:fs.readFileSync('resources/fonts/Px437_IBM_VGA_8x16.ttf').toString('base64')})+'\\n')"

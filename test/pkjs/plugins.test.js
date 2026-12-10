@@ -9,9 +9,9 @@ const plugins = require('../../src/pkjs/plugins.js');
 
 test('the windows ask for the list entries their slots hold, once each', () => {
   assert.deepEqual(plugins.wantedEntries({}), []);
-  assert.deepEqual(plugins.wantedEntries({SLOT_1: '5', SLOT_3: '41', SLOT_6: '39'}), [0, 2]);
-  assert.deepEqual(plugins.wantedEntries({SLOT_2: 43, SLOT_4: '43'}), [4]);
-  assert.deepEqual(plugins.wantedEntries({SLOT_5: '44'}), [], 'past the fifth entry');
+  assert.deepEqual(plugins.wantedEntries({SLOT_1: '5', SLOT_3: '13', SLOT_6: '11'}), [0, 2]);
+  assert.deepEqual(plugins.wantedEntries({SLOT_2: 15, SLOT_4: '15'}), [4]);
+  assert.deepEqual(plugins.wantedEntries({SLOT_5: '16'}), [], 'past the fifth entry');
 });
 
 test('the list reads as category, item, instance and property per entry', () => {

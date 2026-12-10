@@ -17,16 +17,17 @@ function findItem(messageKey) {
   return null;
 }
 
-test('config has two sections, inline save, submit, defaults, and quit in order', () => {
+test('config has three sections, submit, defaults, and cancel in order', () => {
   assert.equal(config.length, 6);
-  for (const i of [0, 1]) assert.equal(config[i].type, 'section');
+  for (const i of [0, 1, 2]) assert.equal(config[i].type, 'section');
   assert.equal(config[3].type, 'submit');
-  for (const i of [2, 4, 5]) {
+  for (const i of [4, 5]) {
     assert.equal(config[i].type, 'button');
     assert.equal(config[i].messageKey, undefined);
   }
   assert.equal(config[0].items.length, 6);   // heading + five settings
-  assert.equal(config[1].items.length, 13);  // heading + six slot selects, each with its title
+  assert.equal(config[1].items.length, 7);   // heading + six ring colours
+  assert.equal(config[2].items.length, 13);  // heading + six slot selects, each with its title
 });
 
 test('every messageKey appears exactly once and every default is valid', () => {
@@ -36,8 +37,7 @@ test('every messageKey appears exactly once and every default is valid', () => {
       if (!item.messageKey) continue;
       assert.ok(!seen.has(item.messageKey), `duplicate ${item.messageKey}`);
       seen.add(item.messageKey);
-      if (item.type === 'select' ||
-          item.type === 'radiogroup') {  // toggles and the title inputs have no options
+      if (item.type === 'select') {  // the title inputs have no options
         assert.ok(
             item.options.some(o => o.value === item.defaultValue),
             `${item.messageKey} default ${item.defaultValue} not among its options`);
@@ -45,7 +45,7 @@ test('every messageKey appears exactly once and every default is valid', () => {
       }
     }
   }
-  assert.equal(seen.size, 17);
+  assert.equal(seen.size, 23);
 });
 
 test('shipped defaults match the C-side boots', () => {
@@ -61,18 +61,17 @@ test('shipped defaults match the C-side boots', () => {
 
 test('the slot curation sets are exactly the pinned ones', () => {
   const values = key => findItem(key).options.map(o => o.value);
-  const plugins = ['39', '40', '41', '42', '43'];
-  const single = ['20', '0', '9', '31', '22', '21', '1', '2', '6', '10', '33', ...plugins];
+  const single = Array.from({length: 16}, (_, id) => String(id));
   for (const key of ['SLOT_1', 'SLOT_2', 'SLOT_3', 'SLOT_4', 'SLOT_5', 'SLOT_6']) {
     assert.deepEqual(values(key), single);
   }
 });
 
-test('the theme radiogroup offers Ink and Paper, Ink first and by default', () => {
+test('the theme select offers Ink and Paper, Ink first and by default', () => {
   const theme = findItem('SETTINGS_THEME');
-  assert.deepEqual(theme.options.map(o => String(o.value)), ['3', '7']);
+  assert.deepEqual(theme.options.map(o => String(o.value)), ['1', '2']);
   assert.equal(theme.options[0].label, 'Ink (black)');
-  assert.equal(String(theme.defaultValue), '3');
+  assert.equal(String(theme.defaultValue), '1');
 });
 
 test('the night theme select sits below Theme, off by default', () => {

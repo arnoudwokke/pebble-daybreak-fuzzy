@@ -2,37 +2,31 @@
 #include <pebble.h>
 #include "layout.h"
 
+// Stored as the window settings and used as the settings page's option
+// values: never renumber or reuse one.
 typedef enum {
-  DATA_SOURCE_BATTERY = 0,
-  DATA_SOURCE_STEPS = 1,
-  DATA_SOURCE_SLEEP = 2,
-  DATA_SOURCE_HEART_RATE = 6,
-  DATA_SOURCE_BLUETOOTH = 9,
-  DATA_SOURCE_ACTIVE_MINUTES = 10,
-  DATA_SOURCE_BEATS = 21,
-  DATA_SOURCE_SHORT_DATE = 22,
-  DATA_SOURCE_QUIET_TIME = 31,
-  DATA_SOURCE_WEEK_NUMBER = 33,
+  DATA_SOURCE_EMPTY = 0,
+  DATA_SOURCE_BATTERY = 1,
+  DATA_SOURCE_BLUETOOTH = 2,
+  DATA_SOURCE_QUIET_TIME = 3,
+  DATA_SOURCE_SHORT_DATE = 4,
+  DATA_SOURCE_BEATS = 5,
+  DATA_SOURCE_STEPS = 6,
+  DATA_SOURCE_SLEEP = 7,
+  DATA_SOURCE_HEART_RATE = 8,
+  DATA_SOURCE_ACTIVE_MINUTES = 9,
+  DATA_SOURCE_WEEK_NUMBER = 10,
   // The user's Pebble complications (Pebble app: Settings, Plugins,
   // Complications), entry 1 to 5 of that list.
-  DATA_SOURCE_PLUGIN_1 = 39,
-  DATA_SOURCE_PLUGIN_2 = 40,
-  DATA_SOURCE_PLUGIN_3 = 41,
-  DATA_SOURCE_PLUGIN_4 = 42,
-  DATA_SOURCE_PLUGIN_5 = 43,
-  // Retired ids: 7 (DATE: the day of the month, which no settings page offered), 8 (DAY_NAME), 11
-  // (SUNRISE), 12 (SUNSET), 13 (HIGH_TEMP), 14 (LOW_TEMP), 15 (HIGH_LOW_TEMP), 19 (UTC_OFFSET), 29
-  // (SUN_TIMES). Daybreak retired the built-in weather: 3 (WEATHER_TEMP), 4 (WEATHER_COND), 5
-  // (WEATHER), 16 (AQI), 17 (UV), 18 (AQI_UV), 26 (HUMIDITY), 27 (WEATHER_FULL), 28 (WEATHER_PCP),
-  // 30 (TEMP_HIGH_LOW), 34 (WIND), 35 (HUM_PCP). Daybreak also retired 24 (STEPS_BAR), 25
-  // (BATTERY_BAR), 32 (BT_QT), 36 (SOLAR_HOUR_ANGLE), 37 (SOLAR_ELEVATION), 38 (SOLAR_POSITION), 23
-  // (FULL_DATE: the date has its own place under the clock).
-  DATA_SOURCE_EMPTY = 20
+  DATA_SOURCE_PLUGIN_1 = 11,
+  DATA_SOURCE_PLUGIN_2 = 12,
+  DATA_SOURCE_PLUGIN_3 = 13,
+  DATA_SOURCE_PLUGIN_4 = 14,
+  DATA_SOURCE_PLUGIN_5 = 15,
 } ComplicationDataSource;
 
 // Charge bands, as percentages. Above LOW the battery is healthy; at or below
-// CRIT it is critical. Both the color logic and the decision to draw a status
-// band read these, so a bar and a band can never disagree about one reading.
+// CRIT it is critical.
 #define BATTERY_LOW_PCT 24
 #define BATTERY_CRIT_PCT 14
 
@@ -102,18 +96,27 @@ extern int s_settings_night_theme;  // 0 = off, else a theme setting value
 extern int s_settings_date_format;
 extern int s_settings_short_date_format;
 extern int s_settings_dow_position;
+// The ring's colours as 0xRRGGBB, the colour pickers' values: the sky by day
+// and by night, the sunrise and sunset markers, and the sun's disc by day and
+// by night.
+extern int s_settings_ring_day;
+extern int s_settings_ring_night;
+extern int s_settings_ring_sunrise;
+extern int s_settings_ring_sunset;
+extern int s_settings_ring_sun;
+extern int s_settings_ring_moon;
 
 // Face geometry (the ring, the windows, the clock and the date) lives in
 // ring.h and layout.h.
 
 #define NUM_SLOTS 6
-// Slot positions double as the persisted SLOT_* identities; never reorder.
+// The windows in reading order; SLOT_n is index n - 1.
 #define SLOT_IDX_TOP_LEFT 0
-#define SLOT_IDX_TOP_RIGHT 1
-#define SLOT_IDX_BOTTOM_LEFT 2
-#define SLOT_IDX_BOTTOM_CENTER 3
-#define SLOT_IDX_BOTTOM_RIGHT 4
-#define SLOT_IDX_CENTER 5
+#define SLOT_IDX_TOP_MIDDLE 1
+#define SLOT_IDX_TOP_RIGHT 2
+#define SLOT_IDX_BOTTOM_LEFT 3
+#define SLOT_IDX_BOTTOM_MIDDLE 4
+#define SLOT_IDX_BOTTOM_RIGHT 5
 typedef struct {
   GRect box_rect;
   ComplicationDataSource source;
@@ -165,11 +168,11 @@ void format_short_date_string(int short_format, int dow_position, struct tm* tic
 
 // SETTINGS_DATE_FORMAT — the date body, examples for Thursday 31 Dec 1970.
 typedef enum {
-  DATE_FORMAT_ISO = 0,      // 1970-12-31
-  DATE_FORMAT_DOS = 1,      // 31-12-1970
-  DATE_FORMAT_TEXT = 2,     // DECEMBER 31st, 1970
-  DATE_FORMAT_SHORT = 3,    // the year-less short form
-  DATE_FORMAT_DAY_MON = 4,  // 31 DEC
+  DATE_FORMAT_DAY_MON = 0,  // 31 DEC
+  DATE_FORMAT_ISO = 1,      // 1970-12-31
+  DATE_FORMAT_DOS = 2,      // 31-12-1970
+  DATE_FORMAT_TEXT = 3,     // DEC 31st, 1970
+  DATE_FORMAT_SHORT = 4,    // the year-less short form
 } DateFormat;
 
 // SETTINGS_SHORT_DATE_FORMAT — the order of the year-less form.

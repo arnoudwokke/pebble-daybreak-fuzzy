@@ -91,15 +91,15 @@ agent-written code too.
 
 - **`ComplicationDataSource` values are stable identifiers.** They are
   persisted and used as option values in `src/pkjs/config.js`.
-  `DATA_SOURCE_EMPTY` is pinned at 20. New sources get new numbers; never
-  renumber or reuse one. The retired ids are listed in `data.h`.
+  `DATA_SOURCE_EMPTY` is 0. New sources get new numbers; never renumber or
+  reuse one, and list a dropped one in `data.h` as retired.
 - **Persistence keys are a stable on-disk format.** Settings and state are
   stored under the hand-assigned `PERSIST_KEY_*` constants in
   `src/c/messaging.h`, decoupled from the auto-numbered `messageKeys`. Never
-  reuse or renumber a `PERSIST_KEY_*` value; the retired ones are listed
-  there. (So `messageKeys` in `package.json` can be reordered safely.)
-- **Theme setting values are stored too:** Ink 3, Paper 7; 1, 2, 4, 5 and 6
-  are retired.
+  reuse or renumber a `PERSIST_KEY_*` value; list a dropped one there as
+  retired. (So `messageKeys` in `package.json` can be reordered safely.)
+- **Theme setting values are stored too:** Ink 1, Paper 2; the
+  night theme's 0 is off.
 
 ## Adding a reading
 

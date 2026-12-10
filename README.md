@@ -24,10 +24,12 @@ clock and Gothic text. Daybreak shares no code with it.
 
 | Ink | Paper | Ink, at night |
 |---|---|---|
-| ![Ink theme](screenshots/ink.png) | ![Paper theme](screenshots/paper.png) | ![Ink theme at night](screenshots/night.png) |
+| ![Ink theme with the default windows](screenshots/ink.png) | ![Paper theme with week number, .beat time and battery, and sunrise, temperature and sunset](screenshots/paper.png) | ![Ink theme at night with week number, battery and quiet time, and steps, heart rate and UV](screenshots/night.png) |
 
-Emulator captures (`pebble screenshot --no-correction`) at 52.37° N, 4.90° E
-on 8 December.
+Emulator captures (`pebble screenshot --no-correction`) at 35.90° N, 14.51° E
+on 30 March. Ink shows the default windows. Paper shows sunrise, temperature
+and sunset, and the night shot UV, from a weather plugin through the Pebble
+complications.
 
 ## Features
 
@@ -38,13 +40,15 @@ on 8 December.
   which the phone sends when the face starts and every 30 minutes. A marker
   shows each, and the ring is day between them. Until the first location
   arrives the ring is all night; in a polar day or night it is all one colour.
+  Its colours are yours to pick: the day and night sky, both markers, and the
+  sun by day and by night.
 - **A big clock** in rectangle digits after LECO's, 24h or 12h as the watch is
   set, with the date below it.
 - **Six windows**, three on top and three at the bottom, each showing one of:
   battery, steps, sleep, heart rate, active minutes, Bluetooth, Quiet Time,
   the short date, .beat time, the week number, or one of five **Pebble
   complications** (Pebble app → Settings → Plugins → Complications), or
-  nothing. A Pebble complication's window can have a title of your own.
+  nothing. Any window can have a label of your own.
 - **Colour only when something needs attention:** the battery goes yellow
   below 25%, red below 15%, and green on the charger. Otherwise a reading's
   unit is picked out in the accent colour. Bluetooth and Quiet Time are
@@ -60,13 +64,14 @@ Open the watchface's settings in the Pebble app:
 |---------|---------|
 | Theme | Ink (default), Paper |
 | Night theme | Off (default), Ink, Paper |
-| Date format | 31 DEC (default), 1970-12-31, 31-12-1970, DEC 31st, 1970, no year |
-| Short date format | 12-31 (default), 31-12 |
+| Date format | 31 DEC (default), 1970-12-31, 31-12-1970, DEC 31st, 1970, short date |
+| Short date format | 31-12 (default), 12-31 |
 | Day of week | Before the date (default), after it, hidden |
-| Windows 1–6 | A reading per window, or Empty; a title for a Pebble complication |
+| Ring | A colour each for day, night, sunrise, sunset, the sun and the moon |
+| Windows 1–6 | A reading per window, or Empty, and an optional custom label |
 
 The default windows are Bluetooth, battery and Quiet Time on top; steps,
-heart rate and sleep below.
+active minutes and sleep below.
 
 ## Building from source
 
@@ -110,7 +115,4 @@ it and share your own versions for any **noncommercial** purpose. Selling it
 or a derivative is not permitted. The required copyright notices of
 Elizardbeth, bemyak and Tim Wienk are kept in [LICENSE.md](LICENSE.md).
 
-The settings page uses the [Px437 IBM VGA 8x16](https://int10h.org/oldschool-pc-fonts/)
-font by VileR, with four diagonal arrows added, under
-[CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). See
-[docs/LICENSES.md](docs/LICENSES.md) for the full dependency audit.
+See [docs/LICENSES.md](docs/LICENSES.md) for the dependency audit.

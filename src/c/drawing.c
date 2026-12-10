@@ -8,12 +8,6 @@
 #include "status.h"
 #include "theme.h"
 
-// Halcyon's sky, the same on every theme.
-#define SKY_DAY GColorVividCerulean
-#define SKY_NIGHT GColorDukeBlue
-#define SKY_DAWN GColorMelon
-#define SKY_DUSK GColorChromeYellow
-
 // -------------------------------------------------------------------------
 // Text: system fonts, centred by measured width, a run at a time so a span
 // (a unit, a weekday) can take its own color.
@@ -240,13 +234,14 @@ static void fill(GContext* ctx, GRect rect, GColor color) {
 }
 
 // One row of ring pixels from x0 to x1 (exclusive), a rect per run of sky.
-static void draw_ring_row(GContext* ctx, const Daylight* d, int y, int x0, int x1) {
+static void draw_ring_row(GContext* ctx, const Daylight* d, int y, int x0, int x1, GColor sky_day,
+                          GColor sky_night) {
   int start = x0;
   bool day = is_day(d, ring_pixel_seconds(x0, y));
   for (int x = x0 + 1; x <= x1; x++) {
     bool here = x < x1 && is_day(d, ring_pixel_seconds(x, y));
     if (x < x1 && here == day) continue;
-    fill(ctx, GRect(start, y, x - start, 1), day ? SKY_DAY : SKY_NIGHT);
+    fill(ctx, GRect(start, y, x - start, 1), day ? sky_day : sky_night);
     start = x;
     day = here;
   }
@@ -278,7 +273,7 @@ static const int8_t s_sun_inner[10] = {5, 3, 2, 1, 1, 1, 1, 2, 3, 5};
 
 static void draw_sun(GContext* ctx, const Daylight* d, int seconds) {
   GRect box = ring_sun_rect(seconds / 60);
-  GColor body = is_day(d, seconds) ? GColorYellow : GColorWhite;
+  GColor body = GColorFromHEX(is_day(d, seconds) ? s_settings_ring_sun : s_settings_ring_moon);
   for (int row = 0; row < 10; row++) {
     int outer = s_sun_outer[row];
     int inner = s_sun_inner[row];
@@ -290,17 +285,19 @@ static void draw_sun(GContext* ctx, const Daylight* d, int seconds) {
 
 static void draw_ring(GContext* ctx) {
   Daylight d = todays_daylight();
+  GColor day = GColorFromHEX(s_settings_ring_day);
+  GColor night = GColorFromHEX(s_settings_ring_night);
   for (int y = 0; y < RING_SCREEN_H; y++) {
     if (y < RING_W || y >= RING_SCREEN_H - RING_W) {
-      draw_ring_row(ctx, &d, y, 0, RING_SCREEN_W);
+      draw_ring_row(ctx, &d, y, 0, RING_SCREEN_W, day, night);
     } else {
-      draw_ring_row(ctx, &d, y, 0, RING_W);
-      draw_ring_row(ctx, &d, y, RING_SCREEN_W - RING_W, RING_SCREEN_W);
+      draw_ring_row(ctx, &d, y, 0, RING_W, day, night);
+      draw_ring_row(ctx, &d, y, RING_SCREEN_W - RING_W, RING_SCREEN_W, day, night);
     }
   }
   if (d.kind == SUN_RISES_AND_SETS) {
-    draw_marker(ctx, d.rise, SKY_DAWN);
-    draw_marker(ctx, d.set, SKY_DUSK);
+    draw_marker(ctx, d.rise, GColorFromHEX(s_settings_ring_sunrise));
+    draw_marker(ctx, d.set, GColorFromHEX(s_settings_ring_sunset));
   }
   draw_sun(ctx, &d, local_seconds(time(NULL)));
 }
@@ -356,7 +353,7 @@ static void draw_ticks(GContext* ctx) {
 // Timeline Quick View covers the bottom row; while it is up those windows
 // simply stop drawing.
 static bool quick_view_covers_slot(int index) {
-  return index >= SLOT_IDX_BOTTOM_LEFT && index <= SLOT_IDX_BOTTOM_RIGHT;
+  return index >= SLOT_IDX_BOTTOM_LEFT;
 }
 
 static void draw_window(GContext* ctx, int index) {
@@ -418,8 +415,9 @@ typedef struct {
   // It also moves the sun.
   char time_text[sizeof(s_time_text)];
   char date_text[sizeof(s_date_display)];
-  // The ring's day and its markers.
+  // The ring's day and its markers, and its colours.
   SunTimes sun_times;
+  int ring_colors[6];
 } UiSnapshot;
 
 // What the last scheduled render will draw. Compared whole; build_snapshot
@@ -438,6 +436,9 @@ static void build_snapshot(UiSnapshot* s) {
   memcpy(s->time_text, s_time_text, sizeof(s->time_text));
   memcpy(s->date_text, s_date_display, sizeof(s->date_text));
   memcpy(&s->sun_times, &s_sun_times, sizeof(s->sun_times));
+  const int ring_colors[] = {s_settings_ring_day,    s_settings_ring_night, s_settings_ring_sunrise,
+                             s_settings_ring_sunset, s_settings_ring_sun,   s_settings_ring_moon};
+  memcpy(s->ring_colors, ring_colors, sizeof(s->ring_colors));
   s->connected = s_connected;
   s->quiet_time_active = s_quiet_time_active;
   for (int i = 0; i < NUM_SLOTS; i++) {

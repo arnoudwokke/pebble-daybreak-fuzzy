@@ -77,14 +77,21 @@ static const MessageField s_settings_fields[] = {
      0},
     {&MESSAGE_KEY_SETTINGS_DATE_FORMAT, PERSIST_KEY_SETTINGS_DATE_FORMAT, &s_settings_date_format,
      0},
-    {&MESSAGE_KEY_SETTINGS_SHORT_DATE_FORMAT, PERSIST_KEY_SETTINGS_SHORT_DATE,
+    {&MESSAGE_KEY_SETTINGS_SHORT_DATE_FORMAT, PERSIST_KEY_SETTINGS_SHORT_DATE_FORMAT,
      &s_settings_short_date_format, 0},
-    {&MESSAGE_KEY_SETTINGS_DOW_POSITION, PERSIST_KEY_SETTINGS_DOW, &s_settings_dow_position, 0},
+    {&MESSAGE_KEY_SETTINGS_DOW_POSITION, PERSIST_KEY_SETTINGS_DOW_POSITION,
+     &s_settings_dow_position, 0},
+    {&MESSAGE_KEY_SETTINGS_RING_DAY, PERSIST_KEY_SETTINGS_RING_DAY, &s_settings_ring_day, 0},
+    {&MESSAGE_KEY_SETTINGS_RING_NIGHT, PERSIST_KEY_SETTINGS_RING_NIGHT, &s_settings_ring_night, 0},
+    {&MESSAGE_KEY_SETTINGS_RING_SUNRISE, PERSIST_KEY_SETTINGS_RING_SUNRISE,
+     &s_settings_ring_sunrise, 0},
+    {&MESSAGE_KEY_SETTINGS_RING_SUNSET, PERSIST_KEY_SETTINGS_RING_SUNSET, &s_settings_ring_sunset,
+     0},
+    {&MESSAGE_KEY_SETTINGS_RING_SUN, PERSIST_KEY_SETTINGS_RING_SUN, &s_settings_ring_sun, 0},
+    {&MESSAGE_KEY_SETTINGS_RING_MOON, PERSIST_KEY_SETTINGS_RING_MOON, &s_settings_ring_moon, 0},
 };
 
-// The slot persist keys are deliberately not sequential (SLOT_6 landed after
-// the settings block), so the pairing is tabulated, not computed. Row i pairs
-// SLOT_{i+1}'s keys; index is the slot (SLOT_IDX_*), target unused.
+// Row i pairs SLOT_{i+1}'s keys; index is the slot (SLOT_IDX_*), target unused.
 static const MessageField s_slot_keys[NUM_SLOTS] = {
     {&MESSAGE_KEY_SLOT_1, PERSIST_KEY_SLOT_1, NULL, 0},
     {&MESSAGE_KEY_SLOT_2, PERSIST_KEY_SLOT_2, NULL, 0},

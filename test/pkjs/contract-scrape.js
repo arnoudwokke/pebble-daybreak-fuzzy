@@ -52,16 +52,16 @@ function clayOptionLabels() {
   return labels;
 }
 
-// Every id a slot select can offer: the SLOT/CENTER_VALUES arrays.
-// (The settings selects' values are per-setting, not source ids, and are
-// deliberately not scraped here.)
+// Every id a window select offers. (The settings selects' values are
+// per-setting, not source ids, and are deliberately not collected here.)
 function claySlotOptionIds() {
-  const src = readRepoFile('src/pkjs/config.js');
   const ids = [];
-  for (const m of src.matchAll(/(?:SLOT|CENTER)_VALUES =\s*\[([^\]]*)\]/g)) {
-    for (const v of m[1].matchAll(/'(\d+)'/g)) ids.push(Number(v[1]));
+  for (const section of require('../../src/pkjs/config.js')) {
+    for (const item of section.items || []) {
+      if (/^SLOT_\d$/.test(item.messageKey)) ids.push(...item.options.map(o => Number(o.value)));
+    }
   }
-  assert.ok(ids.length > 0, 'slot VALUES arrays not parsed — pattern drift?');
+  assert.ok(ids.length > 0, 'no window selects found');
   return ids;
 }
 
@@ -79,14 +79,14 @@ function themeSettingValues() {
 }
 
 // The s_settings_* initializers in data.c, keyed like Clay messageKeys
-// (s_settings_theme → SETTINGS_THEME).
+// (s_settings_theme → SETTINGS_THEME), as decimal strings.
 function cBootSettings() {
   const src = readRepoFile('src/c/data.c');
   const boots = new Map();
-  for (const m of src.matchAll(/int (s_settings_[a-z_]+)\s*=\s*(\d+)\s*;/g)) {
-    boots.set(m[1].slice('s_'.length).toUpperCase(), m[2]);
+  for (const m of src.matchAll(/int (s_settings_[a-z_]+)\s*=\s*(0x[0-9A-Fa-f]+|\d+)\s*;/g)) {
+    boots.set(m[1].slice('s_'.length).toUpperCase(), String(Number(m[2])));
   }
-  assert.equal(boots.size, 5, 's_settings_* initializers not parsed — pattern drift?');
+  assert.equal(boots.size, 11, 's_settings_* initializers not parsed — pattern drift?');
   return boots;
 }
 

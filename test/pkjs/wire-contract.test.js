@@ -47,14 +47,19 @@ function parseCMessageRows(messagingC, arrayName) {
 
 // The message → persist pairing IS the on-disk format: a swapped PERSIST_KEY
 // passes both per-side suites and corrupts the settings across versions. Written
-// out, not derived: the exceptions (*_SHORT_DATE_FORMAT ↔ *_SHORT_DATE,
-// *_DOW_POSITION ↔ *_DOW) are exactly the pairs name-mangling would get wrong.
+// out, not derived.
 const EXPECTED_PERSIST = new Map([
   ['SETTINGS_THEME', 'PERSIST_KEY_SETTINGS_THEME'],
   ['SETTINGS_NIGHT_THEME', 'PERSIST_KEY_SETTINGS_NIGHT_THEME'],
   ['SETTINGS_DATE_FORMAT', 'PERSIST_KEY_SETTINGS_DATE_FORMAT'],
-  ['SETTINGS_SHORT_DATE_FORMAT', 'PERSIST_KEY_SETTINGS_SHORT_DATE'],
-  ['SETTINGS_DOW_POSITION', 'PERSIST_KEY_SETTINGS_DOW'],
+  ['SETTINGS_SHORT_DATE_FORMAT', 'PERSIST_KEY_SETTINGS_SHORT_DATE_FORMAT'],
+  ['SETTINGS_DOW_POSITION', 'PERSIST_KEY_SETTINGS_DOW_POSITION'],
+  ['SETTINGS_RING_DAY', 'PERSIST_KEY_SETTINGS_RING_DAY'],
+  ['SETTINGS_RING_NIGHT', 'PERSIST_KEY_SETTINGS_RING_NIGHT'],
+  ['SETTINGS_RING_SUNRISE', 'PERSIST_KEY_SETTINGS_RING_SUNRISE'],
+  ['SETTINGS_RING_SUNSET', 'PERSIST_KEY_SETTINGS_RING_SUNSET'],
+  ['SETTINGS_RING_SUN', 'PERSIST_KEY_SETTINGS_RING_SUN'],
+  ['SETTINGS_RING_MOON', 'PERSIST_KEY_SETTINGS_RING_MOON'],
   ['SLOT_1', 'PERSIST_KEY_SLOT_1'],
   ['SLOT_2', 'PERSIST_KEY_SLOT_2'],
   ['SLOT_3', 'PERSIST_KEY_SLOT_3'],
@@ -78,14 +83,14 @@ test('the longitude rides its own message key and persists', () => {
   assert.ok(messagingC.includes('MESSAGE_KEY_LONGITUDE'), 'messaging.c never reads LONGITUDE');
   assert.ok(messagingC.includes('PERSIST_KEY_LONGITUDE'), 'messaging.c never persists it');
   assert.ok(JSON.parse(readRepoFile('package.json')).pebble.messageKeys.includes('LONGITUDE'));
-  assert.match(readRepoFile('src/c/messaging.h'), /^#define PERSIST_KEY_LONGITUDE 1038$/m);
+  assert.match(readRepoFile('src/c/messaging.h'), /^#define PERSIST_KEY_LONGITUDE 11$/m);
 });
 
 test('the latitude rides its own message key and persists', () => {
   assert.ok(messagingC.includes('MESSAGE_KEY_LATITUDE'), 'messaging.c never reads LATITUDE');
   assert.ok(messagingC.includes('PERSIST_KEY_LATITUDE'), 'messaging.c never persists it');
   assert.ok(JSON.parse(readRepoFile('package.json')).pebble.messageKeys.includes('LATITUDE'));
-  assert.match(readRepoFile('src/c/messaging.h'), /^#define PERSIST_KEY_LATITUDE 1039$/m);
+  assert.match(readRepoFile('src/c/messaging.h'), /^#define PERSIST_KEY_LATITUDE 10$/m);
 });
 
 test('persist values are unique and every pinned key is defined', () => {
@@ -117,19 +122,19 @@ test('package.json messageKeys are exactly the keys messaging.c speaks', () => {
 // The one sanctioned semantic join between the settings page and the C enum:
 // which ComplicationDataSource each curated label stands for. Written out so
 // a renumbered id on either side fails here naming the drifted pair; kept in
-// OPTION_LABELS source order. (Option ids and labels are scraped on the
+// id order. (Option ids and labels are scraped on the
 // config.js side — the semantic join itself can only be pinned by hand.)
 const EXPECTED_SOURCE_LABELS = [
   ['DATA_SOURCE_EMPTY', 'Empty'],
   ['DATA_SOURCE_BATTERY', 'Battery'],
+  ['DATA_SOURCE_BLUETOOTH', 'Bluetooth status'],
+  ['DATA_SOURCE_QUIET_TIME', 'Quiet time'],
   ['DATA_SOURCE_SHORT_DATE', 'Short date'],
   ['DATA_SOURCE_BEATS', '.beat time'],
   ['DATA_SOURCE_STEPS', 'Steps'],
   ['DATA_SOURCE_SLEEP', 'Sleep'],
   ['DATA_SOURCE_HEART_RATE', 'Heart rate'],
   ['DATA_SOURCE_ACTIVE_MINUTES', 'Active minutes'],
-  ['DATA_SOURCE_BLUETOOTH', 'Bluetooth status'],
-  ['DATA_SOURCE_QUIET_TIME', 'Quiet time'],
   ['DATA_SOURCE_WEEK_NUMBER', 'Week number'],
   ['DATA_SOURCE_PLUGIN_1', 'Pebble complication 1'],
   ['DATA_SOURCE_PLUGIN_2', 'Pebble complication 2'],
@@ -158,39 +163,38 @@ test('the Clay label ↔ enum name join holds on both sides', () => {
 // The settings option groups' value↔label pairs are the second hand-written
 // semantic join: permuting DOS ↔ ISO passes every
 // other test while users get swapped behavior, so the pairs are pinned here
-// verbatim. The theme radiogroup's values are checked against theme.h's
+// verbatim. The theme select's values are checked against theme.h's
 // THEME_SETTING_* enum below; which palette each id names stays hand-maintained.
 const EXPECTED_SETTINGS_OPTIONS = {
   SETTINGS_THEME: [
-    ['3', 'Ink (black)'],
-    ['7', 'Paper (white)'],
+    ['1', 'Ink (black)'],
+    ['2', 'Paper (white)'],
   ],
   SETTINGS_NIGHT_THEME: [
     ['0', 'Off'],
-    ['3', 'Ink (black)'],
-    ['7', 'Paper (white)'],
+    ['1', 'Ink (black)'],
+    ['2', 'Paper (white)'],
   ],
   SETTINGS_DATE_FORMAT: [
-    ['4', '31 DEC'],
-    ['0', '1970-12-31'],
-    ['1', '31-12-1970'],
-    ['2', 'DEC 31st, 1970'],
-    ['3', 'No year'],
+    ['0', '31 DEC'],
+    ['1', '1970-12-31'],
+    ['2', '31-12-1970'],
+    ['3', 'DEC 31st, 1970'],
+    ['4', 'Short date'],
   ],
-  SETTINGS_SHORT_DATE_FORMAT: [['0', '12-31'], ['1', '31-12']],
+  SETTINGS_SHORT_DATE_FORMAT: [['1', '31-12'], ['0', '12-31']],
   SETTINGS_DOW_POSITION: [
-    ['0', 'THU 1970-12-31'],
-    ['1', '1970-12-31 THU'],
+    ['0', 'Before the date'],
+    ['1', 'After the date'],
     ['2', 'Hidden'],
   ],
 };
 
-test('every settings select or radiogroup offers exactly the pinned value ↔ label pairs', () => {
+test('every settings select offers exactly the pinned value ↔ label pairs', () => {
   const actual = {};
   for (const section of config) {
     for (const item of section.items || []) {
-      if ((item.type === 'select' || item.type === 'radiogroup') &&
-          /^SETTINGS_/.test(item.messageKey)) {
+      if (item.type === 'select' && /^SETTINGS_/.test(item.messageKey)) {
         assert.ok(!actual[item.messageKey], `duplicate option group for ${item.messageKey}`);
         actual[item.messageKey] = item.options.map(o => [String(o.value), o.label]);
       }
@@ -213,7 +217,7 @@ function findThemeValues() {
   assert.fail('SETTINGS_THEME option group missing');
 }
 
-test('the theme radiogroup\'s values are exactly the THEME_SETTING_* enum values', () => {
+test('the theme select\'s values are exactly the THEME_SETTING_* enum values', () => {
   const offered = findThemeValues();
   assert.deepEqual([...offered].sort(), [...scrape.themeSettingValues().values()].sort());
 });
