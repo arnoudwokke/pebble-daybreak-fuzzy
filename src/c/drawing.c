@@ -175,8 +175,8 @@ static void load_words(uint32_t resource) {
 }
 
 // The phrase in the ink, a rect per run of it along each row.
-static void draw_words(GContext* ctx, int quarter, int spoken) {
-  load_words(WORDS_RESOURCE(quarter, spoken));
+static void draw_words(GContext* ctx, uint32_t resource) {
+  load_words(resource);
   graphics_context_set_fill_color(ctx, s_active_theme->ink);
   for (int y = 0; y < WORDS_H; y++) {
     const uint8_t* row = &s_words[y * WORDS_STRIDE];
@@ -218,7 +218,8 @@ static void draw_fuzzy_time(GContext* ctx) {
   struct tm* t = localtime(&now);
   int quarter, spoken;
   fuzzy_phrase(t->tm_hour, t->tm_min, &quarter, &spoken);
-  draw_words(ctx, quarter, spoken);
+  int left = fuzzy_leet(t->tm_hour, t->tm_min);
+  draw_words(ctx, left >= 0 ? LEET_RESOURCE(left) : WORDS_RESOURCE(quarter, spoken));
   // Timeline Quick View covers the bottom: the bar steps aside.
   if (!s_quick_view_active) draw_minute_bar(ctx, t->tm_min);
 }

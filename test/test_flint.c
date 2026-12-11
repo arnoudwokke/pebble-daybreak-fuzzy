@@ -795,6 +795,29 @@ void test_unpack_should_undo_the_row_xor_and_the_runs(void) {
 // A picture whose first row is all ink.
 static const uint8_t kFirstRowInk[] = {128 + WORDS_STRIDE - 3, 0xFF};
 
+void test_fuzzy_leet_should_count_down_from_half_past_one_to_1337(void) {
+  TEST_ASSERT_EQUAL_INT(-1, fuzzy_leet(13, 29));
+  TEST_ASSERT_EQUAL_INT(7, fuzzy_leet(13, 30));
+  TEST_ASSERT_EQUAL_INT(1, fuzzy_leet(13, 36));
+  TEST_ASSERT_EQUAL_INT(0, fuzzy_leet(13, 37));
+  TEST_ASSERT_EQUAL_INT(-1, fuzzy_leet(13, 38));
+  TEST_ASSERT_EQUAL_INT(-1, fuzzy_leet(1, 37));  // 1337 is in the afternoon
+}
+
+void test_canvas_should_show_the_countdown_and_then_happy_leet(void) {
+  mock_resource_data = kFirstRowInk;
+  mock_resource_size = sizeof(kFirstRowInk);
+  set_clock(13, 30);
+  render_canvas();
+  TEST_ASSERT_EQUAL_UINT32(LEET_RESOURCE(7), mock_resource_last_id);
+  set_clock(13, 37);
+  render_canvas();
+  TEST_ASSERT_EQUAL_UINT32(LEET_RESOURCE(0), mock_resource_last_id);
+  set_clock(13, 38);
+  render_canvas();
+  TEST_ASSERT_EQUAL_UINT32(WORDS_RESOURCE(3, 2), mock_resource_last_id);  // kwart voor twee
+}
+
 void test_canvas_should_draw_the_phrase_for_the_time_in_primary_ink(void) {
   mock_resource_data = kFirstRowInk;
   mock_resource_size = sizeof(kFirstRowInk);
@@ -917,6 +940,8 @@ int main(void) {
   RUN_TEST(test_fuzzy_phrase_should_round_to_the_nearest_quarter);
   RUN_TEST(test_minute_bar_should_fill_a_part_per_minute_of_the_phrase);
   RUN_TEST(test_unpack_should_undo_the_row_xor_and_the_runs);
+  RUN_TEST(test_fuzzy_leet_should_count_down_from_half_past_one_to_1337);
+  RUN_TEST(test_canvas_should_show_the_countdown_and_then_happy_leet);
   RUN_TEST(test_canvas_should_draw_the_phrase_for_the_time_in_primary_ink);
   RUN_TEST(test_words_and_bar_should_stay_inside_the_panel_without_ticks);
   RUN_TEST(test_minute_bar_should_show_full_parts_up_to_now);

@@ -281,6 +281,46 @@
           "type": "raw",
           "name": "WORDS_3_11",
           "file": "words/q3_11.bin"
+        },
+        {
+          "type": "raw",
+          "name": "WORDS_LEET_0",
+          "file": "words/leet0.bin"
+        },
+        {
+          "type": "raw",
+          "name": "WORDS_LEET_1",
+          "file": "words/leet1.bin"
+        },
+        {
+          "type": "raw",
+          "name": "WORDS_LEET_2",
+          "file": "words/leet2.bin"
+        },
+        {
+          "type": "raw",
+          "name": "WORDS_LEET_3",
+          "file": "words/leet3.bin"
+        },
+        {
+          "type": "raw",
+          "name": "WORDS_LEET_4",
+          "file": "words/leet4.bin"
+        },
+        {
+          "type": "raw",
+          "name": "WORDS_LEET_5",
+          "file": "words/leet5.bin"
+        },
+        {
+          "type": "raw",
+          "name": "WORDS_LEET_6",
+          "file": "words/leet6.bin"
+        },
+        {
+          "type": "raw",
+          "name": "WORDS_LEET_7",
+          "file": "words/leet7.bin"
         }
       ]
     }

@@ -10,6 +10,11 @@ void fuzzy_phrase(int hour, int minute, int* quarter, int* spoken) {
   *spoken = (hour + (q >= 2)) % 12;  // from half on, the next hour
 }
 
+int fuzzy_leet(int hour, int minute) {
+  if (hour != 13 || minute < 30 || minute > 37) return -1;
+  return 37 - minute;
+}
+
 int fuzzy_parts(int minute) {
   return (minute + 7) % 15 + 1;
 }

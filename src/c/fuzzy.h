@@ -12,6 +12,10 @@
 // after.
 void fuzzy_phrase(int hour, int minute, int* quarter, int* spoken);
 
+// The countdown to 1337: from 13:30 the minutes left until 13:37, 7..1, and 0
+// at 13:37 itself ("happy leet"); -1 at any other time.
+int fuzzy_leet(int hour, int minute);
+
 // The minute bar: how many of its 15 parts are full, 1..15. One minute of the
 // phrase each; 8 is the quarter itself.
 int fuzzy_parts(int minute);
