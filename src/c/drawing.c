@@ -111,11 +111,11 @@ static void draw_frame(GContext* ctx) {
 }
 
 // The moon at midnight, 18px across in a black rim, over the ring and the
-// frame. A white disc whose dark part is black inside a 1px white edge, so a
-// new moon still shows. The terminator is the disc's edge squeezed by the
-// cosine of the moon's age, lit on the right while it waxes and on the left
-// while it wanes, as seen from the north. Worked in half pixels from the
-// box's centre; a run of fills per row.
+// frame. A white disc whose dark part is black inside a dotted 1px edge, so
+// a new moon still shows and a thin crescent stands out from it. The terminator is the disc's edge
+// squeezed by the cosine of the moon's age, lit on the right while it waxes and on the left while
+// it wanes, as seen from the north. Worked in half pixels from the box's centre; a run of fills per
+// row.
 #define MOON_RIM_R2 400   // (2 * 10)^2: the rim's outside
 #define MOON_BODY_R2 302  // (2 * 8.7)^2: the white disc
 #define MOON_EDGE_R2 237  // (2 * 7.7)^2: inside it, the 1px edge
@@ -141,8 +141,10 @@ static void draw_moon(GContext* ctx, int age) {
         int cx = 2 * col + 1 - MOON_D;
         int d2 = cx * cx + cy * cy;
         bool lit = age < 500 ? cx >= edge : cx <= -edge;
+        // The dark limb dotted, so a thin crescent stands out solid.
+        bool limb = d2 > MOON_EDGE_R2 && (col + row) % 2 == 0;
         if (d2 <= MOON_BODY_R2)
-          here = (lit || d2 > MOON_EDGE_R2) ? 2 : 1;
+          here = (lit || limb) ? 2 : 1;
         else if (d2 <= MOON_RIM_R2)
           here = 1;
       }

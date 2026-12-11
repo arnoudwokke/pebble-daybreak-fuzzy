@@ -1,4 +1,4 @@
-"""Draws the fuzzy time per quarter, every phrase as large as it fits the panel.
+"""Draws the fuzzy time per quarter, every phrase filling the panel's box.
 
 The words of Arnouds Fuzzy Time (fuzzy-kwartier): Montserrat ExtraBold, each
 line stretched from edge to edge. Run from the project root:
@@ -61,12 +61,13 @@ def sizes(lines):
     raise ValueError(lines)
 
 
-def spread(im, text, f, width, y, box):
-    """The line from edge to edge: the letters are stretched wider, not spaced out."""
+def spread(im, text, f, width, height, y, box):
+    """The line from edge to edge and to its height: the letters are stretched, not spaced out."""
     w, h = box[2] - box[0], box[3] - box[1]
     line = Image.new('L', (w, h), 0)
     ImageDraw.Draw(line).text((-box[0], -box[1]), text, font=f, fill=255)
-    im.paste(255, (0, y), line.resize((width, h), Image.BOX).point(lambda v: 255 if v > 120 else 0))
+    im.paste(255, (0, y),
+             line.resize((width, height), Image.BOX).point(lambda v: 255 if v > 120 else 0))
 
 
 def phrase(step, hour):
@@ -74,14 +75,19 @@ def phrase(step, hour):
 
 
 def picture(lines):
+    """The phrase filling the whole box: each line as wide as the box, and all
+    lines together as high, every line keeping its height to the others."""
     chosen = sizes(lines)
     boxes = [ink(t, s * S) for t, s in zip(lines, chosen)]
-    tall = sum(b[3] - b[1] for b in boxes) + GAP * S * (len(lines) - 1)
+    room = HIGH * S - GAP * S * (len(lines) - 1)
+    natural = sum(b[3] - b[1] for b in boxes)
     im = Image.new('L', (WIDE * S, HIGH * S), 0)
-    y = (HIGH * S - tall) // 2
-    for text, size, box in zip(lines, chosen, boxes):
-        spread(im, text, font(size * S), WIDE * S, y, box)
-        y += box[3] - box[1] + GAP * S
+    y = 0
+    for i, (text, size, box) in enumerate(zip(lines, chosen, boxes)):
+        top = round(y)
+        bottom = HIGH * S if i == len(lines) - 1 else round(y + (box[3] - box[1]) * room / natural)
+        spread(im, text, font(size * S), WIDE * S, bottom - top, top, box)
+        y = bottom + GAP * S
     return im.resize((WIDE, HIGH), Image.BOX).point(lambda v: 255 if v > 120 else 0).convert('1')
 
 
