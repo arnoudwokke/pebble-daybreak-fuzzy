@@ -15,7 +15,7 @@ FONT = [p for p in glob.glob('/usr/share/fonts/truetype/google-fonts/ofl/montser
 WIDE, HIGH = 118, 118
 STRIDE = (WIDE + 7) // 8       # bytes per row
 GAP = 6
-S = 4                          # drawn this much larger, then reduced
+BIG = 400                      # drawn at this size, then reduced
 
 HOURS = ['twaalf', 'een', 'twee', 'drie', 'vier', 'vijf', 'zes', 'zeven', 'acht', 'negen',
          'tien', 'elf']
@@ -38,36 +38,21 @@ def font(size):
     return f
 
 
-def ink(text, size):
-    return font(size).getbbox(text)
+def glyphs(text):
+    """The line drawn large, cropped to its ink."""
+    f = font(BIG)
+    box = f.getbbox(text)
+    im = Image.new('L', (box[2] - box[0] + 8, box[3] - box[1] + 8), 0)
+    ImageDraw.Draw(im).text((4 - box[0], 4 - box[1]), text, font=f, fill=255)
+    return im.crop(im.getbbox())
 
 
-def widest(text):
-    """The largest size at which the line fits the width."""
-    size = 10
-    while ink(text, size + 1)[2] - ink(text, size + 1)[0] <= WIDE and size < 90:
-        size += 1
-    return size
-
-
-def sizes(lines):
-    """Every line as wide as can be, but no taller than the block allows."""
-    most = [widest(t) for t in lines]
-    for cap in range(90, 8, -1):
-        chosen = [min(cap, m) for m in most]
-        tall = sum(ink(t, s)[3] - ink(t, s)[1] for t, s in zip(lines, chosen))
-        if tall + GAP * (len(lines) - 1) <= HIGH:
-            return chosen
-    raise ValueError(lines)
-
-
-def spread(im, text, f, width, height, y, box):
-    """The line from edge to edge and to its height: the letters are stretched, not spaced out."""
-    w, h = box[2] - box[0], box[3] - box[1]
-    line = Image.new('L', (w, h), 0)
-    ImageDraw.Draw(line).text((-box[0], -box[1]), text, font=f, fill=255)
-    im.paste(255, (0, y),
-             line.resize((width, height), Image.BOX).point(lambda v: 255 if v > 120 else 0))
+def stretch(line, height):
+    """The line from edge to edge and to its height: the letters are stretched,
+    not spaced out. Reduced, made black and white, then cropped and stretched
+    once more, so its ink touches all four sides."""
+    small = line.resize((WIDE, height), Image.BOX).point(lambda v: 255 if v > 120 else 0)
+    return small.crop(small.getbbox()).resize((WIDE, height), Image.NEAREST)
 
 
 def phrase(step, hour):
@@ -80,22 +65,24 @@ MINOR = {'over': 0.5, 'voor': 0.5, 'uur': 0.6, 'minuten': 0.6, 'minuut': 0.6}
 
 
 def picture(lines):
-    """The phrase filling the whole box: each line as wide as the box, and all
-    lines together as high, each in proportion to its own height, the little
-    words in MINOR scaled down."""
-    chosen = sizes(lines)
-    boxes = [ink(t, s * S) for t, s in zip(lines, chosen)]
-    room = HIGH * S - GAP * S * (len(lines) - 1)
-    weight = [(b[3] - b[1]) * MINOR.get(t, 1) for t, b in zip(lines, boxes)]
-    natural = sum(weight)
-    im = Image.new('L', (WIDE * S, HIGH * S), 0)
+    """The phrase filling the whole box: every line as wide as the box, and all
+    lines together as high, GAP apart. A line's share of the height is the
+    height it has when stretched to the width, the little words in MINOR
+    scaled down; whole rows, shared out by largest remainder."""
+    drawn = [glyphs(t) for t in lines]
+    want = [WIDE * d.height / d.width * MINOR.get(t, 1) for t, d in zip(lines, drawn)]
+    room = HIGH - GAP * (len(lines) - 1)
+    exact = [w * room / sum(want) for w in want]
+    heights = [int(e) for e in exact]
+    for i in sorted(range(len(lines)), key=lambda i: exact[i] - heights[i],
+                    reverse=True)[:room - sum(heights)]:
+        heights[i] += 1
+    im = Image.new('L', (WIDE, HIGH), 0)
     y = 0
-    for i, (text, size, box) in enumerate(zip(lines, chosen, boxes)):
-        top = round(y)
-        bottom = HIGH * S if i == len(lines) - 1 else round(y + weight[i] * room / natural)
-        spread(im, text, font(size * S), WIDE * S, bottom - top, top, box)
-        y = bottom + GAP * S
-    return im.resize((WIDE, HIGH), Image.BOX).point(lambda v: 255 if v > 120 else 0).convert('1')
+    for d, h in zip(drawn, heights):
+        im.paste(stretch(d, h), (0, y))
+        y += h + GAP
+    return im.convert('1')
 
 
 def rows(image):
