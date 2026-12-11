@@ -2,8 +2,8 @@ name: CI
 
 on:
   push:
-    branches: [main]
   pull_request:
+  workflow_dispatch:
 
 jobs:
   test:
@@ -38,18 +38,38 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-      - uses: actions/setup-python@v5
+      - name: System libraries for the SDK
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libsdl2-2.0-0 libglib2.0-0 libpixman-1-0 zlib1g libsndio7.0
+      # pebble-tool manages the SDK's virtualenv with uv.
+      - uses: astral-sh/setup-uv@v6
       - name: Install pebble tool
-        run: pip install pebble-tool
+        run: |
+          uv tool install pebble-tool --python 3.13
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
       - name: Cache Pebble SDK
         uses: actions/cache@v4
         with:
           path: ~/.pebble-sdk
-          key: ${{ runner.os }}-pebble-sdk-${{ env.PEBBLE_SDK_VERSION }}-${{ hashFiles('package.json') }}
-          restore-keys: ${{ runner.os }}-pebble-sdk-${{ env.PEBBLE_SDK_VERSION }}-
+          key: ${{ runner.os }}-pebble-sdk-${{ env.PEBBLE_SDK_VERSION }}-uv-${{ hashFiles('package.json') }}
+          restore-keys: ${{ runner.os }}-pebble-sdk-${{ env.PEBBLE_SDK_VERSION }}-uv-
       - name: Install SDK
-        run: pebble sdk install ${{ env.PEBBLE_SDK_VERSION }}
+        run: yes | pebble sdk install ${{ env.PEBBLE_SDK_VERSION }}
       - name: npm dependencies (Clay)
         run: npm ci
       - name: pebble build
         run: pebble build
+      - name: Sizes per watch
+        run: |
+          for d in build/*/; do
+            p=$(basename "$d")
+            [ -f "$d/pebble-app.bin" ] || continue
+            echo "::notice title=sizes $p::app $(stat -c%s "$d/pebble-app.bin") bytes, resources $(stat -c%s "$d/app_resources.pbpack") bytes"
+          done
+      - name: The pbw, to install
+        uses: actions/upload-artifact@v7
+        with:
+          path: build/*.pbw
+          archive: false
+          if-no-files-found: error
