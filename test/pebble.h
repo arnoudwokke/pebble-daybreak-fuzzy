@@ -420,6 +420,15 @@ void tick_timer_service_unsubscribe(void);
 void unobstructed_area_service_subscribe(UnobstructedAreaHandlers handlers, void* context);
 void unobstructed_area_service_unsubscribe(void);
 time_t time_start_of_today(void);
+
+// Resources: what resource_load hands out is the test's mock_resource_data.
+typedef void* ResHandle;
+ResHandle resource_get_handle(uint32_t resource_id);
+size_t resource_size(ResHandle handle);
+size_t resource_load(ResHandle handle, uint8_t* buffer, size_t max_length);
+extern const uint8_t* mock_resource_data;
+extern size_t mock_resource_size;
+extern uint32_t mock_resource_last_id;
 #define TRIG_MAX_ANGLE 0x10000
 #define TRIG_MAX_RATIO 0xffff
 int32_t sin_lookup(int32_t angle);

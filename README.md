@@ -1,3 +1,20 @@
+# Daybreak Fuzzy
+
+Arnouds versie van Daybreak voor de Pebble 2 Duo: de 24-uursring met de zon
+blijft, en binnen de ring staat de tijd in grote woorden per kwartier
+("kwart over drie", "half vier"), elke regel uitgerekt van rand tot rand,
+met eronder een balk die de minuten van het kwartier telt. Geen vakjes, geen
+klok, geen datum en geen uurstreepjes.
+
+De woorden en de minutenbalk komen uit
+[Arnouds Fuzzy Time](https://github.com/arnoudwokke/fuzzy-kwartier-).
+`python3 tools/gen.py` tekent de woorden opnieuw (Pillow en Montserrat). De
+pbw komt uit GitHub Actions (CI, job firmware). Alleen voor de Pebble 2 Duo.
+
+Hieronder het README van het origineel, Daybreak van timwienk.
+
+---
+
 # Daybreak
 
 A watchface for the Pebble Time 2, the Pebble 2 Duo and the Pebble Round 2

@@ -4,9 +4,8 @@
 
 void tearDown(void) {}
 
-// Slot layouts tests stand up against the shipped one; reset_all_state()
-// restores boot before every test, so a test sets its layout and owes
-// nothing afterwards.
+// Daybreak's own layout. The fuzzy face boots with every slot empty (data.c)
+// and shows no windows, but the readings' machinery is still tested on this.
 static const ComplicationDataSource kSlotsBoot[NUM_SLOTS] = {
     DATA_SOURCE_BLUETOOTH, DATA_SOURCE_BATTERY,        DATA_SOURCE_QUIET_TIME,
     DATA_SOURCE_STEPS,     DATA_SOURCE_ACTIVE_MINUTES, DATA_SOURCE_SLEEP};
@@ -61,6 +60,8 @@ static void reset_all_state(void) {
   s_date_display[0] = '\0';
   s_short_date_display[0] = '\0';
   s_quick_view_active = false;
+  s_words_shown = 0;
+  memset(s_words, 0, sizeof(s_words));
   set_slots(kSlotsBoot);
   memset(s_plugin, 0, sizeof(s_plugin));
   for (int n = 0; n < PLUGIN_COUNT; n++) s_plugin[n].state = PLUGIN_STATE_NONE;
@@ -169,40 +170,10 @@ void test_quick_view_did_change_should_gate_and_restore(void) {
   TEST_ASSERT_EQUAL_INT(marks + 2, mock_mark_dirty_count);
 }
 
-static bool has_text_run(const char* text) {
-  for (int i = 0; i < mock_text_run_count; i++) {
-    if (strcmp(mock_text_runs[i], text) == 0) return true;
-  }
-  return false;
-}
-
 static void render_canvas(void) {
   mock_text_runs_reset();
   mock_fill_rect_reset();
   canvas_update_proc(NULL, NULL);
-}
-
-// The recorded text run spelled `text`, or -1.
-static int text_run_index(const char* text) {
-  for (int i = 0; i < mock_text_run_count; i++) {
-    if (strcmp(mock_text_runs[i], text) == 0) return i;
-  }
-  return -1;
-}
-
-void test_canvas_should_skip_the_bottom_row_while_quick_view_is_up(void) {
-  test_apply_theme();
-  s_quick_view_active = false;
-  render_canvas();
-  int full = mock_text_run_count;
-
-  s_quick_view_active = true;
-  render_canvas();
-  // Three bottom-row windows skipped: each a title and a value.
-  TEST_ASSERT_EQUAL_INT(full - 6, mock_text_run_count);
-  for (int i = 0; i < mock_text_run_count; i++) {
-    TEST_ASSERT_LESS_THAN_INT(BOTTOM_ROW_Y, mock_text_run_boxes[i].origin.y);
-  }
 }
 
 void test_canvas_procs_should_never_word_wrap(void) {
@@ -211,20 +182,6 @@ void test_canvas_procs_should_never_word_wrap(void) {
   mock_wordwrap_calls = 0;
   canvas_update_proc(NULL, NULL);
   TEST_ASSERT_EQUAL_INT(0, mock_wordwrap_calls);
-}
-
-void test_battery_complications_should_wear_green_while_charging(void) {
-  // Charging speaks green, level notwithstanding — the quiet ladder is for
-  // when it is draining. A value wanting attention is all one color.
-  test_apply_theme();
-  s_complication_slots[3].source = DATA_SOURCE_BATTERY;
-  s_battery_level = 100;
-  s_battery_charging = true;
-
-  render_canvas();
-  int run = text_run_index("100%");
-  TEST_ASSERT_TRUE(run >= 0);
-  TEST_ASSERT_TRUE(gcolor_equal(mock_text_run_colors[run], s_active_theme->status_green));
 }
 
 void test_battery_callback_should_coalesce_unchanged_levels(void) {
@@ -462,7 +419,7 @@ void test_battery_band_and_color_should_agree_at_every_level(void) {
 void test_top_middle_slot_should_be_the_second_and_default_to_the_battery(void) {
   TEST_ASSERT_EQUAL_INT(6, NUM_SLOTS);
   TEST_ASSERT_EQUAL_INT(1, SLOT_IDX_TOP_MIDDLE);
-  TEST_ASSERT_EQUAL_INT(DATA_SOURCE_BATTERY, s_complication_slots[SLOT_IDX_TOP_MIDDLE].source);
+  TEST_ASSERT_EQUAL_INT(DATA_SOURCE_BATTERY, kSlotsBoot[SLOT_IDX_TOP_MIDDLE]);
   GRect top_middle = SLOT_RECT_TOP_MIDDLE;
   TEST_ASSERT_EQUAL_INT(TOP_MIDDLE_Y, top_middle.origin.y);
   TEST_ASSERT_EQUAL_INT(FACE_CENTER_X, top_middle.origin.x + top_middle.size.w / 2);
@@ -1996,28 +1953,6 @@ void test_a_ring_colour_change_should_pass_the_redraw_gate(void) {
   }
 }
 
-void test_status_squares_should_fill_while_connected_or_quiet(void) {
-  test_apply_theme();
-  // Boot layout: BT top left, QT top right.
-  GRect bt = s_complication_slots[SLOT_IDX_TOP_LEFT].box_rect;
-  GRect qt = s_complication_slots[SLOT_IDX_TOP_RIGHT].box_rect;
-  int bt_x = bt.origin.x + bt.size.w / 2, qt_x = qt.origin.x + qt.size.w / 2;
-  int y = TOP_ROW_Y + STATUS_SQUARE_DY + STATUS_SQUARE / 2;
-
-  s_connected = true;
-  s_quiet_time_active = false;
-  render_canvas();
-  TEST_ASSERT_EQUAL_INT((int)s_active_theme->text_primary, fill_color_at(bt_x, y));
-  TEST_ASSERT_EQUAL_INT((int)s_active_theme->center_bg, fill_color_at(qt_x, y));
-  TEST_ASSERT_EQUAL_INT((int)s_active_theme->frame, fill_color_at(qt_x - STATUS_SQUARE / 2, y));
-
-  s_connected = false;
-  s_quiet_time_active = true;
-  render_canvas();
-  TEST_ASSERT_EQUAL_INT((int)s_active_theme->center_bg, fill_color_at(bt_x, y));
-  TEST_ASSERT_EQUAL_INT((int)s_active_theme->mark, fill_color_at(qt_x, y));
-}
-
 #if defined(PBL_COLOR)
 void test_value_should_pick_out_its_unit_unless_it_wants_attention(void) {
   test_apply_theme();
@@ -2039,22 +1974,6 @@ void test_value_should_pick_out_its_unit_unless_it_wants_attention(void) {
   TEST_ASSERT_TRUE(gcolor_equal(mock_text_run_colors[run], get_source_color(DATA_SOURCE_BATTERY)));
 }
 #endif
-
-void test_date_should_sit_under_the_clock_with_its_weekday_picked_out(void) {
-  test_apply_theme();
-  s_settings_dow_position = DOW_BEFORE;
-  snprintf(s_date_display, sizeof(s_date_display), "THU 31 DEC");
-  render_canvas();
-  int dow = text_run_index("THU");
-  int rest = text_run_index(" 31 DEC");
-  TEST_ASSERT_TRUE(dow >= 0 && rest >= 0);
-  TEST_ASSERT_EQUAL_INT(DATE_Y, mock_text_run_boxes[dow].origin.y);
-  TEST_ASSERT_TRUE(gcolor_equal(mock_text_run_colors[dow], s_active_theme->mark));
-  TEST_ASSERT_TRUE(gcolor_equal(mock_text_run_colors[rest], s_active_theme->text_primary));
-  // Centred on the face.
-  TEST_ASSERT_EQUAL_INT(FACE_CENTER_X - 10 * MOCK_TEXT_CHAR_W / 2,
-                        mock_text_run_boxes[dow].origin.x);
-}
 
 void test_render_gate_should_hear_the_sun_and_the_squares(void) {
   main_window_load(NULL);
@@ -2278,42 +2197,6 @@ void test_refresh_state_should_reformat_the_date_when_only_the_day_of_year_chang
   mock_clock_to(local_time_at(1, 16, 12, 0));
   refresh_state();
   TEST_ASSERT_TRUE(strcmp(before, s_date_display) != 0);
-}
-
-static void seed_every_reading(bool alarming) {
-  s_battery_level = alarming ? 9 : 80;
-  s_battery_charging = true;
-  s_connected = !alarming;
-  s_quiet_time_active = alarming;
-  s_step_count = alarming ? 12500 : 8500;
-  s_sleep_seconds = 7 * 3600;
-  s_heart_rate = alarming ? 148 : 72;
-  s_active_minutes = 25;
-  s_longitude = 2494;
-  s_latitude = 6017;
-}
-
-void test_every_drawer_should_render_in_every_slot_within_the_recorders(void) {
-  const int slots[] = {SLOT_IDX_TOP_LEFT, SLOT_IDX_BOTTOM_LEFT, SLOT_IDX_TOP_MIDDLE};
-  const unsigned specs = sizeof(s_complication_specs) / sizeof(s_complication_specs[0]);
-  main_window_load(NULL);
-  test_apply_theme();
-  for (int alarming = 0; alarming < 2; alarming++) {
-    for (unsigned i = 0; i < specs; i++) {
-      ComplicationDataSource source = s_complication_specs[i].source;
-      if (source == DATA_SOURCE_EMPTY) continue;
-      for (unsigned p = 0; p < sizeof(slots) / sizeof(slots[0]); p++) {
-        for (int k = 0; k < NUM_SLOTS; k++) s_complication_slots[k].source = DATA_SOURCE_EMPTY;
-        s_complication_slots[slots[p]].source = source;
-        seed_every_reading(alarming);
-        refresh_state();
-        render_canvas();
-        TEST_ASSERT_TRUE_MESSAGE(mock_fill_rect_count < MOCK_MAX_FILL_RECTS, "fill recorder full");
-        TEST_ASSERT_TRUE_MESSAGE(mock_text_run_count < MOCK_MAX_TEXT_RUNS, "text recorder full");
-        TEST_ASSERT_TRUE(mock_text_run_count > 0);
-      }
-    }
-  }
 }
 
 // --- Pebble complications ---
@@ -2570,39 +2453,6 @@ void test_window_should_take_its_title_from_the_slot_then_the_reading(void) {
   TEST_ASSERT_EQUAL_STRING("STEP", get_slot_label(SLOT_IDX_BOTTOM_LEFT));
 }
 
-void test_window_title_should_be_drawn_whole_for_the_system_to_cut_short(void) {
-  test_apply_theme();
-  s_complication_slots[SLOT_IDX_BOTTOM_LEFT].source = DATA_SOURCE_PLUGIN_1;
-  s_complication_slots[SLOT_IDX_TOP_LEFT].source = DATA_SOURCE_PLUGIN_1;
-  s_complication_slots[SLOT_IDX_TOP_MIDDLE].source = DATA_SOURCE_PLUGIN_1;
-  strcpy(s_slot_label[SLOT_IDX_BOTTOM_LEFT], "PHONE BATTERY LEVEL");
-  strcpy(s_slot_label[SLOT_IDX_TOP_LEFT], "PHONE BATTERY LEVEL");
-  strcpy(s_slot_label[SLOT_IDX_TOP_MIDDLE], "PHONE BATTERY LEVEL");
-  render_canvas();
-  int runs = 0;
-  for (int i = 0; i < mock_text_run_count; i++) {
-    if (strcmp(mock_text_runs[i], "PHONE BATTERY LEVEL") != 0) continue;
-    runs++;
-    TEST_ASSERT_EQUAL_INT(WINDOW_W, mock_text_run_boxes[i].size.w);
-  }
-  TEST_ASSERT_EQUAL_INT(3, runs);
-}
-
-void test_plugin_window_should_draw_its_reading_or_no_data(void) {
-  test_apply_theme();
-  s_complication_slots[SLOT_IDX_BOTTOM_LEFT].source = DATA_SOURCE_PLUGIN_1;
-  s_complication_slots[SLOT_IDX_TOP_LEFT].source = DATA_SOURCE_PLUGIN_1;
-  s_plugin[0] = plugin_reading("Partly cloudy");
-  strcpy(s_plugin[0].label, "COND");
-  render_canvas();
-  TEST_ASSERT_TRUE(has_text_run("Partly cloudy"));
-  TEST_ASSERT_TRUE(has_text_run("COND"));
-
-  s_plugin[0].text[0] = '\0';
-  render_canvas();
-  TEST_ASSERT_TRUE(has_text_run("--"));
-}
-
 #if defined(PBL_COLOR)
 void test_plugin_window_should_accent_its_unit_like_the_built_in_windows(void) {
   test_apply_theme();
@@ -2675,9 +2525,7 @@ static void run_shared_tests(void) {
   RUN_TEST(test_render_gate_should_pass_displayed_changes_through);
   RUN_TEST(test_render_gate_should_redraw_on_theme_change);
   RUN_TEST(test_quick_view_did_change_should_gate_and_restore);
-  RUN_TEST(test_canvas_should_skip_the_bottom_row_while_quick_view_is_up);
   RUN_TEST(test_canvas_procs_should_never_word_wrap);
-  RUN_TEST(test_battery_complications_should_wear_green_while_charging);
   RUN_TEST(test_battery_callback_should_coalesce_unchanged_levels);
   RUN_TEST(test_to_upper_str_should_convert_lowercase_to_uppercase);
   RUN_TEST(test_tuple_get_int_should_parse_strings_and_ints);
@@ -2785,8 +2633,6 @@ static void run_shared_tests(void) {
   RUN_TEST(test_a_reply_should_stop_the_refresh_requests);
   RUN_TEST(test_refresh_requests_should_skip_unshown_entries_and_a_missing_phone);
   RUN_TEST(test_window_should_take_its_title_from_the_slot_then_the_reading);
-  RUN_TEST(test_window_title_should_be_drawn_whole_for_the_system_to_cut_short);
-  RUN_TEST(test_plugin_window_should_draw_its_reading_or_no_data);
 #if defined(PBL_COLOR)
   RUN_TEST(test_plugin_window_should_accent_its_unit_like_the_built_in_windows);
 #endif
@@ -2810,15 +2656,12 @@ static void run_shared_tests(void) {
   RUN_TEST(test_health_handler_should_drop_events_until_the_window_is_fully_spent);
   RUN_TEST(test_health_handler_should_not_stay_throttled_after_the_clock_moves_back);
   RUN_TEST(test_refresh_state_should_reformat_the_date_when_only_the_day_of_year_changes);
-  RUN_TEST(test_every_drawer_should_render_in_every_slot_within_the_recorders);
   RUN_TEST(test_digits_should_space_like_the_mockups_clock);
   RUN_TEST(test_digit_glyphs_should_stay_in_their_cell_without_overlap);
   RUN_TEST(test_digits_draw_should_fill_each_glyph_from_the_origin);
   RUN_TEST(test_a_ring_colour_change_should_pass_the_redraw_gate);
-  RUN_TEST(test_status_squares_should_fill_while_connected_or_quiet);
 #if defined(PBL_COLOR)
   RUN_TEST(test_value_should_pick_out_its_unit_unless_it_wants_attention);
 #endif
-  RUN_TEST(test_date_should_sit_under_the_clock_with_its_weekday_picked_out);
   RUN_TEST(test_render_gate_should_hear_the_sun_and_the_squares);
 }

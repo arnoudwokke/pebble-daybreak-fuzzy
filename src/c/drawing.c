@@ -2,8 +2,9 @@
 #include "drawing.h"
 #include "complication.h"
 #include "data.h"
-#include "digits.h"
+#include "fuzzy.h"
 #include "layout.h"
+#include "phrases.h"
 #include "ring.h"
 #include "status.h"
 #include "theme.h"
@@ -22,16 +23,8 @@ typedef struct {
 static const Font TITLE_FONT = {FONT_KEY_GOTHIC_14, 18};
 #if defined(PBL_PLATFORM_FLINT)
 static const Font VALUE_FONT = {FONT_KEY_GOTHIC_14_BOLD, 18};
-static const Font DATE_FONT = {FONT_KEY_GOTHIC_18_BOLD, 22};
-// flint has LECO in the clock's size, so its clock is the system font.
-static const Font CLOCK_FONT = {FONT_KEY_LECO_38_BOLD_NUMBERS, 44};
 #else
 static const Font VALUE_FONT = {FONT_KEY_GOTHIC_18_BOLD, 22};
-static const Font DATE_FONT = {FONT_KEY_GOTHIC_24_BOLD, 30};
-#endif
-#if defined(PBL_PLATFORM_GABBRO)
-// gabbro has room for LECO 60, the size the drawn digits are cut from.
-static const Font CLOCK_FONT = {FONT_KEY_LECO_60_NUMBERS_AM_PM, 70};
 #endif
 
 typedef struct {
@@ -390,7 +383,7 @@ static void draw_ring(GContext* ctx) {
 }
 
 // -------------------------------------------------------------------------
-// The panel: frame, hour ticks, windows, clock and date.
+// The panel: its frame, and inside it the fuzzy time and the minute bar.
 // -------------------------------------------------------------------------
 
 #define IN_X0 (RING_W + PANEL_FRAME_PX)
@@ -410,32 +403,6 @@ static void draw_frame(GContext* ctx) {
   }
 }
 
-typedef struct {
-  int minute, r_in, r_out;
-  GColor color;
-} Spoke;
-
-static bool spoke_color_at(int x, int y, const void* arg, GColor* color) {
-  const Spoke* s = arg;
-  if (!ring_spoke_covers(s->minute, s->r_in, s->r_out, x, y)) return false;
-  *color = s->color;
-  return true;
-}
-
-// Every hour points into the panel: 4px, and 7px in the title color for 0,
-// 6, 12 and 18.
-static void draw_ticks(GContext* ctx) {
-  for (int hour = 0; hour < 24; hour++) {
-    bool major = hour % 6 == 0;
-    int r_out = RING_R_IN - PANEL_FRAME_PX;
-    Spoke s = {.minute = hour * 60,
-               .r_in = r_out - (major ? 7 : 4),
-               .r_out = r_out,
-               .color = major ? s_active_theme->text_secondary : s_active_theme->frame};
-    fill_runs(ctx, ring_spoke_box(s.minute, s.r_in, s.r_out), spoke_color_at, &s);
-  }
-}
-
 #else
 
 static void draw_frame(GContext* ctx) {
@@ -447,66 +414,79 @@ static void draw_frame(GContext* ctx) {
   fill(ctx, GRect(p.origin.x + p.size.w - PANEL_FRAME_PX, p.origin.y, PANEL_FRAME_PX, p.size.h), c);
 }
 
-// Hours point into the panel: 4px, and 7px in the title color for 0, 6, 12
-// and 18. 3, 9, 15 and 21 are diagonals in the corners, three pixels a row.
-static void draw_ticks(GContext* ctx) {
-  for (int k = 0; k < 5; k++) {
-    bool major = k == 2;
-    int n = major ? 7 : 4;
-    GColor c = major ? s_active_theme->text_secondary : s_active_theme->frame;
-    int x = RING_X_TICKS[k];
-    int y = RING_Y_TICKS[k];
-    fill(ctx, GRect(x, IN_Y0, 2, n), c);
-    fill(ctx, GRect(x, IN_Y1 - n, 2, n), c);
-    fill(ctx, GRect(IN_X0, y, n, 2), c);
-    fill(ctx, GRect(IN_X1 - n, y, n, 2), c);
-  }
-  const struct {
-    int x, y, dx, dy;
-  } corners[] = {{IN_X0, IN_Y0, 1, 1},
-                 {IN_X1 - 1, IN_Y0, -1, 1},
-                 {IN_X1 - 1, IN_Y1 - 1, -1, -1},
-                 {IN_X0, IN_Y1 - 1, 1, -1}};
-  for (unsigned c = 0; c < 4; c++) {
-    for (int j = 0; j < 5; j++) {
-      int from = j > 0 ? j - 1 : 0;
-      int w = j + 2 - from;
-      int x = corners[c].dx > 0 ? corners[c].x + from : corners[c].x - (j + 1);
-      fill(ctx, GRect(x, corners[c].y + corners[c].dy * j, w, 1), s_active_theme->frame);
+#endif
+
+// The words and the bar, centred across the panel; the words 3px inside the
+// frame, the bar's foot 4px above it.
+#define WORDS_X (RING_SCREEN_W / 2 - WORDS_W / 2)
+#define WORDS_Y (IN_Y0 + 3)
+#define BAR_BOTTOM (IN_Y1 - 4)
+#define BAR_PARTS 15
+
+// The phrase's picture as it is on screen, and its resource: 0 for none yet.
+static uint32_t s_words_shown = 0;
+static uint8_t s_words[WORDS_STRIDE * WORDS_H];
+
+static void load_words(uint32_t resource) {
+  if (resource == s_words_shown) return;
+  s_words_shown = resource;
+  memset(s_words, 0, sizeof(s_words));
+  ResHandle handle = resource_get_handle(resource);
+  size_t size = resource_size(handle);
+  uint8_t* packed = size ? malloc(size) : NULL;
+  if (!packed) return;
+  resource_load(handle, packed, size);
+  fuzzy_unpack(packed, size, s_words, WORDS_STRIDE, WORDS_H);
+  free(packed);
+}
+
+// The phrase in the text colour, a rect per run of ink along each row.
+static void draw_words(GContext* ctx, int quarter, int spoken) {
+  load_words(WORDS_RESOURCE(quarter, spoken));
+  graphics_context_set_fill_color(ctx, s_active_theme->text_primary);
+  for (int y = 0; y < WORDS_H; y++) {
+    const uint8_t* row = &s_words[y * WORDS_STRIDE];
+    int start = -1;
+    for (int x = 0; x <= WORDS_W; x++) {
+      bool on = x < WORDS_W && (row[x / 8] >> (x % 8)) & 1;
+      if (on && start < 0) start = x;
+      if (!on && start >= 0) {
+        graphics_fill_rect(ctx, GRect(WORDS_X + start, WORDS_Y + y, x - start, 1), 0, GCornerNone);
+        start = -1;
+      }
     }
   }
 }
 
-#endif
-
-// Timeline Quick View covers the bottom row; while it is up those windows
-// simply stop drawing.
-static bool quick_view_covers_slot(int index) {
-  return index >= SLOT_IDX_BOTTOM_LEFT;
-}
-
-static void draw_window(GContext* ctx, int index) {
-  ComplicationSlot* slot = &s_complication_slots[index];
-  if (slot->source == DATA_SOURCE_EMPTY) return;
-  const ComplicationSpec* spec = complication_spec(slot->source);
-  GRect box = slot->box_rect;
-  const char* title = get_slot_label(index);
-  draw_accented(ctx, &TITLE_FONT, box_cx(box), box.origin.y, box.size.w, title, -1, 0,
-                s_active_theme->text_secondary, s_active_theme->text_secondary);
-  if (spec && spec->draw) spec->draw(ctx, box, slot->source);
-}
-
-static void draw_clock_and_date(GContext* ctx) {
-#if defined(PBL_PLATFORM_FLINT) || defined(PBL_PLATFORM_GABBRO)
-  draw_accented(ctx, &CLOCK_FONT, FACE_CENTER_X, CLOCK_Y, IN_X1 - IN_X0, s_time_text, -1, 0,
-                s_active_theme->text_primary, s_active_theme->text_primary);
-#else
+// One part per minute of the phrase, full up to now and a 2px line after; a
+// mark over the minutes 5 before, on and 5 after the quarter, the middle one
+// taller.
+static void draw_minute_bar(GContext* ctx, int minute) {
+  int parts = fuzzy_parts(minute);
   graphics_context_set_fill_color(ctx, s_active_theme->text_primary);
-  digits_draw(ctx, GPoint(FACE_CENTER_X - digits_width(s_time_text) / 2, CLOCK_INK_Y), s_time_text);
-#endif
-  draw_accented(ctx, &DATE_FONT, FACE_CENTER_X, DATE_Y, PANEL_RECT.size.w - 2 * PANEL_FRAME_PX,
-                s_date_display, date_dow_offset(s_settings_dow_position, s_date_display), DOW_LEN,
-                s_active_theme->text_primary, s_active_theme->mark);
+  for (int i = 0; i < BAR_PARTS; i++) {
+    int a = WORDS_X + i * WORDS_W / BAR_PARTS + 1;
+    int b = WORDS_X + (i + 1) * WORDS_W / BAR_PARTS - 1;
+    int top = BAR_BOTTOM - (i < parts ? 7 : 2);
+    graphics_fill_rect(ctx, GRect(a, top, b - a, BAR_BOTTOM - top), 0, GCornerNone);
+  }
+  static const int8_t marks[][2] = {{2, 5}, {7, 9}, {12, 5}};  // part, height
+  for (unsigned i = 0; i < sizeof(marks) / sizeof(marks[0]); i++) {
+    int part = marks[i][0];
+    int x = WORDS_X + (part * WORDS_W / BAR_PARTS + (part + 1) * WORDS_W / BAR_PARTS) / 2;
+    int foot = BAR_BOTTOM - 10;
+    graphics_fill_rect(ctx, GRect(x - 1, foot - marks[i][1], 2, marks[i][1] + 1), 0, GCornerNone);
+  }
+}
+
+static void draw_fuzzy_time(GContext* ctx) {
+  time_t now = time(NULL);
+  struct tm* t = localtime(&now);
+  int quarter, spoken;
+  fuzzy_phrase(t->tm_hour, t->tm_min, &quarter, &spoken);
+  draw_words(ctx, quarter, spoken);
+  // Timeline Quick View covers the bottom: the bar steps aside.
+  if (!s_quick_view_active) draw_minute_bar(ctx, t->tm_min);
 }
 
 void canvas_deinit(void) {
@@ -520,12 +500,7 @@ void canvas_update_proc(Layer* layer, GContext* ctx) {
   (void)layer;
   draw_ring(ctx);
   draw_frame(ctx);
-  draw_ticks(ctx);
-  for (int i = 0; i < NUM_SLOTS; i++) {
-    if (s_quick_view_active && quick_view_covers_slot(i)) continue;
-    draw_window(ctx, i);
-  }
-  draw_clock_and_date(ctx);
+  draw_fuzzy_time(ctx);
 }
 
 // The output-purity contract: every drawn pixel derives from these fields;
@@ -586,6 +561,8 @@ static void build_snapshot(UiSnapshot* s) {
 
 void reset_ui_snapshot(void) {
   memset(&s_shown_ui, 0, sizeof(s_shown_ui));
+  s_words_shown = 0;
+  memset(s_words, 0, sizeof(s_words));
 }
 
 // Schedules a render only when what the screen shows has changed. The clock

@@ -47,13 +47,12 @@ int s_settings_ring_sun = 0xFFFF00;      // Yellow
 int s_settings_ring_moon = 0xFFFFFF;     // White
 
 ComplicationSlot s_complication_slots[NUM_SLOTS] = {
-    [SLOT_IDX_TOP_LEFT] = {.box_rect = SLOT_RECT_TOP_LEFT, .source = DATA_SOURCE_BLUETOOTH},
-    [SLOT_IDX_TOP_MIDDLE] = {.box_rect = SLOT_RECT_TOP_MIDDLE, .source = DATA_SOURCE_BATTERY},
-    [SLOT_IDX_TOP_RIGHT] = {.box_rect = SLOT_RECT_TOP_RIGHT, .source = DATA_SOURCE_QUIET_TIME},
-    [SLOT_IDX_BOTTOM_LEFT] = {.box_rect = SLOT_RECT_BOTTOM_LEFT, .source = DATA_SOURCE_STEPS},
-    [SLOT_IDX_BOTTOM_MIDDLE] = {.box_rect = SLOT_RECT_BOTTOM_MIDDLE,
-                                .source = DATA_SOURCE_ACTIVE_MINUTES},
-    [SLOT_IDX_BOTTOM_RIGHT] = {.box_rect = SLOT_RECT_BOTTOM_RIGHT, .source = DATA_SOURCE_SLEEP}};
+    [SLOT_IDX_TOP_LEFT] = {.box_rect = SLOT_RECT_TOP_LEFT, .source = DATA_SOURCE_EMPTY},
+    [SLOT_IDX_TOP_MIDDLE] = {.box_rect = SLOT_RECT_TOP_MIDDLE, .source = DATA_SOURCE_EMPTY},
+    [SLOT_IDX_TOP_RIGHT] = {.box_rect = SLOT_RECT_TOP_RIGHT, .source = DATA_SOURCE_EMPTY},
+    [SLOT_IDX_BOTTOM_LEFT] = {.box_rect = SLOT_RECT_BOTTOM_LEFT, .source = DATA_SOURCE_EMPTY},
+    [SLOT_IDX_BOTTOM_MIDDLE] = {.box_rect = SLOT_RECT_BOTTOM_MIDDLE, .source = DATA_SOURCE_EMPTY},
+    [SLOT_IDX_BOTTOM_RIGHT] = {.box_rect = SLOT_RECT_BOTTOM_RIGHT, .source = DATA_SOURCE_EMPTY}};
 
 PluginReading s_plugin[PLUGIN_COUNT] = {{.state = PLUGIN_STATE_NONE},
                                         {.state = PLUGIN_STATE_NONE},

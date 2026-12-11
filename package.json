@@ -1,6 +1,6 @@
 {
-  "name": "daybreak",
-  "author": "timwienk",
+  "name": "daybreak-fuzzy",
+  "author": "Arnoud Wokke",
   "version": "1.0.0",
   "license": "PolyForm-Noncommercial-1.0.0",
   "keywords": [
@@ -11,17 +11,15 @@
     "@rebble/clay": "^1.0.3"
   },
   "pebble": {
-    "displayName": "Daybreak",
-    "uuid": "47363e6e-7898-4cb2-86b3-008f8dd0d3d7",
+    "displayName": "Daybreak Fuzzy",
+    "uuid": "41265afe-e89b-470a-b866-beb13aef0fcd",
     "sdkVersion": "3",
     "enableMultiJS": true,
     "usesPermissions": [
       "Location"
     ],
     "targetPlatforms": [
-      "emery",
-      "flint",
-      "gabbro"
+      "flint"
     ],
     "capabilities": [
       "location",
@@ -73,6 +71,246 @@
           "name": "IMAGE_MENU_ICON",
           "file": "icon.png",
           "menuIcon": true
+        },
+        {
+          "type": "raw",
+          "name": "WORDS_0_00",
+          "file": "words/q0_00.bin"
+        },
+        {
+          "type": "raw",
+          "name": "WORDS_0_01",
+          "file": "words/q0_01.bin"
+        },
+        {
+          "type": "raw",
+          "name": "WORDS_0_02",
+          "file": "words/q0_02.bin"
+        },
+        {
+          "type": "raw",
+          "name": "WORDS_0_03",
+          "file": "words/q0_03.bin"
+        },
+        {
+          "type": "raw",
+          "name": "WORDS_0_04",
+          "file": "words/q0_04.bin"
+        },
+        {
+          "type": "raw",
+          "name": "WORDS_0_05",
+          "file": "words/q0_05.bin"
+        },
+        {
+          "type": "raw",
+          "name": "WORDS_0_06",
+          "file": "words/q0_06.bin"
+        },
+        {
+          "type": "raw",
+          "name": "WORDS_0_07",
+          "file": "words/q0_07.bin"
+        },
+        {
+          "type": "raw",
+          "name": "WORDS_0_08",
+          "file": "words/q0_08.bin"
+        },
+        {
+          "type": "raw",
+          "name": "WORDS_0_09",
+          "file": "words/q0_09.bin"
+        },
+        {
+          "type": "raw",
+          "name": "WORDS_0_10",
+          "file": "words/q0_10.bin"
+        },
+        {
+          "type": "raw",
+          "name": "WORDS_0_11",
+          "file": "words/q0_11.bin"
+        },
+        {
+          "type": "raw",
+          "name": "WORDS_1_00",
+          "file": "words/q1_00.bin"
+        },
+        {
+          "type": "raw",
+          "name": "WORDS_1_01",
+          "file": "words/q1_01.bin"
+        },
+        {
+          "type": "raw",
+          "name": "WORDS_1_02",
+          "file": "words/q1_02.bin"
+        },
+        {
+          "type": "raw",
+          "name": "WORDS_1_03",
+          "file": "words/q1_03.bin"
+        },
+        {
+          "type": "raw",
+          "name": "WORDS_1_04",
+          "file": "words/q1_04.bin"
+        },
+        {
+          "type": "raw",
+          "name": "WORDS_1_05",
+          "file": "words/q1_05.bin"
+        },
+        {
+          "type": "raw",
+          "name": "WORDS_1_06",
+          "file": "words/q1_06.bin"
+        },
+        {
+          "type": "raw",
+          "name": "WORDS_1_07",
+          "file": "words/q1_07.bin"
+        },
+        {
+          "type": "raw",
+          "name": "WORDS_1_08",
+          "file": "words/q1_08.bin"
+        },
+        {
+          "type": "raw",
+          "name": "WORDS_1_09",
+          "file": "words/q1_09.bin"
+        },
+        {
+          "type": "raw",
+          "name": "WORDS_1_10",
+          "file": "words/q1_10.bin"
+        },
+        {
+          "type": "raw",
+          "name": "WORDS_1_11",
+          "file": "words/q1_11.bin"
+        },
+        {
+          "type": "raw",
+          "name": "WORDS_2_00",
+          "file": "words/q2_00.bin"
+        },
+        {
+          "type": "raw",
+          "name": "WORDS_2_01",
+          "file": "words/q2_01.bin"
+        },
+        {
+          "type": "raw",
+          "name": "WORDS_2_02",
+          "file": "words/q2_02.bin"
+        },
+        {
+          "type": "raw",
+          "name": "WORDS_2_03",
+          "file": "words/q2_03.bin"
+        },
+        {
+          "type": "raw",
+          "name": "WORDS_2_04",
+          "file": "words/q2_04.bin"
+        },
+        {
+          "type": "raw",
+          "name": "WORDS_2_05",
+          "file": "words/q2_05.bin"
+        },
+        {
+          "type": "raw",
+          "name": "WORDS_2_06",
+          "file": "words/q2_06.bin"
+        },
+        {
+          "type": "raw",
+          "name": "WORDS_2_07",
+          "file": "words/q2_07.bin"
+        },
+        {
+          "type": "raw",
+          "name": "WORDS_2_08",
+          "file": "words/q2_08.bin"
+        },
+        {
+          "type": "raw",
+          "name": "WORDS_2_09",
+          "file": "words/q2_09.bin"
+        },
+        {
+          "type": "raw",
+          "name": "WORDS_2_10",
+          "file": "words/q2_10.bin"
+        },
+        {
+          "type": "raw",
+          "name": "WORDS_2_11",
+          "file": "words/q2_11.bin"
+        },
+        {
+          "type": "raw",
+          "name": "WORDS_3_00",
+          "file": "words/q3_00.bin"
+        },
+        {
+          "type": "raw",
+          "name": "WORDS_3_01",
+          "file": "words/q3_01.bin"
+        },
+        {
+          "type": "raw",
+          "name": "WORDS_3_02",
+          "file": "words/q3_02.bin"
+        },
+        {
+          "type": "raw",
+          "name": "WORDS_3_03",
+          "file": "words/q3_03.bin"
+        },
+        {
+          "type": "raw",
+          "name": "WORDS_3_04",
+          "file": "words/q3_04.bin"
+        },
+        {
+          "type": "raw",
+          "name": "WORDS_3_05",
+          "file": "words/q3_05.bin"
+        },
+        {
+          "type": "raw",
+          "name": "WORDS_3_06",
+          "file": "words/q3_06.bin"
+        },
+        {
+          "type": "raw",
+          "name": "WORDS_3_07",
+          "file": "words/q3_07.bin"
+        },
+        {
+          "type": "raw",
+          "name": "WORDS_3_08",
+          "file": "words/q3_08.bin"
+        },
+        {
+          "type": "raw",
+          "name": "WORDS_3_09",
+          "file": "words/q3_09.bin"
+        },
+        {
+          "type": "raw",
+          "name": "WORDS_3_10",
+          "file": "words/q3_10.bin"
+        },
+        {
+          "type": "raw",
+          "name": "WORDS_3_11",
+          "file": "words/q3_11.bin"
         }
       ]
     }

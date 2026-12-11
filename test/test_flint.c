@@ -7,6 +7,7 @@
 #include "../src/c/ring.c"
 #include "../src/c/ring_round.c"
 #include "../src/c/digits.c"
+#include "../src/c/fuzzy.c"
 #include "../src/c/complication.c"
 #include "../src/c/theme.c"
 #include "../src/c/status.c"
@@ -76,49 +77,108 @@ static bool inside_panel(GRect r) {
          r.origin.y + r.size.h <= IN_Y1;
 }
 
-void test_windows_should_fit_the_panel_side_by_side(void) {
-  for (int i = 0; i < NUM_SLOTS; i++) {
-    TEST_ASSERT_TRUE(inside_panel(s_complication_slots[i].box_rect));
-  }
-  for (int row = 0; row < 2; row++) {
-    for (int i = 0; i < 2; i++) {
-      GRect a = s_complication_slots[3 * row + i].box_rect;
-      GRect b = s_complication_slots[3 * row + i + 1].box_rect;
-      TEST_ASSERT_TRUE(a.origin.x + a.size.w <= b.origin.x);
-    }
-  }
-  GRect top = s_complication_slots[SLOT_IDX_TOP_LEFT].box_rect;
-  TEST_ASSERT_TRUE(top.origin.y + top.size.h <= CLOCK_Y);
-  TEST_ASSERT_TRUE(DATE_Y + 22 <= BOTTOM_ROW_Y);
+static void set_clock(int hour, int minute) {
+  mock_time_offset = 0;
+  mock_time_offset = time_start_of_today() + hour * 3600 + minute * 60 - time(NULL);
 }
 
-void test_clock_should_be_the_system_leco(void) {
-  snprintf(s_time_text, sizeof(s_time_text), "%s", "08:45");
-  render_canvas();
-  int at = -1;
-  for (int i = 0; i < mock_text_run_count; i++) {
-    if (strcmp(mock_text_runs[i], "08:45") == 0) at = i;
+void test_fuzzy_phrase_should_round_to_the_nearest_quarter(void) {
+  const struct {
+    int hour, minute, quarter, spoken;
+  } cases[] = {{14, 53, 0, 3}, {15, 7, 0, 3},  {15, 8, 1, 3},  {15, 22, 1, 3},
+               {15, 23, 2, 4}, {15, 37, 2, 4}, {15, 38, 3, 4}, {15, 52, 3, 4},
+               {23, 53, 0, 0}, {0, 0, 0, 0},   {11, 30, 2, 0}, {12, 15, 1, 0}};
+  for (unsigned i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
+    int quarter = -1, spoken = -1;
+    fuzzy_phrase(cases[i].hour, cases[i].minute, &quarter, &spoken);
+    TEST_ASSERT_EQUAL_INT(cases[i].quarter, quarter);
+    TEST_ASSERT_EQUAL_INT(cases[i].spoken, spoken);
   }
-  TEST_ASSERT_TRUE(at >= 0);
-  TEST_ASSERT_EQUAL_STRING(FONT_KEY_LECO_38_BOLD_NUMBERS, mock_text_run_fonts[at]);
-  // No digits drawn as rectangles: nothing is filled in the clock's band
-  // between the frame's ticks.
+}
+
+void test_minute_bar_should_fill_a_part_per_minute_of_the_phrase(void) {
+  const int minutes[] = {53, 55, 0, 5, 7, 8, 22, 23};
+  const int parts[] = {1, 3, 8, 13, 15, 1, 15, 1};
+  for (int i = 0; i < 8; i++) TEST_ASSERT_EQUAL_INT(parts[i], fuzzy_parts(minutes[i]));
+}
+
+void test_unpack_should_undo_the_row_xor_and_the_runs(void) {
+  // Four bytes as they are, then a run of three zeros.
+  const uint8_t packed[] = {3, 0x01, 0x80, 0x01, 0x00, 128, 0x00};
+  uint8_t out[6];
+  memset(out, 0xAA, sizeof(out));
+  fuzzy_unpack(packed, sizeof(packed), out, 2, 3);
+  const uint8_t want[] = {0x01, 0x80, 0x00, 0x80, 0x00, 0x80};
+  TEST_ASSERT_EQUAL_UINT8_ARRAY(want, out, sizeof(want));
+}
+
+// A picture whose first row is all ink.
+static const uint8_t kFirstRowInk[] = {128 + WORDS_STRIDE - 3, 0xFF};
+
+void test_canvas_should_draw_the_phrase_for_the_time_in_primary_ink(void) {
+  mock_resource_data = kFirstRowInk;
+  mock_resource_size = sizeof(kFirstRowInk);
+  set_clock(15, 23);  // half vier
+  render_canvas();
+  TEST_ASSERT_EQUAL_UINT32(WORDS_RESOURCE(2, 4), mock_resource_last_id);
+  bool found = false;
   for (int i = 0; i < mock_fill_rect_count; i++) {
     GRect r = mock_fill_rects[i];
-    bool in_band = r.origin.y >= CLOCK_Y && r.origin.y < CLOCK_Y + CLOCK_FONT.line_h;
-    bool off_ticks = r.origin.x >= IN_X0 + 8 && r.origin.x < IN_X1 - 8;
-    TEST_ASSERT_FALSE(in_band && off_ticks);
+    if (r.origin.x == WORDS_X && r.origin.y == WORDS_Y && r.size.w == WORDS_W && r.size.h == 1) {
+      TEST_ASSERT_TRUE(gcolor_equal(mock_fill_rect_colors[i], s_active_theme->text_primary));
+      found = true;
+    }
   }
+  TEST_ASSERT_TRUE(found);
 }
 
-void test_every_text_should_stay_inside_the_panel(void) {
-  snprintf(s_time_text, sizeof(s_time_text), "%s", "23:59");
-  s_step_count = 12345;
-  s_sleep_seconds = 8 * 3600 + 23 * 60;
+void test_words_and_bar_should_stay_inside_the_panel_without_ticks(void) {
+  mock_resource_data = kFirstRowInk;
+  mock_resource_size = sizeof(kFirstRowInk);
+  set_clock(9, 59);
   render_canvas();
-  TEST_ASSERT_TRUE(mock_text_run_count > 0);
-  for (int i = 0; i < mock_text_run_count; i++) {
-    TEST_ASSERT_TRUE_MESSAGE(inside_panel(mock_text_run_boxes[i]), mock_text_runs[i]);
+  GRect p = PANEL_RECT;
+  int inside = 0;
+  for (int i = 0; i < mock_fill_rect_count; i++) {
+    GRect r = mock_fill_rects[i];
+    bool in_frame = r.origin.x >= p.origin.x + PANEL_FRAME_PX &&
+                    r.origin.y >= p.origin.y + PANEL_FRAME_PX &&
+                    r.origin.x + r.size.w <= p.origin.x + p.size.w - PANEL_FRAME_PX &&
+                    r.origin.y + r.size.h <= p.origin.y + p.size.h - PANEL_FRAME_PX;
+    if (!in_frame) continue;
+    inside++;
+    // Nothing touches the frame: no hour ticks, and the words and the bar
+    // keep their distance.
+    TEST_ASSERT_TRUE(r.origin.x >= IN_X0 + 3 && r.origin.x + r.size.w <= IN_X1 - 3);
+    TEST_ASSERT_TRUE(r.origin.y >= IN_Y0 + 3 && r.origin.y + r.size.h <= IN_Y1 - 3);
+    TEST_ASSERT_TRUE(inside_panel(r));
+  }
+  TEST_ASSERT_TRUE(inside > 15);
+  TEST_ASSERT_EQUAL_INT(0, mock_text_run_count);
+}
+
+void test_minute_bar_should_show_full_parts_up_to_now(void) {
+  set_clock(15, 10);  // the third minute of kwart over drie
+  render_canvas();
+  int full = 0, empty = 0;
+  for (int i = 0; i < mock_fill_rect_count; i++) {
+    GRect r = mock_fill_rects[i];
+    if (r.origin.y + r.size.h != BAR_BOTTOM) continue;
+    if (r.size.h == 7) full++;
+    if (r.size.h == 2) empty++;
+  }
+  TEST_ASSERT_EQUAL_INT(3, full);
+  TEST_ASSERT_EQUAL_INT(12, empty);
+}
+
+void test_minute_bar_should_step_aside_for_quick_view(void) {
+  s_quick_view_active = true;
+  set_clock(15, 9);
+  render_canvas();
+  for (int i = 0; i < mock_fill_rect_count; i++) {
+    GRect r = mock_fill_rects[i];
+    TEST_ASSERT_FALSE(r.origin.y + r.size.h == BAR_BOTTOM && r.origin.x >= IN_X0 &&
+                      r.origin.x < IN_X1);
   }
 }
 
@@ -128,8 +188,12 @@ int main(void) {
   RUN_TEST(test_themes_should_be_black_and_white);
   RUN_TEST(test_ring_should_keep_its_own_colours_whatever_the_settings);
   RUN_TEST(test_markers_should_be_thin_white_bars);
-  RUN_TEST(test_windows_should_fit_the_panel_side_by_side);
-  RUN_TEST(test_clock_should_be_the_system_leco);
-  RUN_TEST(test_every_text_should_stay_inside_the_panel);
+  RUN_TEST(test_fuzzy_phrase_should_round_to_the_nearest_quarter);
+  RUN_TEST(test_minute_bar_should_fill_a_part_per_minute_of_the_phrase);
+  RUN_TEST(test_unpack_should_undo_the_row_xor_and_the_runs);
+  RUN_TEST(test_canvas_should_draw_the_phrase_for_the_time_in_primary_ink);
+  RUN_TEST(test_words_and_bar_should_stay_inside_the_panel_without_ticks);
+  RUN_TEST(test_minute_bar_should_show_full_parts_up_to_now);
+  RUN_TEST(test_minute_bar_should_step_aside_for_quick_view);
   return UNITY_END();
 }

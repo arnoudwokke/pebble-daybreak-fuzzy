@@ -143,23 +143,6 @@ const EXPECTED_SOURCE_LABELS = [
   ['DATA_SOURCE_PLUGIN_5', 'Pebble complication 5'],
 ];
 
-test('every slot option id Clay offers exists in ComplicationDataSource', () => {
-  const ids = new Set(scrape.dataSourceIds().values());
-  for (const id of scrape.claySlotOptionIds()) {
-    assert.ok(ids.has(id), `Clay offers source id ${id}, absent from the enum`);
-  }
-});
-
-test('the Clay label ↔ enum name join holds on both sides', () => {
-  const ids = scrape.dataSourceIds();
-  const joined = new Map();
-  for (const [name, label] of EXPECTED_SOURCE_LABELS) {
-    assert.ok(ids.has(name), `${name} no longer exists in the enum`);
-    joined.set(ids.get(name), label);
-  }
-  assert.deepEqual(scrape.clayOptionLabels(), joined);
-});
-
 // The settings option groups' value↔label pairs are the second hand-written
 // semantic join: permuting DOS ↔ ISO passes every
 // other test while users get swapped behavior, so the pairs are pinned here
@@ -174,19 +157,6 @@ const EXPECTED_SETTINGS_OPTIONS = {
     ['0', 'Off'],
     ['1', 'Ink (black)'],
     ['2', 'Paper (white)'],
-  ],
-  SETTINGS_DATE_FORMAT: [
-    ['0', '31 DEC'],
-    ['1', '1970-12-31'],
-    ['2', '31-12-1970'],
-    ['3', 'DEC 31st, 1970'],
-    ['4', 'Short date'],
-  ],
-  SETTINGS_SHORT_DATE_FORMAT: [['1', '31-12'], ['0', '12-31']],
-  SETTINGS_DOW_POSITION: [
-    ['0', 'Before the date'],
-    ['1', 'After the date'],
-    ['2', 'Hidden'],
   ],
 };
 
@@ -239,11 +209,8 @@ test('the C boot defaults equal the Clay shipped defaults', () => {
             String(item.type === 'toggle' ? +item.defaultValue : item.defaultValue));
     }
   }
-  // Window titles are strings, outside the scraper's reach: the watch boots
-  // them empty (data.c), so the page must ship them empty.
-  for (const key of ['SLOT_1', 'SLOT_2', 'SLOT_3', 'SLOT_4', 'SLOT_5', 'SLOT_6']) {
-    assert.equal(shipped.get(key + '_LABEL'), '', key + '_LABEL');
-    shipped.delete(key + '_LABEL');
-  }
-  assert.deepEqual(shipped, boots);
+  // The page leaves the windows and the date out; the watch keeps their
+  // boots. What the page does offer ships as the watch boots.
+  for (const key of shipped.keys()) assert.ok(boots.has(key), key);
+  for (const [key, value] of shipped) assert.equal(value, boots.get(key), key);
 });

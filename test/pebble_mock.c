@@ -631,7 +631,31 @@ void APP_LOG(uint8_t level, const char* fmt, ...) {
 
 // All knobs and counters back to their power-on values. setUp calls this via
 // reset_all_state(); new mock state belongs here.
+const uint8_t* mock_resource_data = NULL;
+size_t mock_resource_size = 0;
+uint32_t mock_resource_last_id = 0;
+
+ResHandle resource_get_handle(uint32_t resource_id) {
+  mock_resource_last_id = resource_id;
+  return (ResHandle)(uintptr_t)resource_id;
+}
+
+size_t resource_size(ResHandle handle) {
+  (void)handle;
+  return mock_resource_size;
+}
+
+size_t resource_load(ResHandle handle, uint8_t* buffer, size_t max_length) {
+  (void)handle;
+  size_t n = mock_resource_size < max_length ? mock_resource_size : max_length;
+  if (n) memcpy(buffer, mock_resource_data, n);
+  return n;
+}
+
 void mock_reset(void) {
+  mock_resource_data = NULL;
+  mock_resource_size = 0;
+  mock_resource_last_id = 0;
   mock_time_offset = 0;
   mock_quiet_time_active = false;
   mock_battery_percent = 100;

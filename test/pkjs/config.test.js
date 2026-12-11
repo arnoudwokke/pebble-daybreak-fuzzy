@@ -1,7 +1,7 @@
 'use strict';
 
-// Pins for the generated settings page (src/pkjs/config.js): shapes, the
-// curated per-slot value sets, and the shipped defaults.
+// Pins for the generated settings page (src/pkjs/config.js): its shape and
+// the shipped defaults.
 
 const {test} = require('node:test');
 const assert = require('node:assert/strict');
@@ -17,19 +17,18 @@ function findItem(messageKey) {
   return null;
 }
 
-test('config has three sections, submit, defaults, and cancel in order', () => {
-  assert.equal(config.length, 6);
-  for (const i of [0, 1, 2]) assert.equal(config[i].type, 'section');
-  for (const i of [0, 2]) assert.equal(config[i].capabilities, undefined);
-  assert.equal(config[3].type, 'submit');
-  for (const i of [4, 5]) {
+test('config has two sections, submit, defaults, and cancel in order', () => {
+  assert.equal(config.length, 5);
+  for (const i of [0, 1]) assert.equal(config[i].type, 'section');
+  assert.equal(config[0].capabilities, undefined);
+  assert.equal(config[2].type, 'submit');
+  for (const i of [3, 4]) {
     assert.equal(config[i].type, 'button');
     assert.equal(config[i].messageKey, undefined);
   }
-  assert.equal(config[0].items.length, 6);  // heading + five settings
+  assert.equal(config[0].items.length, 3);  // heading + theme and night theme
   assert.equal(config[1].items.length, 7);  // heading + six ring colours
   assert.deepEqual(config[1].capabilities, ['COLOR']);
-  assert.equal(config[2].items.length, 13);  // heading + six slot selects, each with its title
 });
 
 test('every messageKey appears exactly once and every default is valid', () => {
@@ -39,7 +38,7 @@ test('every messageKey appears exactly once and every default is valid', () => {
       if (!item.messageKey) continue;
       assert.ok(!seen.has(item.messageKey), `duplicate ${item.messageKey}`);
       seen.add(item.messageKey);
-      if (item.type === 'select') {  // the title inputs have no options
+      if (item.type === 'select') {
         assert.ok(
             item.options.some(o => o.value === item.defaultValue),
             `${item.messageKey} default ${item.defaultValue} not among its options`);
@@ -47,25 +46,26 @@ test('every messageKey appears exactly once and every default is valid', () => {
       }
     }
   }
-  assert.equal(seen.size, 23);
+  assert.equal(seen.size, 8);
 });
 
 test('shipped defaults match the C-side boots', () => {
   // Compared against the scraped C boots (data.c's s_settings_* initializers
-  // and slot sources) rather than a third hand-copied map here.
+  // and slot sources) rather than a third hand-copied map here. The page
+  // leaves the windows and the date out; the watch keeps their boots.
   for (const [key, def] of scrape.cBootDefaults()) {
     const item = findItem(key);
-    const shipped =
-        String(item?.type === 'toggle' ? Number(item.defaultValue) : item?.defaultValue);
+    if (!item) continue;
+    const shipped = String(item.type === 'toggle' ? Number(item.defaultValue) : item.defaultValue);
     assert.equal(shipped, def, key);
   }
 });
 
-test('the slot curation sets are exactly the pinned ones', () => {
-  const values = key => findItem(key).options.map(o => o.value);
-  const single = Array.from({length: 16}, (_, id) => String(id));
-  for (const key of ['SLOT_1', 'SLOT_2', 'SLOT_3', 'SLOT_4', 'SLOT_5', 'SLOT_6']) {
-    assert.deepEqual(values(key), single);
+test('no window and no date setting is offered', () => {
+  for (const key
+           of ['SLOT_1', 'SLOT_6', 'SLOT_1_LABEL', 'SETTINGS_DATE_FORMAT',
+               'SETTINGS_SHORT_DATE_FORMAT', 'SETTINGS_DOW_POSITION']) {
+    assert.equal(findItem(key), null, key);
   }
 });
 
@@ -89,18 +89,7 @@ test('the night theme select sits below Theme, off by default', () => {
   assert.equal(general.indexOf('SETTINGS_NIGHT_THEME'), general.indexOf('SETTINGS_THEME') + 1);
 });
 
-test('General carries the look and the date formats', () => {
+test('General carries only the look', () => {
   const general = config[0].items.map(item => item.messageKey).filter(Boolean);
-  assert.deepEqual(general, [
-    'SETTINGS_THEME', 'SETTINGS_NIGHT_THEME', 'SETTINGS_DATE_FORMAT', 'SETTINGS_SHORT_DATE_FORMAT',
-    'SETTINGS_DOW_POSITION'
-  ]);
-});
-
-test('every label in the master map is offered somewhere', () => {
-  const offered = new Set();
-  for (const key of ['SLOT_1', 'SLOT_2', 'SLOT_3', 'SLOT_4', 'SLOT_5', 'SLOT_6']) {
-    for (const o of findItem(key).options) offered.add(o.value);
-  }
-  assert.equal(offered.size, 16);
+  assert.deepEqual(general, ['SETTINGS_THEME', 'SETTINGS_NIGHT_THEME']);
 });

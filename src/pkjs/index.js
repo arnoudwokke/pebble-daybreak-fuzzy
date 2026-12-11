@@ -43,32 +43,6 @@ function customFn() {
           item.on('change', syncSky);
           syncSky();
         });
-    // Each window's place among the face's seven cells: three on top, the
-    // clock, three at the bottom.
-    [1, 2, 3, 4, 5, 6].forEach(function(n) {
-      var slot = clayConfig.getItemByMessageKey('SLOT_' + n);
-      var pos = document.createElement('span');
-      pos.className = 'db-pos';
-      for (var cell = 0; cell < 7; cell++) {
-        var mark = pos.appendChild(document.createElement('i'));
-        if (cell === 3) mark.className = 'mid';
-        if (cell === (n > 3 ? n : n - 1)) mark.className = 'on';
-      }
-      slot.$element[0].classList.add('db-slot');
-      slot.$element[0].appendChild(pos);
-      var title = clayConfig.getItemByMessageKey('SLOT_' + n + '_LABEL');
-      title.$element[0].classList.add('db-title');
-      // An empty window has no title to change.
-      function syncTitle() {
-        if (Number(slot.get()) === 0) {
-          title.hide();
-        } else {
-          title.show();
-        }
-      }
-      slot.on('change', syncTitle);
-      syncTitle();
-    });
     var bar = document.createElement('div');
     bar.className = 'db-bar';
     ['cancel', 'defaults'].forEach(function(
