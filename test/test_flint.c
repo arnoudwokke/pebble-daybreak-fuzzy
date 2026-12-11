@@ -685,7 +685,7 @@ void test_moon_age_should_follow_the_synodic_month(void) {
 
 // The moon's 10px box at midnight, white where it is lit or its edge.
 static int moon_white(void) {
-  GRect box = ring_sun_rect(0);
+  GRect box = MOON_BOX;
   int white = 0;
   for (int y = box.origin.y; y < box.origin.y + box.size.h; y++) {
     for (int x = box.origin.x; x < box.origin.x + box.size.w; x++) {
@@ -705,9 +705,13 @@ static void moon_at(int age) {
 }
 
 void test_moon_should_sit_at_midnight_in_the_middle_of_the_bottom(void) {
-  GRect box = ring_sun_rect(0);
+  GRect box = MOON_BOX;
   TEST_ASSERT_EQUAL_INT(RING_SCREEN_W / 2, box.origin.x + box.size.w / 2);
-  TEST_ASSERT_TRUE(box.origin.y >= RING_SCREEN_H - RING_W - 1);
+  // Its centre on the frame's bottom edge, over ring and frame alike, clear
+  // of the minute bar.
+  TEST_ASSERT_EQUAL_INT(RING_SCREEN_H - RING_W - 1, box.origin.y + box.size.h / 2);
+  TEST_ASSERT_TRUE(box.origin.y < IN_Y1);
+  TEST_ASSERT_TRUE(box.origin.y >= BAR_BOTTOM - 1);
 }
 
 void test_moon_should_wax_from_its_edge_to_a_full_disc(void) {
@@ -727,17 +731,25 @@ void test_moon_should_wax_from_its_edge_to_a_full_disc(void) {
 }
 
 void test_moon_should_light_its_right_side_waxing_and_its_left_waning(void) {
-  GRect box = ring_sun_rect(0);
-  int mid_y = box.origin.y + 4;
+  GRect box = MOON_BOX;
+  int mid_y = box.origin.y + MOON_D / 2;
   moon_at(250);
   render_canvas();
-  TEST_ASSERT_EQUAL_INT(GColorWhite, fill_color_at(box.origin.x + 6, mid_y));
-  TEST_ASSERT_EQUAL_INT(GColorBlack, fill_color_at(box.origin.x + 3, mid_y));
+  TEST_ASSERT_EQUAL_INT(GColorWhite, fill_color_at(box.origin.x + 13, mid_y));
+  TEST_ASSERT_EQUAL_INT(GColorBlack, fill_color_at(box.origin.x + 6, mid_y));
   reset_all_state();
   moon_at(750);
   render_canvas();
-  TEST_ASSERT_EQUAL_INT(GColorBlack, fill_color_at(box.origin.x + 6, mid_y));
-  TEST_ASSERT_EQUAL_INT(GColorWhite, fill_color_at(box.origin.x + 3, mid_y));
+  TEST_ASSERT_EQUAL_INT(GColorBlack, fill_color_at(box.origin.x + 13, mid_y));
+  TEST_ASSERT_EQUAL_INT(GColorWhite, fill_color_at(box.origin.x + 6, mid_y));
+}
+
+// Inside the moon's box, which overlaps the frame on purpose.
+static bool in_moon(GRect r) {
+  GRect m = MOON_BOX;
+  return r.origin.x >= m.origin.x && r.origin.y >= m.origin.y &&
+         r.origin.x + r.size.w <= m.origin.x + m.size.w &&
+         r.origin.y + r.size.h <= m.origin.y + m.size.h;
 }
 
 static bool inside_panel(GRect r) {
@@ -813,7 +825,7 @@ void test_words_and_bar_should_stay_inside_the_panel_without_ticks(void) {
                     r.origin.y >= p.origin.y + PANEL_FRAME_PX &&
                     r.origin.x + r.size.w <= p.origin.x + p.size.w - PANEL_FRAME_PX &&
                     r.origin.y + r.size.h <= p.origin.y + p.size.h - PANEL_FRAME_PX;
-    if (!in_frame) continue;
+    if (!in_frame || in_moon(r)) continue;
     inside++;
     // Nothing touches the frame: no hour ticks, and the words and the bar
     // keep their distance.
@@ -845,6 +857,7 @@ void test_minute_bar_should_step_aside_for_quick_view(void) {
   render_canvas();
   for (int i = 0; i < mock_fill_rect_count; i++) {
     GRect r = mock_fill_rects[i];
+    if (in_moon(r)) continue;
     TEST_ASSERT_FALSE(r.origin.y + r.size.h == BAR_BOTTOM && r.origin.x >= IN_X0 &&
                       r.origin.x < IN_X1);
   }

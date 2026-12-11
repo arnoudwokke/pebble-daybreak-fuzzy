@@ -13,7 +13,8 @@ static void fill(GContext* ctx, GRect rect, GColor color) {
 
 // -------------------------------------------------------------------------
 // The ring: a grey (checkerboard) day and a black night by the sun's times,
-// white sunrise and sunset markers, the moon's phase at midnight and the sun.
+// white sunrise and sunset markers and the sun. The moon comes after the
+// frame, which it overlaps.
 // -------------------------------------------------------------------------
 
 #define RING_DAY GColorLightGray
@@ -79,26 +80,6 @@ static void draw_sun(GContext* ctx, int seconds) {
   draw_disc(ctx, ring_sun_rect(seconds / 60));
 }
 
-// The moon at midnight: a white disc whose dark part is black, inside a 1px
-// white edge so a new moon still shows. The terminator is the disc's edge
-// squeezed by the cosine of the moon's age, lit on the right while it waxes
-// and on the left while it wanes, as seen from the north.
-static void draw_moon(GContext* ctx, int age) {
-  GRect box = ring_sun_rect(0);
-  draw_disc(ctx, box);
-  int32_t turn = cos_fine(TRIG_MAX_ANGLE * age / 1000);
-  for (int row = 2; row < 8; row++) {
-    int a = s_disc_inner[row] + 1;  // the dark-able span [a, 10 - a)
-    int half = 10 - 2 * a;          // its half width, in half pixels
-    int edge = (int)(half * turn / TRIG_MAX_RATIO);
-    for (int col = a; col < 10 - a; col++) {
-      int c = 2 * col - 9;  // the pixel's centre from the disc's, in half pixels
-      bool lit = age < 500 ? c >= edge : c <= -edge;
-      if (!lit) fill(ctx, GRect(box.origin.x + col, box.origin.y + row, 1, 1), GColorBlack);
-    }
-  }
-}
-
 static void draw_ring(GContext* ctx) {
   Daylight d = todays_daylight();
   for (int y = 0; y < RING_SCREEN_H; y++) {
@@ -113,9 +94,7 @@ static void draw_ring(GContext* ctx) {
     fill(ctx, ring_marker_rect(d.rise / 60), GColorWhite);
     fill(ctx, ring_marker_rect(d.set / 60), GColorWhite);
   }
-  time_t now = time(NULL);
-  draw_moon(ctx, moon_age_permille(now));
-  draw_sun(ctx, local_seconds(now));
+  draw_sun(ctx, local_seconds(time(NULL)));
 }
 
 // -------------------------------------------------------------------------
@@ -129,6 +108,53 @@ static void draw_frame(GContext* ctx) {
   fill(ctx, GRect(p.origin.x, p.origin.y + p.size.h - PANEL_FRAME_PX, p.size.w, PANEL_FRAME_PX), c);
   fill(ctx, GRect(p.origin.x, p.origin.y, PANEL_FRAME_PX, p.size.h), c);
   fill(ctx, GRect(p.origin.x + p.size.w - PANEL_FRAME_PX, p.origin.y, PANEL_FRAME_PX, p.size.h), c);
+}
+
+// The moon at midnight, 18px across in a black rim, over the ring and the
+// frame. A white disc whose dark part is black inside a 1px white edge, so a
+// new moon still shows. The terminator is the disc's edge squeezed by the
+// cosine of the moon's age, lit on the right while it waxes and on the left
+// while it wanes, as seen from the north. Worked in half pixels from the
+// box's centre; a run of fills per row.
+#define MOON_RIM_R2 400   // (2 * 10)^2: the rim's outside
+#define MOON_BODY_R2 302  // (2 * 8.7)^2: the white disc
+#define MOON_EDGE_R2 237  // (2 * 7.7)^2: inside it, the 1px edge
+
+static int isqrt(int n) {
+  int r = 0;
+  while ((r + 1) * (r + 1) <= n) r++;
+  return r;
+}
+
+static void draw_moon(GContext* ctx, int age) {
+  GRect box = MOON_BOX;
+  int32_t turn = cos_fine(TRIG_MAX_ANGLE * age / 1000);
+  for (int row = 0; row < MOON_D; row++) {
+    int cy = 2 * row + 1 - MOON_D;
+    int edge =
+        isqrt(MOON_BODY_R2 - cy * cy > 0 ? MOON_BODY_R2 - cy * cy : 0) * turn / TRIG_MAX_RATIO;
+    int start = 0;
+    int run = 0;  // 0 nothing, 1 black, 2 white
+    for (int col = 0; col <= MOON_D; col++) {
+      int here = 0;
+      if (col < MOON_D) {
+        int cx = 2 * col + 1 - MOON_D;
+        int d2 = cx * cx + cy * cy;
+        bool lit = age < 500 ? cx >= edge : cx <= -edge;
+        if (d2 <= MOON_BODY_R2)
+          here = (lit || d2 > MOON_EDGE_R2) ? 2 : 1;
+        else if (d2 <= MOON_RIM_R2)
+          here = 1;
+      }
+      if (here == run) continue;
+      if (run) {
+        fill(ctx, GRect(box.origin.x + start, box.origin.y + row, col - start, 1),
+             run == 2 ? GColorWhite : GColorBlack);
+      }
+      start = col;
+      run = here;
+    }
+  }
 }
 
 // The phrase's picture as it is on screen, and its resource: 0 for none yet.
@@ -208,6 +234,7 @@ void canvas_update_proc(Layer* layer, GContext* ctx) {
   (void)layer;
   draw_ring(ctx);
   draw_frame(ctx);
+  draw_moon(ctx, moon_age_permille(time(NULL)));
   draw_fuzzy_time(ctx);
 }
 

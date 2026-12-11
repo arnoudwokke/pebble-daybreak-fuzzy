@@ -17,8 +17,12 @@ extern Layer* s_canvas_layer;
 // inside the frame, the bar's foot 4px above it.
 #define WORDS_X (RING_SCREEN_W / 2 - WORDS_W / 2)
 #define WORDS_Y (IN_Y0 + 3)
-#define BAR_BOTTOM (IN_Y1 - 4)
+#define BAR_BOTTOM (IN_Y1 - 8)  // clear of the moon
 #define BAR_PARTS 15
+// The moon's box: 20px with its rim, centred on midnight at the screen's
+// bottom edge, the last row off screen.
+#define MOON_D 20
+#define MOON_BOX GRect(RING_SCREEN_W / 2 - MOON_D / 2, RING_SCREEN_H - MOON_D + 1, MOON_D, MOON_D)
 
 void canvas_update_proc(Layer* layer, GContext* ctx);
 // Build a snapshot of all displayed state and schedule the one full-tree
