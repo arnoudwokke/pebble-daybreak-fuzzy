@@ -2,8 +2,8 @@ CC = gcc
 CFLAGS = -Wall -Wextra -Werror -I. -I./unity/src -g -DTEST_ENV \
          -fsanitize=address,undefined -fno-sanitize-recover=all \
          -fno-omit-frame-pointer
-# One binary per platform: test_<platform>.c builds the app for it, runs the
-# shared tests (shared_tests.c) and then its own.
+# One binary per platform: test_<platform>.c builds the app for it and runs
+# its tests. The face runs on the Pebble 2 Duo (flint) alone.
 PLATFORMS = flint
 TARGETS = $(PLATFORMS:%=test_%)
 COMMON_SRCS = pebble_mock.c unity/src/unity.c
@@ -14,7 +14,7 @@ COMMON_SRCS = pebble_mock.c unity/src/unity.c
 # platform.
 TU_HOSTS = $(TARGETS:%=%.c)
 # Each of these registers the tests it defines.
-TEST_FILES = shared_tests.c $(TU_HOSTS)
+TEST_FILES = $(TU_HOSTS)
 
 # State globals the reset-mirror lint must not find by name in
 # reset_all_state(), each with its reason (none at present).
@@ -26,7 +26,7 @@ all: $(TARGETS)
 
 # The test files #include the app sources directly, so they are build inputs
 # too.
-test_%: test_%.c shared_tests.c $(COMMON_SRCS) $(wildcard ../src/c/*.c ../src/c/*.h) pebble.h
+test_%: test_%.c $(COMMON_SRCS) $(wildcard ../src/c/*.c ../src/c/*.h) pebble.h
 	$(CC) $(CFLAGS) -DTEST_$$(echo $* | tr a-z A-Z) $< $(COMMON_SRCS) -o $@
 
 clean:
@@ -62,7 +62,7 @@ test: $(TARGETS)
 	    exit 1; \
 	  fi; \
 	done
-	@body=$$(sed -n '/^static void reset_all_state(void) {/,/^}/p' shared_tests.c | sed 's|//.*||'); \
+	@body=$$(sed -n '/^static void reset_all_state(void) {/,/^}/p' test_flint.c | sed 's|//.*||'); \
 	if echo "$$body" | grep -q 'set_slots('; then body="$$body s_complication_slots"; fi; \
 	if echo "$$body" | grep -q 'reset_ui_snapshot('; then body="$$body s_shown_ui"; fi; \
 	wire=$$(sed -n '/^static const MessageField s_settings_fields\[\] = {/,/^};/p' ../src/c/messaging.c \

@@ -1,83 +1,21 @@
 #include <pebble.h>
 #include "data.h"
-#include "theme.h"
 
-// All state lives here, sectioned. Everything is extern'd via data.h; tests
-// reset to these initials.
+// All state lives here; data.h extern's it and the tests reset it to these
+// initials.
 
-// System state — what the watch knows about itself.
-int s_battery_level = 100;
-// Charging speaks for itself in green; the level ladder is for draining.
-bool s_battery_charging = false;
-bool s_connected = true;
-bool s_quiet_time_active = false;
-
-// Health readings; sentinels mark "no data" (steps/sleep/active minutes -1,
-// heart rate 0).
-int s_step_count = -1;
-int s_sleep_seconds = -1;
-int s_heart_rate = 0;
-int s_active_minutes = -1;
-
-// Clock-derived state.
-int s_beats = 0;
 int s_longitude = LONGITUDE_NONE;
 int s_latitude = LATITUDE_NONE;
 int s_solar_elevation = 0;
 SunTimes s_sun_times = {.kind = SUN_UNKNOWN};
-int s_week_number = 1;
-char s_date_display[64] = "";
-char s_short_date_display[16] = "";
 char s_time_text[8] = "";
 
-// UI state.
+// Timeline Quick View is up.
 bool s_quick_view_active = false;
 
-// Settings — persisted under messaging.h's PERSIST_KEY_SETTINGS_*.
-int s_settings_theme = 1;                // THEME_SETTING_INK
-int s_settings_night_theme = 0;          // 0 = off: the day theme all day
-int s_settings_date_format = 0;          // DATE_FORMAT_DAY_MON
-int s_settings_short_date_format = 1;    // 0 = Month-Day, 1 = Day-Month
-int s_settings_dow_position = 0;         // 0 = Before, 1 = After, 2 = Hidden
-int s_settings_ring_day = 0x00AAFF;      // VividCerulean
-int s_settings_ring_night = 0x0000AA;    // DukeBlue
-int s_settings_ring_sunrise = 0xFFAAAA;  // Melon
-int s_settings_ring_sunset = 0xFFAA00;   // ChromeYellow
-int s_settings_ring_sun = 0xFFFF00;      // Yellow
-int s_settings_ring_moon = 0xFFFFFF;     // White
-
-ComplicationSlot s_complication_slots[NUM_SLOTS] = {
-    [SLOT_IDX_TOP_LEFT] = {.box_rect = SLOT_RECT_TOP_LEFT, .source = DATA_SOURCE_EMPTY},
-    [SLOT_IDX_TOP_MIDDLE] = {.box_rect = SLOT_RECT_TOP_MIDDLE, .source = DATA_SOURCE_EMPTY},
-    [SLOT_IDX_TOP_RIGHT] = {.box_rect = SLOT_RECT_TOP_RIGHT, .source = DATA_SOURCE_EMPTY},
-    [SLOT_IDX_BOTTOM_LEFT] = {.box_rect = SLOT_RECT_BOTTOM_LEFT, .source = DATA_SOURCE_EMPTY},
-    [SLOT_IDX_BOTTOM_MIDDLE] = {.box_rect = SLOT_RECT_BOTTOM_MIDDLE, .source = DATA_SOURCE_EMPTY},
-    [SLOT_IDX_BOTTOM_RIGHT] = {.box_rect = SLOT_RECT_BOTTOM_RIGHT, .source = DATA_SOURCE_EMPTY}};
-
-PluginReading s_plugin[PLUGIN_COUNT] = {{.state = PLUGIN_STATE_NONE},
-                                        {.state = PLUGIN_STATE_NONE},
-                                        {.state = PLUGIN_STATE_NONE},
-                                        {.state = PLUGIN_STATE_NONE},
-                                        {.state = PLUGIN_STATE_NONE}};
-char s_slot_label[NUM_SLOTS][SLOT_LABEL_LEN];
-
-int plugin_index(ComplicationDataSource source) {
-  int n = (int)source - DATA_SOURCE_PLUGIN_1;
-  return n >= 0 && n < PLUGIN_COUNT ? n : -1;
-}
-
-// Swatch Internet Time: the BMT (UTC+1, no DST) day split into 1000 beats of
-// 86.4s. Ticks are per-minute, so the value is exact at each tick and lags by
-// up to one beat before the next — a second-resolution tick isn't worth the
-// battery.
-int compute_beats(time_t utc) {
-  int bmt_seconds = (int)((utc + 3600) % 86400);
-  return (bmt_seconds * 1000) / 86400;
-}
-
-static bool is_leap_year(int year) {
-  return (year % 4 == 0 && year % 100 != 0) || year % 400 == 0;
-}
+// Settings, persisted under messaging.h's PERSIST_KEY_SETTINGS_*.
+int s_settings_theme = 1;        // THEME_SETTING_INK
+int s_settings_night_theme = 0;  // 0 = off: the day theme all day
 
 // sin_lookup only interpolates below ~45°; above it, it returns raw table
 // steps (~0.35°). Up there the sine is derived from the interpolated range.
@@ -255,145 +193,14 @@ SunTimes compute_sun_times(time_t near, int latitude_centi, int longitude_centi)
   return times;
 }
 
-// 53 when Jan 1 is Thursday — or Wednesday in a leap year — (wday: Sunday = 0).
-static int iso_week_count(int year, int jan1_wday) {
-  if (jan1_wday == 4) return 53;
-  if (is_leap_year(year) && jan1_wday == 3) return 53;
-  return 52;
-}
+// The moon's age, by the mean synodic month from the new moon of 6 January
+// 2000, 18:14 UTC. Good to within about half a day, which a 10px moon can't
+// show anyway.
+#define NEW_MOON_2000 947182440
+#define SYNODIC_MONTH_S 2551443
 
-// ISO 8601 week number (Monday-start; W1 holds the year's first Thursday) —
-// newlib's strftime has no %V, so it's computed. Arguments come straight from
-// struct tm: yday 0-based, wday Sunday = 0, year the full year. The boundary
-// cases are the definition working as specced: early January can read W52/W53
-// (of the previous year), late December W01 (of the next).
-int iso_week_number(int year, int yday, int wday) {
-  int iso_wday = ((wday + 6) % 7) + 1;  // Monday = 1 .. Sunday = 7
-  int week = (yday + 11 - iso_wday) / 7;
-  int jan1_wday = (((wday - yday) % 7) + 7) % 7;
-  if (week < 1) {
-    // Step Jan 1 back over the previous year to learn its own Jan 1 weekday.
-    int prev_jan1 = (((jan1_wday - (is_leap_year(year - 1) ? 2 : 1)) % 7) + 7) % 7;
-    return iso_week_count(year - 1, prev_jan1);
-  }
-  if (week > iso_week_count(year, jan1_wday)) return 1;
-  return week;
-}
-
-void to_upper_str(char* str) {
-  for (int i = 0; str[i]; i++) {
-    if (str[i] >= 'a' && str[i] <= 'z') {
-      str[i] -= 32;
-    }
-  }
-}
-
-static void ordinal_suffix(int day, char* buf) {
-  if (day >= 11 && day <= 13) {
-    strcpy(buf, "th");
-    return;
-  }
-  switch (day % 10) {
-    case 1:
-      strcpy(buf, "st");
-      break;
-    case 2:
-      strcpy(buf, "nd");
-      break;
-    case 3:
-      strcpy(buf, "rd");
-      break;
-    default:
-      strcpy(buf, "th");
-      break;
-  }
-}
-
-// The date itself, without the weekday.
-static void format_date_body(int format, int short_format, struct tm* tick_time, char* buffer,
-                             int buf_size) {
-  switch (format) {
-    case DATE_FORMAT_ISO:
-      strftime(buffer, buf_size, "%Y-%m-%d", tick_time);
-      break;
-    case DATE_FORMAT_DOS:
-      strftime(buffer, buf_size, "%d-%m-%Y", tick_time);
-      break;
-    case DATE_FORMAT_TEXT: {
-      char month_buf[16];
-      char year_buf[8];
-      char suffix[3];
-
-      strftime(month_buf, sizeof(month_buf), "%b", tick_time);
-      strftime(year_buf, sizeof(year_buf), "%Y", tick_time);
-      to_upper_str(month_buf);
-      ordinal_suffix(tick_time->tm_mday, suffix);
-
-      snprintf(buffer, buf_size, "%s %d%s, %s", month_buf, tick_time->tm_mday, suffix, year_buf);
-      break;
-    }
-    case DATE_FORMAT_SHORT:
-      strftime(buffer, buf_size, short_format == SHORT_DATE_DAY_MONTH ? "%d-%m" : "%m-%d",
-               tick_time);
-      break;
-    default:  // DATE_FORMAT_DAY_MON
-      strftime(buffer, buf_size, "%d %b", tick_time);
-      to_upper_str(buffer);
-      break;
-  }
-}
-
-// Attaches the weekday where the Day of week setting wants it. Every date the
-// face draws goes through here, so the position never depends on the format.
-static void format_with_weekday(int dow_position, struct tm* tick_time, const char* body,
-                                char* buffer, int buf_size) {
-  if (dow_position == DOW_HIDDEN) {
-    snprintf(buffer, buf_size, "%s", body);
-    return;
-  }
-
-  char weekday_buf[8];
-  strftime(weekday_buf, sizeof(weekday_buf), "%a", tick_time);
-  to_upper_str(weekday_buf);
-
-  if (dow_position == DOW_AFTER) {
-    snprintf(buffer, buf_size, "%s %s", body, weekday_buf);
-  } else {
-    snprintf(buffer, buf_size, "%s %s", weekday_buf, body);
-  }
-}
-
-void format_date_string(int format, int short_format, int dow_position, struct tm* tick_time,
-                        char* buffer, int buf_size) {
-  char body[32];
-  format_date_body(format, short_format, tick_time, body, sizeof(body));
-  format_with_weekday(dow_position, tick_time, body, buffer, buf_size);
-}
-
-void format_short_date_string(int short_format, int dow_position, struct tm* tick_time,
-                              char* buffer, int buf_size) {
-  format_date_string(DATE_FORMAT_SHORT, short_format, dow_position, tick_time, buffer, buf_size);
-}
-
-// Kept beside the formatters so the two can't drift apart.
-int date_dow_offset(int dow_position, const char* formatted) {
-  if (dow_position == DOW_HIDDEN) return -1;
-  if (dow_position == DOW_AFTER) {
-    int len = strlen(formatted);
-    return len >= DOW_LEN ? len - DOW_LEN : -1;
-  }
-  return 0;
-}
-
-void date_strip_dow(int dow_position, const char* formatted, char* out, int out_size) {
-  if (out_size <= 0) return;
-  int at = date_dow_offset(dow_position, formatted);
-  if (at < 0) {
-    snprintf(out, out_size, "%s", formatted);
-    return;
-  }
-  // The weekday and its separating space sit together at one end.
-  int body_len = (int)strlen(formatted) - (DOW_LEN + 1);
-  if (body_len < 0) body_len = 0;
-  snprintf(out, out_size, "%.*s", body_len, formatted + (at == 0 ? DOW_LEN + 1 : 0));
+int moon_age_permille(time_t utc) {
+  int64_t age = ((int64_t)utc - NEW_MOON_2000) % SYNODIC_MONTH_S;
+  if (age < 0) age += SYNODIC_MONTH_S;
+  return (int)(age * 1000 / SYNODIC_MONTH_S);
 }

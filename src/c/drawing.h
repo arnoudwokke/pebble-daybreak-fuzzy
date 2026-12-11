@@ -1,21 +1,24 @@
 #pragma once
 #include <pebble.h>
-#include "data.h"  // ComplicationDataSource for the drawer prototypes
+#include "phrases.h"
+#include "ring.h"
 
 // The canvas main.c creates and everything draws on; request_ui_redraw()
 // marks it dirty. s_main_window lives over in main.h.
 extern Layer* s_canvas_layer;
 
-// Value painters. These exist to populate ComplicationSpec.draw — not general
-// API; the canvas reaches them through the registry (complication.c), never
-// directly. Each draws its source's value in the window at `box_rect`, below
-// the title the canvas draws.
-void draw_value_complication(GContext* ctx, GRect box_rect, ComplicationDataSource source);
-void draw_plain_complication(GContext* ctx, GRect box_rect, ComplicationDataSource source);
-void draw_status_square_complication(GContext* ctx, GRect box_rect, ComplicationDataSource source);
-void draw_beats_complication(GContext* ctx, GRect box_rect, ComplicationDataSource source);
-void draw_short_date_complication(GContext* ctx, GRect box_rect, ComplicationDataSource source);
-void draw_plugin_complication(GContext* ctx, GRect box_rect, ComplicationDataSource source);
+// Inside the panel's frame.
+#define IN_X0 (RING_W + PANEL_FRAME_PX)
+#define IN_Y0 (RING_W + PANEL_FRAME_PX)
+#define IN_X1 (RING_SCREEN_W - RING_W - PANEL_FRAME_PX)
+#define IN_Y1 (RING_SCREEN_H - RING_W - PANEL_FRAME_PX)
+
+// The words and the minute bar, centred across the panel: the words 3px
+// inside the frame, the bar's foot 4px above it.
+#define WORDS_X (RING_SCREEN_W / 2 - WORDS_W / 2)
+#define WORDS_Y (IN_Y0 + 3)
+#define BAR_BOTTOM (IN_Y1 - 4)
+#define BAR_PARTS 15
 
 void canvas_update_proc(Layer* layer, GContext* ctx);
 // Build a snapshot of all displayed state and schedule the one full-tree
@@ -23,9 +26,8 @@ void canvas_update_proc(Layer* layer, GContext* ctx);
 // any event handler; no-ops when nothing visible changed.
 void request_ui_redraw(void);
 
-// Clear the render-gate snapshot. main_window_load calls this: a fresh layer
-// tree must repaint unconditionally, even if it reuses a previous tree's
-// state globals.
+// Clear the render-gate snapshot and the words' cache. main_window_load calls
+// this: a fresh layer tree must repaint unconditionally.
 void reset_ui_snapshot(void);
 
 // Window-unload teardown, called before main.c destroys the canvas layer:

@@ -1,7 +1,7 @@
 'use strict';
 
 // The Clay settings page as code instead of duplicated JSON. The fuzzy face
-// has no windows and no date: what is left is the theme and the ring.
+// has no windows and no date: what is left is the theme.
 
 function select(messageKey, label, defaultValue, options) {
   return {
@@ -20,18 +20,6 @@ function labeledOptions(pairs) {
   return pairs.map(function(pair) { return {value: pair[0], label: pair[1]}; });
 }
 
-// A ring colour, 0xRRGGBB, shown as picked rather than through Clay's
-// sunlight simulation, like the rest of the page.
-function ringColor(messageKey, label, defaultValue) {
-  return {
-    type: 'color',
-    messageKey: messageKey,
-    label: label,
-    defaultValue: defaultValue,
-    sunlight: false,
-  };
-}
-
 module.exports = [
   {
     type : 'section',
@@ -45,24 +33,6 @@ module.exports = [
             select(
                 'SETTINGS_NIGHT_THEME', 'Night theme', '0',
                 labeledOptions([['0', 'Off']].concat(THEMES))),
-          ],
-  },
-  // A black-and-white watch draws the ring in its own colours.
-  {
-    type : 'section',
-    capabilities : ['COLOR'],
-    items :
-          [
-            {
-              type : 'heading',
-              defaultValue : 'Ring',
-            },
-            ringColor('SETTINGS_RING_DAY', 'Day', 0x00AAFF),
-            ringColor('SETTINGS_RING_NIGHT', 'Night', 0x0000AA),
-            ringColor('SETTINGS_RING_SUNRISE', 'Sunrise', 0xFFAAAA),
-            ringColor('SETTINGS_RING_SUNSET', 'Sunset', 0xFFAA00),
-            ringColor('SETTINGS_RING_SUN', 'Sun', 0xFFFF00),
-            ringColor('SETTINGS_RING_MOON', 'Moon', 0xFFFFFF),
           ],
   },
   {

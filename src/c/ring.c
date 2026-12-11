@@ -1,24 +1,17 @@
 #include <pebble.h>
 #include "ring.h"
 
-#if !defined(PBL_ROUND)
-
 #define MID (RING_W / 2)
 #define PANEL_X1 (RING_SCREEN_W - RING_W)
 #define PANEL_Y1 (RING_SCREEN_H - RING_W)
 
-// Five 2px ticks along each inner edge of the frame, evenly spaced: about
-// a sixth of the free length between ticks, the rest split between the two
-// corners (mockup.py's tick_layout()). On emery 41, 70, 99, 128, 157 across
-// and 45, 79, 113, 147, 181 down.
+// The hours along each side sit where Daybreak drew its five 2px ticks along
+// the frame (the face draws no ticks): evenly spaced, about a sixth of the
+// free length between them, the rest split between the two corners.
 #define IN_LEN(screen) ((screen) - 2 * RING_W - 4)
 #define TICK_GAP(screen) ((IN_LEN(screen) - 10 + 3) / 6)
 #define TICK_FIRST(screen) (RING_W + 2 + (IN_LEN(screen) - 10 - 4 * TICK_GAP(screen)) / 2)
 #define TICK(screen, k) (TICK_FIRST(screen) + (k) * (TICK_GAP(screen) + 2))
-#define TICKS(screen) \
-  {TICK(screen, 0), TICK(screen, 1), TICK(screen, 2), TICK(screen, 3), TICK(screen, 4)}
-const int16_t RING_X_TICKS[5] = TICKS(RING_SCREEN_W);
-const int16_t RING_Y_TICKS[5] = TICKS(RING_SCREEN_H);
 
 // Each side's breakpoints along its midline, in half pixels, in drawing
 // order: the middle of the corner square, half a tick gap before the first
@@ -137,5 +130,3 @@ GRect ring_marker_rect(int minute_of_day) {
     }
   }
 }
-
-#endif

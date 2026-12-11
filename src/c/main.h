@@ -1,10 +1,7 @@
 #pragma once
 #include <pebble.h>
 
-// Owned by main.c, with lifecycle. Read by drawers/rendering as needed.
+// Owned by main.c, with lifecycle. Read by drawing.c as needed.
 extern Window* s_main_window;
 
 void refresh_state(void);
-// Re-derives which services are subscribed from the slots and settings;
-// call after either changes.
-void refresh_subscriptions(void);

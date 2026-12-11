@@ -17,18 +17,16 @@ function findItem(messageKey) {
   return null;
 }
 
-test('config has two sections, submit, defaults, and cancel in order', () => {
-  assert.equal(config.length, 5);
-  for (const i of [0, 1]) assert.equal(config[i].type, 'section');
+test('config has one section, submit, defaults, and cancel in order', () => {
+  assert.equal(config.length, 4);
+  assert.equal(config[0].type, 'section');
   assert.equal(config[0].capabilities, undefined);
-  assert.equal(config[2].type, 'submit');
-  for (const i of [3, 4]) {
+  assert.equal(config[1].type, 'submit');
+  for (const i of [2, 3]) {
     assert.equal(config[i].type, 'button');
     assert.equal(config[i].messageKey, undefined);
   }
   assert.equal(config[0].items.length, 3);  // heading + theme and night theme
-  assert.equal(config[1].items.length, 7);  // heading + six ring colours
-  assert.deepEqual(config[1].capabilities, ['COLOR']);
 });
 
 test('every messageKey appears exactly once and every default is valid', () => {
@@ -46,26 +44,17 @@ test('every messageKey appears exactly once and every default is valid', () => {
       }
     }
   }
-  assert.equal(seen.size, 8);
+  assert.equal(seen.size, 2);
 });
 
 test('shipped defaults match the C-side boots', () => {
-  // Compared against the scraped C boots (data.c's s_settings_* initializers
-  // and slot sources) rather than a third hand-copied map here. The page
-  // leaves the windows and the date out; the watch keeps their boots.
+  // Compared against the scraped C boots (data.c's s_settings_*
+  // initializers) rather than a third hand-copied map here.
   for (const [key, def] of scrape.cBootDefaults()) {
     const item = findItem(key);
-    if (!item) continue;
+    assert.ok(item, key);
     const shipped = String(item.type === 'toggle' ? Number(item.defaultValue) : item.defaultValue);
     assert.equal(shipped, def, key);
-  }
-});
-
-test('no window and no date setting is offered', () => {
-  for (const key
-           of ['SLOT_1', 'SLOT_6', 'SLOT_1_LABEL', 'SETTINGS_DATE_FORMAT',
-               'SETTINGS_SHORT_DATE_FORMAT', 'SETTINGS_DOW_POSITION']) {
-    assert.equal(findItem(key), null, key);
   }
 });
 

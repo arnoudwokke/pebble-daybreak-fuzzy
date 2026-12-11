@@ -3,9 +3,7 @@
 // The wire contract across the language boundary: package.json's messageKeys list the keys
 // both halves speak, and messaging.c's tables pair them with their persist keys. These tests
 // parse the C side as text and demand equality, so a one-sided rename fails here instead of on
-// the wrist. The same scrape idiom pins the other cross-language seams: Clay's offered option
-// ids and labels against the ComplicationDataSource enum, and the Clay shipped defaults
-// against the C boots.
+// the wrist. The same scrape idiom pins the Clay shipped defaults against the C boots.
 
 const {test} = require('node:test');
 const assert = require('node:assert/strict');
@@ -15,17 +13,8 @@ const scrape = require('./contract-scrape.js');
 
 const readRepoFile = scrape.readRepoFile;
 
-// A sentinel cell is a literal or one of data.h's named sentinels.
-function sentinelValue(cell) {
-  if (/^-?\d+$/.test(cell)) return Number(cell);
-  const def =
-      readRepoFile('src/c/data.h').match(new RegExp('#define ' + cell + ' \\(?(-?\\d+)\\)?'));
-  assert.ok(def, `${cell} is not defined in data.h`);
-  return Number(def[1]);
-}
-
 // The rows of a MessageField table: {&MESSAGE_KEY_<NAME>, PERSIST_KEY_<NAME>,
-// &target (or NULL for the slot table), <sentinel>[, wrapped across lines]}.
+// &target}.
 // Scoped to one table so identically-shaped rows elsewhere don't pollute it.
 function parseCMessageRows(messagingC, arrayName) {
   const tableRe = new RegExp(arrayName + '\\[[^\\]]*\\]\\s*=\\s*\\{');
@@ -33,13 +22,12 @@ function parseCMessageRows(messagingC, arrayName) {
   assert.ok(tableMatch, `${arrayName} table not found in messaging.c`);
   const start = tableMatch.index;
   const table = messagingC.slice(start, messagingC.indexOf('};', start));
-  const rowRe =
-      /\{&MESSAGE_KEY_([A-Z0-9_]+),\s*(PERSIST_KEY_[A-Z0-9_]+),\s*(?:&[A-Za-z0-9_.]+|NULL),\s*(-?\d+)\s*\}/g;
+  const rowRe = /\{&MESSAGE_KEY_([A-Z0-9_]+),\s*(PERSIST_KEY_[A-Z0-9_]+),\s*&[A-Za-z0-9_.]+\s*\}/g;
   const rows = new Map();
   let m;
   while ((m = rowRe.exec(table)) !== null) {
     assert.ok(!rows.has(m[1]), `duplicate C row for ${m[1]}`);
-    rows.set(m[1], {persist: m[2], sentinel: sentinelValue(m[3])});
+    rows.set(m[1], {persist: m[2]});
   }
   assert.ok(rows.size > 0, `${arrayName}: row regex matched nothing — pattern drift?`);
   return rows;
@@ -51,30 +39,12 @@ function parseCMessageRows(messagingC, arrayName) {
 const EXPECTED_PERSIST = new Map([
   ['SETTINGS_THEME', 'PERSIST_KEY_SETTINGS_THEME'],
   ['SETTINGS_NIGHT_THEME', 'PERSIST_KEY_SETTINGS_NIGHT_THEME'],
-  ['SETTINGS_DATE_FORMAT', 'PERSIST_KEY_SETTINGS_DATE_FORMAT'],
-  ['SETTINGS_SHORT_DATE_FORMAT', 'PERSIST_KEY_SETTINGS_SHORT_DATE_FORMAT'],
-  ['SETTINGS_DOW_POSITION', 'PERSIST_KEY_SETTINGS_DOW_POSITION'],
-  ['SETTINGS_RING_DAY', 'PERSIST_KEY_SETTINGS_RING_DAY'],
-  ['SETTINGS_RING_NIGHT', 'PERSIST_KEY_SETTINGS_RING_NIGHT'],
-  ['SETTINGS_RING_SUNRISE', 'PERSIST_KEY_SETTINGS_RING_SUNRISE'],
-  ['SETTINGS_RING_SUNSET', 'PERSIST_KEY_SETTINGS_RING_SUNSET'],
-  ['SETTINGS_RING_SUN', 'PERSIST_KEY_SETTINGS_RING_SUN'],
-  ['SETTINGS_RING_MOON', 'PERSIST_KEY_SETTINGS_RING_MOON'],
-  ['SLOT_1', 'PERSIST_KEY_SLOT_1'],
-  ['SLOT_2', 'PERSIST_KEY_SLOT_2'],
-  ['SLOT_3', 'PERSIST_KEY_SLOT_3'],
-  ['SLOT_4', 'PERSIST_KEY_SLOT_4'],
-  ['SLOT_5', 'PERSIST_KEY_SLOT_5'],
-  ['SLOT_6', 'PERSIST_KEY_SLOT_6'],
 ]);
 
 const messagingC = readRepoFile('src/c/messaging.c');
 
-test('every settings/slot row persists under exactly the pinned key', () => {
-  const all = new Map([
-    ...parseCMessageRows(messagingC, 's_settings_fields'),
-    ...parseCMessageRows(messagingC, 's_slot_keys'),
-  ]);
+test('every settings row persists under exactly the pinned key', () => {
+  const all = parseCMessageRows(messagingC, 's_settings_fields');
   const actual = new Map([...all].map(([key, row]) => [key, row.persist]));
   assert.deepEqual(actual, EXPECTED_PERSIST);
 });
@@ -119,35 +89,10 @@ test('package.json messageKeys are exactly the keys messaging.c speaks', () => {
   assert.deepEqual(unreferenced, [], 'messageKeys entries messaging.c never references');
 });
 
-// The one sanctioned semantic join between the settings page and the C enum:
-// which ComplicationDataSource each curated label stands for. Written out so
-// a renumbered id on either side fails here naming the drifted pair; kept in
-// id order. (Option ids and labels are scraped on the
-// config.js side — the semantic join itself can only be pinned by hand.)
-const EXPECTED_SOURCE_LABELS = [
-  ['DATA_SOURCE_EMPTY', 'Empty'],
-  ['DATA_SOURCE_BATTERY', 'Battery'],
-  ['DATA_SOURCE_BLUETOOTH', 'Bluetooth status'],
-  ['DATA_SOURCE_QUIET_TIME', 'Quiet time'],
-  ['DATA_SOURCE_SHORT_DATE', 'Short date'],
-  ['DATA_SOURCE_BEATS', '.beat time'],
-  ['DATA_SOURCE_STEPS', 'Steps'],
-  ['DATA_SOURCE_SLEEP', 'Sleep'],
-  ['DATA_SOURCE_HEART_RATE', 'Heart rate'],
-  ['DATA_SOURCE_ACTIVE_MINUTES', 'Active minutes'],
-  ['DATA_SOURCE_WEEK_NUMBER', 'Week number'],
-  ['DATA_SOURCE_PLUGIN_1', 'Pebble complication 1'],
-  ['DATA_SOURCE_PLUGIN_2', 'Pebble complication 2'],
-  ['DATA_SOURCE_PLUGIN_3', 'Pebble complication 3'],
-  ['DATA_SOURCE_PLUGIN_4', 'Pebble complication 4'],
-  ['DATA_SOURCE_PLUGIN_5', 'Pebble complication 5'],
-];
-
-// The settings option groups' value↔label pairs are the second hand-written
-// semantic join: permuting DOS ↔ ISO passes every
-// other test while users get swapped behavior, so the pairs are pinned here
-// verbatim. The theme select's values are checked against theme.h's
-// THEME_SETTING_* enum below; which palette each id names stays hand-maintained.
+// The settings option groups' value↔label pairs are a hand-written
+// semantic join: a swapped pair passes every other test while users get the
+// wrong theme, so the pairs are pinned here verbatim. The theme select's values are checked against
+// theme.h's THEME_SETTING_* enum below; which palette each id names stays hand-maintained.
 const EXPECTED_SETTINGS_OPTIONS = {
   SETTINGS_THEME: [
     ['1', 'Ink (black)'],
@@ -209,8 +154,6 @@ test('the C boot defaults equal the Clay shipped defaults', () => {
             String(item.type === 'toggle' ? +item.defaultValue : item.defaultValue));
     }
   }
-  // The page leaves the windows and the date out; the watch keeps their
-  // boots. What the page does offer ships as the watch boots.
   for (const key of shipped.keys()) assert.ok(boots.has(key), key);
   for (const [key, value] of shipped) assert.equal(value, boots.get(key), key);
 });
