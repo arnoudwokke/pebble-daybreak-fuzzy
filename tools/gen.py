@@ -74,18 +74,25 @@ def phrase(step, hour):
     return picture([t.format(HOURS[hour]) for t in STEPS[step]])
 
 
+# The little words between the ones that tell the time get less height, so
+# the quarter and the hour stand out.
+MINOR = {'over': 0.5, 'voor': 0.5, 'uur': 0.6, 'minuten': 0.6, 'minuut': 0.6}
+
+
 def picture(lines):
     """The phrase filling the whole box: each line as wide as the box, and all
-    lines together as high, every line keeping its height to the others."""
+    lines together as high, each in proportion to its own height, the little
+    words in MINOR scaled down."""
     chosen = sizes(lines)
     boxes = [ink(t, s * S) for t, s in zip(lines, chosen)]
     room = HIGH * S - GAP * S * (len(lines) - 1)
-    natural = sum(b[3] - b[1] for b in boxes)
+    weight = [(b[3] - b[1]) * MINOR.get(t, 1) for t, b in zip(lines, boxes)]
+    natural = sum(weight)
     im = Image.new('L', (WIDE * S, HIGH * S), 0)
     y = 0
     for i, (text, size, box) in enumerate(zip(lines, chosen, boxes)):
         top = round(y)
-        bottom = HIGH * S if i == len(lines) - 1 else round(y + (box[3] - box[1]) * room / natural)
+        bottom = HIGH * S if i == len(lines) - 1 else round(y + weight[i] * room / natural)
         spread(im, text, font(size * S), WIDE * S, bottom - top, top, box)
         y = bottom + GAP * S
     return im.resize((WIDE, HIGH), Image.BOX).point(lambda v: 255 if v > 120 else 0).convert('1')
