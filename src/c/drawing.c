@@ -20,7 +20,6 @@ typedef struct {
   int line_h;
 } Font;
 
-static const Font TITLE_FONT = {FONT_KEY_GOTHIC_14, 18};
 #if defined(PBL_PLATFORM_FLINT)
 static const Font VALUE_FONT = {FONT_KEY_GOTHIC_14_BOLD, 18};
 #else
